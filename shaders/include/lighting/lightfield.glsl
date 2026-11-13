@@ -1,0 +1,89 @@
+#ifndef INCLUDE_LIGHTFIELD
+#define INCLUDE_LIGHTFIELD 1
+
+// Colored light hue field. Window of 128 x 64 x 128 voxels centered on floor(cameraPosition), addressed as a torus:
+// image index = world cell & LF_MASK. Voxel codes in lightvoxel: 0 empty, 1..LF_TABLE_COUNT table emitter,
+// 65..79 generic emitter (light level + 64), 255 opaque. lightfield holds rgb = max-normalized hue, a = level 0..1.
+
+#if COLORED_LIGHT_ENABLE == 1 && DIMENSION == 0
+#define LF_ACTIVE 1
+#endif
+
+#define LF_SIZE ivec3(128, 64, 128)
+#define LF_HALF ivec3(64, 32, 64)
+#define LF_MASK ivec3(127, 63, 127)
+
+#define LF_VOXEL_GENERIC 64u
+#define LF_VOXEL_OPAQUE 255u
+#define LF_TABLE_COUNT 34
+
+#define LF_WARM vec3(1.0, 0.62, 0.30)
+#define LF_BLEND_SHARPNESS 14.0
+#define LF_CURVE_EXP 3.6
+#define LF_CURVE_GAIN 2.2
+
+const vec3 LF_EMIT_COLOR[35] = vec3[35](
+  vec3(1.0, 0.62, 0.30),
+  vec3(1.0, 0.62, 0.30),
+  vec3(0.25, 0.70, 1.0),
+  vec3(1.0, 0.66, 0.32),
+  vec3(0.25, 0.70, 1.0),
+  vec3(1.0, 0.55, 0.22),
+  vec3(0.25, 0.70, 1.0),
+  vec3(1.0, 0.50, 0.15),
+  vec3(0.25, 0.70, 1.0),
+  vec3(1.0, 0.42, 0.10),
+  vec3(1.0, 0.78, 0.40),
+  vec3(0.60, 0.88, 1.0),
+  vec3(1.0, 0.58, 0.26),
+  vec3(1.0, 0.58, 0.22),
+  vec3(1.0, 0.70, 0.42),
+  vec3(1.0, 0.74, 0.42),
+  vec3(1.0, 0.74, 0.42),
+  vec3(1.0, 0.74, 0.42),
+  vec3(1.0, 0.74, 0.42),
+  vec3(1.0, 0.68, 0.34),
+  vec3(0.72, 0.45, 1.0),
+  vec3(0.92, 0.88, 1.0),
+  vec3(1.0, 0.80, 0.30),
+  vec3(0.40, 1.0, 0.45),
+  vec3(1.0, 0.50, 0.92),
+  vec3(0.85, 0.95, 1.0),
+  vec3(0.55, 0.22, 1.0),
+  vec3(1.0, 0.32, 0.06),
+  vec3(0.80, 0.28, 1.0),
+  vec3(0.60, 0.28, 0.95),
+  vec3(0.45, 0.85, 1.0),
+  vec3(0.55, 0.55, 1.0),
+  vec3(0.25, 0.85, 0.70),
+  vec3(1.0, 0.22, 0.12),
+  vec3(1.0, 0.55, 0.20)
+);
+
+const float LF_EMIT_LEVEL[35] = float[35](
+  0.0, 14.0, 10.0, 15.0, 10.0, 15.0, 10.0, 15.0, 10.0, 15.0,
+  15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 12.0, 8.0, 4.0, 6.0,
+  5.0, 14.0, 15.0, 15.0, 15.0, 15.0, 10.0, 3.0, 10.0, 11.0,
+  15.0, 7.0, 7.0, 7.0, 13.0
+);
+
+void lf_emitter(uint code, out vec3 color, out float level) {
+  color = LF_WARM;
+  level = 0.0;
+  if (code >= LF_VOXEL_GENERIC && code < LF_VOXEL_GENERIC + 16u) {
+    level = float(code - LF_VOXEL_GENERIC) / 15.0;
+  } else if (code >= 1u && code <= uint(LF_TABLE_COUNT)) {
+    color = LF_EMIT_COLOR[int(code)];
+    float base_level = LF_EMIT_LEVEL[int(code)];
+    level = min(15.0, base_level + (base_level >= 8.0 ? 3.0 : 0.0)) / 15.0;
+  }
+}
+
+vec3 lf_item_color(int id) {
+  if (id >= 1 && id <= LF_TABLE_COUNT) {
+    return LF_EMIT_COLOR[id];
+  }
+  return LF_WARM;
+}
+
+#endif

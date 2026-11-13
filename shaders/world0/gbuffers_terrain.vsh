@@ -1,0 +1,6 @@
+#version 330 core
+#define DIMENSION 0
+#define STAGE_VERTEX
+#define GBUF_TERRAIN
+#define GBUF_FLAGS 0
+#include "/program/gbuffers_opaque.glsl"

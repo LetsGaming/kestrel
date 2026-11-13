@@ -1,0 +1,27 @@
+#ifndef INCLUDE_SPACE
+#define INCLUDE_SPACE 1
+
+vec3 view_pos_from_depth(vec2 uv, float depth) {
+  vec4 ndc = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+  vec4 v = gbufferProjectionInverse * ndc;
+  return v.xyz / v.w;
+}
+
+// Camera relative world position (world axes, origin at the camera).
+vec3 view_to_world_rel(vec3 view_pos) {
+  return (gbufferModelViewInverse * vec4(view_pos, 1.0)).xyz;
+}
+
+vec3 view_dir_to_world(vec3 d) {
+  return mat3(gbufferModelViewInverse) * d;
+}
+
+#ifdef PASS_SCREEN
+// One depth for vanilla and LOD geometry. Voxy renders into the vanilla depth; a Distant Horizons path
+// merges its own depth texture here behind DH_PATH.
+float combined_depth(ivec2 px) {
+  return texelFetch(depthtex0, px, 0).r;
+}
+#endif
+
+#endif

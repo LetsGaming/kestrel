@@ -1,0 +1,114 @@
+#ifndef INCLUDE_BLOOM
+#define INCLUDE_BLOOM 1
+
+#include "/include/math.glsl"
+
+#if defined(STAGE_FRAGMENT) && defined(PASS_SCREEN)
+uniform sampler2D colortex6;
+uniform sampler2D colortex7;
+uniform sampler2D colortex8;
+#endif
+
+// Quality 1: levels at 1/4 and 1/16 of the frame. Quality 2: 1/2, 1/8 and 1/32. Each step is a tent shaped downsample
+// (see bloom_down) centered on the output texel.
+#if BLOOM_QUALITY == 2
+#define BLOOM_LEVELS 3
+#define BLOOM_RATIO_1 2
+#define BLOOM_W0 0.40
+#define BLOOM_W1 0.35
+#define BLOOM_W2 0.25
+#else
+#define BLOOM_LEVELS 2
+#define BLOOM_RATIO_1 4
+#define BLOOM_W0 0.60
+#define BLOOM_W1 0.40
+#define BLOOM_W2 0.0
+#endif
+
+// Soft knee in exposed units: only light above about 1.0 glows, so ordinary sunlit surfaces never bloom.
+#define BLOOM_KNEE_START 1.0
+#define BLOOM_KNEE_WIDTH 0.5
+#define BLOOM_FIREFLY_CAP 24.0
+#define BLOOM_EMISSIVE_BOOST 0.5
+
+vec3 bloom_prefilter(vec3 c) {
+  float br = max(max(c.r, c.g), c.b);
+  if (br > BLOOM_FIREFLY_CAP) {
+    c *= BLOOM_FIREFLY_CAP / br;
+    br = BLOOM_FIREFLY_CAP;
+  }
+  float soft = clamp(br - BLOOM_KNEE_START + BLOOM_KNEE_WIDTH, 0.0, 2.0 * BLOOM_KNEE_WIDTH);
+  soft = soft * soft / (4.0 * BLOOM_KNEE_WIDTH);
+  float k = max(soft, br - BLOOM_KNEE_START) / max(br, 1e-4);
+  k *= 1.0 + BLOOM_EMISSIVE_BOOST * smoothstep(1.5, 5.0, br);
+  return c * k;
+}
+
+vec3 bloom_tap(sampler2D src, vec2 uv, float prefilter_gain) {
+  vec3 s = texture(src, uv).rgb;
+  return prefilter_gain > 0.0 ? bloom_prefilter(s * prefilter_gain) : s;
+}
+
+// Tent shaped downsample. ratio 2: the 13 tap pattern (four corner taps and nine texel taps) over 4 by 4 output texels.
+// ratio 4: 16 bilinear taps on texel corners with binomial weights 1 3 3 1 per axis, a smooth bell over 8 by 8 source
+// texels. Neither has the hard edge of a box, so halos stay round.
+vec3 bloom_down(sampler2D src, vec2 frag, int ratio, float prefilter_gain) {
+  vec2 texel = 1.0 / vec2(textureSize(src, 0));
+  vec2 uv = frag * float(ratio) * texel;
+  vec3 sum = vec3(0.0);
+  if (ratio == 2) {
+    for (int j = -1; j <= 1; j += 2) {
+      for (int i = -1; i <= 1; i += 2) {
+        sum += bloom_tap(src, uv + vec2(float(i), float(j)) * texel, prefilter_gain) * 0.125;
+      }
+    }
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        float w = ((i == 0) ? 2.0 : 1.0) * ((j == 0) ? 2.0 : 1.0) * 0.03125;
+        sum += bloom_tap(src, uv + vec2(float(2 * i), float(2 * j)) * texel, prefilter_gain) * w;
+      }
+    }
+    return sum;
+  }
+  for (int j = 0; j < 4; j++) {
+    float wy = (j == 0 || j == 3) ? 1.0 : 3.0;
+    for (int i = 0; i < 4; i++) {
+      float wx = (i == 0 || i == 3) ? 1.0 : 3.0;
+      vec2 o = vec2(float(2 * i - 3), float(2 * j - 3)) * texel;
+      sum += bloom_tap(src, uv + o, prefilter_gain) * (wx * wy * 0.015625);
+    }
+  }
+  return sum;
+}
+
+// 3 by 3 tent of bilinear taps one texel apart (weights 1 2 1 per axis), so a coarse level shows neither blocks nor a
+// square footprint.
+vec3 bloom_up(sampler2D lvl, vec2 uv) {
+  vec2 h = 1.0 / vec2(textureSize(lvl, 0));
+  vec3 s = vec3(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      float w = ((i == 0) ? 2.0 : 1.0) * ((j == 0) ? 2.0 : 1.0) * 0.0625;
+      s += texture(lvl, uv + vec2(float(i), float(j)) * h).rgb * w;
+    }
+  }
+  return s;
+}
+
+vec3 bloom_gather(vec2 uv) {
+  vec3 b = bloom_up(colortex6, uv) * BLOOM_W0 + bloom_up(colortex7, uv) * BLOOM_W1;
+#if BLOOM_LEVELS == 3
+  b += bloom_up(colortex8, uv) * BLOOM_W2;
+#endif
+  return b;
+}
+
+// c is exposed linear color. The level weights sum to 1, and only light above the knee feeds the pyramid.
+vec3 bloom_apply(vec3 c, vec2 uv) {
+  if (BLOOM_INTENSITY <= 0.0) {
+    return c;
+  }
+  return c + bloom_gather(uv) * BLOOM_INTENSITY;
+}
+
+#endif

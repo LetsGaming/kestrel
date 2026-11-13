@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "excludeLodsFromVanillaDepth": false,
+  "opaqueDrawBuffers": [1, 2],
+  "translucentDrawBuffers": [3],
+  "blending": {
+    "-1": "off",
+    "0": "ONE ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA"
+  },
+  "uniforms": [
+    "gbufferModelView",
+    "gbufferModelViewInverse",
+    "gbufferProjection",
+    "gbufferProjectionInverse",
+    "cameraPosition",
+    "sunPosition",
+    "fogColor",
+    "sunAngle",
+    "rainStrength",
+    "near",
+    "far",
+    "frameCounter",
+    "isEyeInWater",
+    "viewWidth",
+    "viewHeight",
+    "moonPhase"
+  ]
+}

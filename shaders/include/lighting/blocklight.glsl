@@ -1,0 +1,141 @@
+#ifndef INCLUDE_BLOCKLIGHT
+#define INCLUDE_BLOCKLIGHT 1
+
+#include "/include/gbuffer.glsl"
+#include "/include/lighting/lightfield.glsl"
+#include "/include/lighting/lightshadow.glsl"
+
+#if defined(STAGE_FRAGMENT) && !defined(LOD_PATH)
+#define LF_HAND_LIGHT 1
+uniform int heldBlockLightValue;
+uniform int heldBlockLightValue2;
+uniform int heldItemId;
+uniform int heldItemId2;
+#endif
+
+#if defined(LF_ACTIVE) && defined(STAGE_FRAGMENT) && !defined(LOD_PATH)
+#define LF_SAMPLE 1
+uniform sampler3D lightfieldTex;
+#endif
+
+// Our block light curve: vanilla light level as a fraction (lm = level / 15), a smooth power law that reaches zero
+// at the last block of the vanilla reach.
+float block_light_curve(float t) {
+  return pow(clamp(t, 0.0, 1.0), 2.4) * 1.6 * LIGHT_BLOCK_INTENSITY;
+}
+
+float lf_curve(float t) {
+  return pow(clamp(t, 0.0, 1.0), LF_CURVE_EXP) * LF_CURVE_GAIN * LIGHT_BLOCK_INTENSITY;
+}
+
+float lf_luma(vec3 c) {
+  return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// Saturation capped hue with the luminance of the warm default so colors do not change brightness.
+vec3 lf_tint(vec3 hue) {
+  vec3 c = max(mix(vec3(1.0), hue, COLORED_LIGHT_SATURATION), vec3(0.0));
+  float lum_match = clamp(lf_luma(LF_WARM) / max(lf_luma(c), 0.05), 0.7, 1.4);
+  return c * mix(1.0, lum_match, 0.35);
+}
+
+// Warm default light, no hue field. Used by LOD pixels, other dimensions and when colored light is off.
+vec3 block_light(float lm_block, vec3 n_world) {
+  return LF_WARM * block_light_curve(lm_block);
+}
+
+#ifdef LF_SAMPLE
+// Returns the hue field blend weight (0 means warm default) and the saturated tint.
+float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {
+  vec3 cam = floor(cameraPosition);
+  vec3 p = rel + (cameraPosition - cam) + n * 0.55;
+  float t = clamp((length(p) / float(COLORED_LIGHT_DISTANCE) - 0.6) / 0.4, 0.0, 1.0);
+  float fade = 1.0 - t * t * (3.0 - 2.0 * t);
+  tint = LF_WARM;
+  lvl = 0.0;
+  if (fade <= 0.0) {
+    return 0.0;
+  }
+  vec3 g = p - 0.5;
+  vec3 i0f = floor(g);
+  vec3 f = g - i0f;
+  ivec3 c0 = ivec3(i0f) + ivec3(cam);
+  ivec3 origin = ivec3(cam) - LF_HALF;
+  vec3 hsum = vec3(0.0);
+  float asum = 0.0;
+  float lsum = 0.0;
+  float wsum = 0.0;
+  for (int i = 0; i < 8; i++) {
+    ivec3 o = ivec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+    ivec3 c = c0 + o;
+    ivec3 w = c - origin;
+    if (any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE))) {
+      continue;
+    }
+    vec3 wt3 = mix(vec3(1.0) - f, f, vec3(o));
+    float wt = wt3.x * wt3.y * wt3.z;
+    vec4 s = texelFetch(lightfieldTex, c & LF_MASK, 0);
+    float valid = step(0.04, max(s.r, max(s.g, s.b)));
+    float a = s.a * wt * valid;
+    lsum += a;
+    wsum += wt;
+    hsum += s.rgb * a;
+    asum += a;
+  }
+  tint = lf_tint(hsum / max(asum, 0.0001));
+  lvl = lsum / max(wsum, 0.0001);
+  return clamp(asum * 3.0, 0.0, 1.0) * fade;
+}
+vec4 lf_debug_raw(vec3 rel, vec3 n) {
+  vec3 cam = floor(cameraPosition);
+  vec3 p = rel + (cameraPosition - cam) + n * 0.55;
+  return texelFetch(lightfieldTex, (ivec3(floor(p)) + ivec3(cam)) & LF_MASK, 0);
+}
+#endif
+
+#ifdef LF_HAND_LIGHT
+vec3 lf_hand_light(vec3 n, vec3 rel) {
+  float d = max(length(rel), 0.001);
+  float facing = clamp(dot(n, -rel / d) * 0.7 + 0.3, 0.0, 1.0);
+  vec3 sum = vec3(0.0);
+  if (heldBlockLightValue > 0) {
+    float t = (float(heldBlockLightValue) - d) / 15.0;
+    sum += lf_tint(lf_item_color(heldItemId)) * block_light_curve(t);
+  }
+  if (heldBlockLightValue2 > 0) {
+    float t = (float(heldBlockLightValue2) - d) / 15.0;
+    sum += lf_tint(lf_item_color(heldItemId2)) * block_light_curve(t);
+  }
+  return sum * facing;
+}
+#endif
+
+// rel is the camera relative world position. LOD pixels (GB_FLAG_LOD) and other dimensions get the warm default.
+vec3 block_light(float lm_block, vec3 n_world, vec3 rel, int flags) {
+  vec3 base = LF_WARM;
+  float w = 0.0;
+  float lm_eff = lm_block;
+#ifdef LF_SAMPLE
+  if ((flags & GB_FLAG_LOD) == 0) {
+    vec3 tint;
+    float lvl;
+    w = lf_sample(rel, n_world, tint, lvl);
+    base = mix(LF_WARM, tint, w);
+    lm_eff = mix(lm_block, max(lm_block, lvl), w);
+  }
+#endif
+  vec3 col = base * mix(block_light_curve(lm_block), lf_curve(lm_eff), w);
+#ifdef LS_SAMPLE
+  if ((flags & GB_FLAG_LOD) == 0) {
+    col *= ls_shadow(rel, n_world);
+  }
+#endif
+#ifdef LF_HAND_LIGHT
+  if ((flags & GB_FLAG_LOD) == 0) {
+    col += lf_hand_light(n_world, rel);
+  }
+#endif
+  return col;
+}
+
+#endif
