@@ -1,4 +1,5 @@
 #include "/settings.glsl"
+#include "/include/sky/cloud_mode.glsl"
 #include "/include/uniforms.glsl"
 #include "/include/targets.glsl"
 
@@ -11,7 +12,7 @@
 #include "/include/math.glsl"
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
-#if CLOUD_DENOISE
+#if CLOUD_DENOISE && !CLOUD_HF
 // frameCounter is redefined to 0 below when TAA is off, so the cloud jitter reads it through a function made first.
 int cloud_frame_index() {
   return frameCounter;
@@ -26,15 +27,17 @@ int cloud_frame_index() {
 
 layout(location = 0) out vec4 out_cloud;
 
-#if CLOUD_DENOISE && defined(CLOUD_HALF_RES)
+#if CLOUD_DENOISE && !CLOUD_HF && defined(CLOUD_BUFFERED)
 uniform sampler2D colortex9;
 
 // Blends the history of colortex9 (kept between frames, read in the same pass that writes it) into the new sample. The
-// history is reprojected by view direction only, since the layer is far, and read with a 5 tap tent around the nearest
-// texel so edges also smooth in space. The weight depends only on how far the view moved (rotation shift in half size
-// texels, camera translation) and on a loose disocclusion guard, never on how much the two samples differ: the jitter
-// noise is exactly that difference. k is the weight that was used.
-vec4 cloud_accumulate(vec3 dir, vec4 cur, out float k) {
+// history is reprojected by view direction only, which is exact for an infinitely distant layer, and read with a 5 tap
+// tent around the nearest texel so edges also smooth in space. The weight depends on how far the view turned (shift in
+// half size texels, only a fast turn cuts it) and on camera translation only for clouds nearer than about 500 blocks
+// (tcloud is the distance to the slab), plus a loose disocclusion guard, never on how much the two samples differ: the
+// jitter noise is exactly that difference. The upsample filters in space, so a weak history still looks smooth. k is
+// the weight that was used.
+vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, out float k) {
   k = 0.0;
   vec3 pv = mat3(gbufferPreviousModelView) * dir;
   vec4 pc = gbufferPreviousProjection * vec4(pv, 1.0);
@@ -47,9 +50,11 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, out float k) {
   }
   ivec2 hs = textureSize(colortex9, 0);
   ivec2 hi = hs - 1;
-  float shift_px = length((puv - gl_FragCoord.xy / vec2(hs)) * vec2(hs));
+  float shift_px = length((puv - gl_FragCoord.xy / vec2(hs)) * vec2(hs)) * (0.5 * CLOUD_BUF_DIV);
   float moved = length(cameraPosition - previousCameraPosition);
-  k = 0.9 * (1.0 - smoothstep(4.0, 16.0, shift_px)) * (1.0 - smoothstep(1.0, 6.0, moved));
+  float turn_k = mix(1.0, 0.55, smoothstep(3.0, 24.0, shift_px)) * (1.0 - smoothstep(24.0, 60.0, shift_px));
+  float near_k = 1.0 - smoothstep(300.0, 700.0, tcloud);
+  k = 0.9 * turn_k * (1.0 - near_k * smoothstep(1.5, 6.0, moved));
   if (k <= 0.0) {
     return cur;
   }
@@ -72,27 +77,29 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, out float k) {
 }
 #endif
 
-// Half size target (colortex9): premultiplied cloud color in rgb and transmittance in a, for the view direction of the
+// Target colortex9 (half size): premultiplied cloud color in rgb and transmittance in a, for the view direction of the
 // texel center. The cloud color never depends on depth, so every full size sky pixel can sample it with the weighted
 // taps of cloud_half_sample. Tiers 1 and 2 only; tier 0 stays inline in deferred2.
 void main() {
   vec4 cl = vec4(0.0, 0.0, 0.0, 1.0);
-#ifdef CLOUD_HALF_RES
-  vec2 uv = taa_unjitter_uv(gl_FragCoord.xy * 2.0 / vec2(viewWidth, viewHeight));
+#ifdef CLOUD_BUFFERED
+  vec2 uv = taa_unjitter_uv(gl_FragCoord.xy * CLOUD_BUF_DIV / vec2(viewWidth, viewHeight));
   vec3 rel = view_to_world_rel(view_pos_from_depth(uv, 1.0));
   vec3 dir = rel / max(length(rel), 0.0001);
   float t0;
   float t1;
+  float tcloud = 100000.0;
   if (cloud_span(dir, t0, t1)) {
+    tcloud = t0;
     vec3 sky = fog_sky(sky_radiance(dir), dir);
     cl = cloud_layer(dir, sky);
   }
 #if CLOUD_DEBUG == 5
   cl = vec4(vec3(0.2 * cloud_ign() + 0.0001), 0.0);
 #endif
-#if CLOUD_DENOISE
+#if CLOUD_DENOISE && !CLOUD_HF
   float hist_k;
-  cl = cloud_accumulate(dir, vec4(hdr_safe(cl.rgb), cl.a), hist_k);
+  cl = cloud_accumulate(dir, vec4(hdr_safe(cl.rgb), cl.a), tcloud, hist_k);
 #if CLOUD_DEBUG == 3
   out_cloud = vec4(vec3(0.2 * hist_k + 0.0001), 0.0);
   return;

@@ -16,6 +16,9 @@
 #define SSR_STEPS 10
 #endif
 #define SSR_MAX_LEN 64.0
+// Brightness limit of a reflected scene sample. A lit white block or an emitter reaches 4 or more in the scene buffer,
+// and a Fresnel weight near 1 at grazing views would pass that on as a white sheet and feed the bloom.
+#define SSR_HDR_CAP 2.5
 
 // Marches the view space ray p0 + t * r (r normalized) in screen space against the opaque depth. Samples are spaced
 // quadratically so the near part of the ray is dense, the first one is moved by jit (0 to 1). A hit needs the ray to
@@ -143,6 +146,16 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   if (w < 0.004 || isEyeInWater != 0) {
     return vec3(0.0);
   }
+#if REFLECTIONS < 2
+  // Standard: where the Fresnel weight is under 0.05 (steep views) the sky map already in the water color is kept, and
+  // the correction fades in up to 0.12.
+  float ssr_gate = smoothstep(0.05, 0.12, w);
+  if (ssr_gate <= 0.0) {
+    return vec3(0.0);
+  }
+#else
+  const float ssr_gate = 1.0;
+#endif
   vec2 res = vec2(viewWidth, viewHeight);
   float d0 = texelFetch(depthtex0, px, 0).r;
   if (d0 >= 1.0) {
@@ -151,21 +164,22 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   vec3 vp = view_pos_from_depth((vec2(px) + 0.5) / res, d0);
   float dist = length(vp);
   float fade_sky = far_fade(dist, 300.0, 700.0);
+  // The LOD water has no direction map and no screen reflection: the correction fades out with the LOD blend.
+  float lod_w = 1.0 - water_lod_k(dist);
   if (fade_sky <= 0.001) {
     return vec3(0.0);
   }
   vec3 dw = view_dir_to_world(vp / dist);
   vec2 sl = pk.rg - 0.5;
   vec3 nw = normalize(vec3(-sl.x, 1.0, -sl.y));
-  float rough = clamp(0.06 + 1.2 * length(nw.xz) / max(nw.y, 0.2) + 0.26 * rainStrength, 0.06, 0.5);
-  vec3 rd = reflect(dw, nw);
-  rd.y = abs(rd.y);
+  float rough = water_rough(nw, water_rough_floor(dist, dw.y));
+  vec3 rd = water_reflect_dir(dw, nw);
   vec3 rv = mat3(gbufferModelView) * rd;
   vec3 sky0 = skymap_sample(rd, rough);
 
   float cg = 0.0;
   vec3 hit = vec3(0.0);
-  float fade = far_fade(dist, 90.0, 220.0);
+  float fade = far_fade(dist, 90.0, 220.0) * lod_w;
   float rk = 1.0 - smoothstep(0.2, 0.5, rough);
   if (fade > 0.001 && rk > 0.001) {
 #if TAA_ENABLED
@@ -175,18 +189,18 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
 #endif
     vec4 h = ssr_trace(vp, rv, jit);
     cg = h.a * rk * fade;
-    hit = h.rgb / (1.0 + max(luma(h.rgb) - 3.0, 0.0) / 6.0);
+    hit = water_soft_luma(h.rgb, SSR_HDR_CAP);
   }
 
   vec3 sky_r = sky0;
   if (cg < 0.999) {
     vec4 sk = ssr_sky(rv, rough);
-    vec3 sc = sk.rgb / (1.0 + max(luma(sk.rgb) - 3.0, 0.0) / 3.0);
+    vec3 sc = water_soft_luma(sk.rgb, SSR_HDR_CAP);
     sky_r = mix(sky0, sc, sk.a);
   }
   sky_r = mix(sky0, sky_r, fade_sky);
   vec3 refl = mix(sky_r, hit, cg);
-  return max(w * (refl - sky0), -t_rgb);
+  return max(w * ssr_gate * lod_w * (refl - sky0), -t_rgb);
 }
 
 #endif

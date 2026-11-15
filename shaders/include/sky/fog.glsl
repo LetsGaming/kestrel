@@ -4,11 +4,30 @@
 #include "/include/sky/sky.glsl"
 #include "/include/math.glsl"
 
-// Per channel extinction per block of the water the camera is in (red dies first), and the blue-green light that
-// water scatters into the view. Shared by the fog, the sky seen from below and the underside of the surface.
-vec3 uw_extinction() {
-  return vec3(0.16, 0.06, 0.04) * WATER_CLARITY;
+// The one water absorption model (Beer-Lambert): extinction per block and channel, red dies first. Used by the water
+// surface shading, the scene seen through the water (composite_blend) and the fog and sky seen from below.
+vec3 water_extinction() {
+  return vec3(0.30, 0.09, 0.05) * WATER_CLARITY;
 }
+
+vec3 uw_extinction() {
+  return water_extinction();
+}
+
+vec3 water_transmittance(float path) {
+  return exp(-water_extinction() * path);
+}
+
+// Single channel stand in for a transmittance, the weight the alpha blend of the water layer applies to the scene.
+float water_trans_scalar(vec3 t) {
+  return dot(t, vec3(0.2, 0.45, 0.35));
+}
+
+// Typical wave slope of the lowest octave at WATER_WAVE_STRENGTH 1. The wave octaves start from it and the refraction
+// offset caps the slope at three times it, so normals and refraction share one amplitude.
+#define WATER_SLOPE_BASE 0.11
+
+// Blue-green light that water scatters into the view.
 
 vec3 uw_scatter() {
   return vec3(0.015, 0.085, 0.115) * (0.15 + 0.85 * day_factor());

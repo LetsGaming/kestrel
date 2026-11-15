@@ -9,7 +9,8 @@
 layout(location = 0) out vec4 out_c3;
 
 // Every LOD translucent pixel takes the water look: Voxy hands no block id that is known to match block.properties.
-// Waves are skipped on LODs; the glint roughness floor stands in for them.
+// Waves are skipped on LODs (no time uniform in the Voxy uniform list); the glint roughness floor stands in for them.
+// The near water blends to this exact model (thick, shore, sky) from 120 blocks, see gbuffers_translucent.glsl.
 void voxy_emitFragment(VoxyFragmentParameters parameters) {
   vec4 col = parameters.sampledColour * parameters.tinting;
   if (col.a < 0.004) {
@@ -17,6 +18,15 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
   }
   vec3 n = lod_face_normal(parameters.face);
   vec2 lm = clamp(parameters.lightMap, 0.0, 1.0);
+  if (isEyeInWater == 0 && WATER_QUALITY >= 1) {
+    // Water is flat: side faces only double the translucent layer and flicker between LOD levels. LOD sky light is
+    // not trusted, open water gets near water brightness.
+    if (abs(n.y) < 0.9) {
+      discard;
+    }
+    n = vec3(0.0, 1.0, 0.0);
+    lm.y = max(lm.y, 0.92);
+  }
   vec3 rel = view_to_world_rel(view_pos_from_depth(gl_FragCoord.xy / vec2(viewWidth, viewHeight), gl_FragCoord.z));
   float dist = length(rel);
   vec3 dir = rel / max(dist, 0.0001);

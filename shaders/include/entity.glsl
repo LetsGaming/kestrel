@@ -21,6 +21,19 @@ int entity_emissive_flags(int id, vec3 tex_srgb) {
   return 0;
 }
 
+#if defined(STAGE_FRAGMENT) && !defined(PASS_SCREEN)
+uniform ivec2 eyeBrightnessSmooth;
+
+// The vertex light of a model near the camera can be zero (the player model in third person). Such a model uses the light
+// at the player's eye, so it never renders without any light.
+vec2 entity_light_fallback(vec2 lm, float dist) {
+  if (lm.x + lm.y < 0.01 && dist < 8.0) {
+    return max(lm, vec2(eyeBrightnessSmooth) / 240.0);
+  }
+  return lm;
+}
+#endif
+
 int block_entity_emissive_flags(int id, vec3 tex_srgb) {
   if (id == BLOCK_ENTITY_ID_PORTAL) {
     return GB_FLAG_EMISSIVE;

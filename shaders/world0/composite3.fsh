@@ -4,9 +4,11 @@
 #define PASS_SCREEN
 #define BLOOM_PASS 3
 /* DRAWBUFFERS:8 */
-/* const int colortex6Format = R11F_G11F_B10F; */
-/* const int colortex7Format = R11F_G11F_B10F; */
-/* const int colortex8Format = R11F_G11F_B10F; */
+/*
+const int colortex6Format = RGBA16F;
+const int colortex7Format = RGBA16F;
+const int colortex8Format = RGBA16F;
+*/
 /* const bool colortex6Clear = false; */
 /* const bool colortex7Clear = false; */
 /* const bool colortex8Clear = false; */

@@ -34,6 +34,14 @@ float blue(ivec2 px, int frame) {
 #endif
   return fract(b + 0.61803398875 * float(frame % 1024));
 }
+
+// Triangular distributed noise in (-1, 1) per channel, each channel built from two of three decorrelated blue samples.
+vec3 dither_tpdf(ivec2 px, int frame) {
+  float a = blue(px, frame);
+  float b = blue(px + ivec2(131, 17), frame);
+  float c = blue(px + ivec2(59, 203), frame);
+  return vec3(a + b, b + c, c + a) - 1.0;
+}
 #endif
 
 #endif

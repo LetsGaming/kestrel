@@ -4,6 +4,13 @@
 #include "/include/math.glsl"
 #include "/include/gbuffer.glsl"
 #include "/include/entity.glsl"
+#if defined(GBUF_TERRAIN) && EMITTER_GLOW > 0
+#define GBUF_EMITTER 1
+#include "/include/emitter.glsl"
+#endif
+#if defined(GBUF_TERRAIN) && (EMITTER_GLOW > 0 || AO_QUALITY > 0)
+#define GBUF_MC_ID 1
+#endif
 
 #ifndef GBUF_FLAGS
 #define GBUF_FLAGS 0
@@ -13,6 +20,10 @@
 #define GBUF_LABPBR 1
 #endif
 #include "/include/compat/labpbr.glsl"
+
+#if defined(GBUF_LABPBR) || defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY)
+#define GBUF_NEED_REL 1
+#endif
 
 #ifdef STAGE_VERTEX
 
@@ -26,27 +37,68 @@ out vec2 v_uv;
 out vec2 v_lm;
 out vec4 v_color;
 out vec3 v_normal;
-#ifdef GBUF_LABPBR
+#ifdef GBUF_NEED_REL
 out vec3 v_rel;
+#endif
+#ifdef GBUF_MC_ID
+in vec4 mc_Entity;
+flat out float v_emit_id;
 #endif
 
 void main() {
+#ifdef GBUF_MC_ID
+  v_emit_id = mc_Entity.x;
+#endif
   vec3 pos = vaPosition + chunkOffset;
   vec4 view_pos = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * view_pos;
 #if !(GBUF_FLAGS & 2)
   gl_Position.xy += taa_jitter_ndc() * gl_Position.w;
 #endif
+#if (GBUF_FLAGS & 4)
+  // Eye layers sit on the body surface and are drawn by another program, so the depth test must not depend on
+  // bit identical depth between the two.
+  gl_Position.z -= gl_Position.w * 1.0e-5;
+#endif
   v_uv = vaUV0;
   v_lm = clamp(vec2(vaUV2) / 240.0, 0.0, 1.0);
   v_color = vaColor;
   v_normal = mat3(gbufferModelViewInverse) * (normalMatrix * vaNormal);
-#ifdef GBUF_LABPBR
+#ifdef GBUF_NEED_REL
   v_rel = (gbufferModelViewInverse * view_pos).xyz;
 #endif
 }
 
 #else
+
+#ifdef GBUF_HAND_LIT
+#if !TAA_ENABLED
+#define frameCounter 0
+#endif
+#include "/include/color.glsl"
+#include "/include/lighting/surface.glsl"
+#include "/include/sky/fog.glsl"
+#endif
+
+#if HAND_DEBUG >= 6
+// Program probe colours: hand magenta, eye layer cyan, other entity green, textured blue, textured_lit red, basic white.
+#if defined(GBUF_HAND_LIT)
+#define PROBE_RGB vec3(1.0, 0.0, 1.0)
+#elif defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
+#define PROBE_RGB vec3(0.0, 1.0, 1.0)
+#elif defined(GBUF_ENTITY)
+#define PROBE_RGB vec3(0.0, 1.0, 0.0)
+#elif defined(GBUF_PROBE) && GBUF_PROBE == 1
+#define PROBE_RGB vec3(0.0, 0.0, 1.0)
+#elif defined(GBUF_PROBE) && GBUF_PROBE == 2
+#define PROBE_RGB vec3(1.0, 0.0, 0.0)
+#elif defined(GBUF_NOTEX)
+#define PROBE_RGB vec3(1.0)
+#endif
+#endif
+#if (HAND_DEBUG > 0 && HAND_DEBUG < 6 && (defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY))) || (HAND_DEBUG >= 6 && defined(PROBE_RGB))
+#define HAND_DBG_ON 1
+#endif
 
 uniform sampler2D gtexture;
 #ifdef GBUF_LABPBR
@@ -64,12 +116,26 @@ in vec2 v_uv;
 in vec2 v_lm;
 in vec4 v_color;
 in vec3 v_normal;
-#ifdef GBUF_LABPBR
+#ifdef GBUF_NEED_REL
 in vec3 v_rel;
 #endif
+#ifdef GBUF_MC_ID
+flat in float v_emit_id;
+#endif
 
+#ifdef GBUF_HAND_LIT
+// The hand is drawn after the deferred passes, so it is lit here. colortex3 and colortex11 are cleared under it,
+// so translucent terrain behind the hand neither tints nor refracts it. colortex1 and colortex2 also get the real gbuffer data, so
+// a deferred pass that runs after the hand (pass order is not measured) lights the hand instead of blanking it.
+layout(location = 0) out vec4 out_c0;
+layout(location = 1) out vec4 out_c1;
+layout(location = 2) out vec4 out_c2;
+layout(location = 3) out vec4 out_c3;
+layout(location = 4) out vec4 out_c11;
+#else
 layout(location = 0) out vec4 out_c1;
 layout(location = 1) out vec4 out_c2;
+#endif
 
 void main() {
 #ifdef GBUF_NOTEX
@@ -104,10 +170,27 @@ void main() {
 #else
   alpha *= v_color.a;
 #endif
+#if GOLEM_EYE_PROBE && defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
+  tex_rgb = vec3(1.0, 0.0, 1.0);
+  alpha = 1.0;
+#endif
+#if HAND_DEBUG == 7 && defined(PROBE_RGB)
+  alpha = 1.0;
+#endif
   if (alpha < 0.1) {
     discard;
   }
+#if (GBUF_FLAGS & 4) && !(GOLEM_EYE_PROBE && defined(GBUF_ENTITY))
+  // Eye layers are additive in vanilla: black texels add nothing and must not replace the body.
+  if (max(tex.r, max(tex.g, tex.b)) < 0.03) {
+    discard;
+  }
+#endif
+#if GOLEM_EYE_PROBE && defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
+  vec3 albedo = tex_rgb;
+#else
   vec3 albedo = tex_rgb * v_color.rgb;
+#endif
   vec3 n = v_normal;
   int material = 0;
   int flags = GBUF_FLAGS;
@@ -121,14 +204,79 @@ void main() {
   n = safe_normalize(v_normal, vec3(0.0, 1.0, 0.0));
   labpbr_apply(nt, st, tbn, n, albedo, material, flags);
 #endif
+#ifdef GBUF_EMITTER
+  if ((flags & GB_FLAG_EMISSIVE) == 0) {
+    flags |= block_emitter_flags(int(v_emit_id + 0.5), tex.rgb);
+  }
+#endif
+#if defined(GBUF_MC_ID) && AO_QUALITY > 0
+  if (int(v_emit_id + 0.5) == BLOCK_ID_FOLIAGE) {
+    flags |= GB_FLAG_FOLIAGE;
+  }
+#endif
 #ifdef GBUF_ENTITY
   albedo = mix(albedo, entityColor.rgb, entityColor.a);
 #endif
+#ifdef HAND_DBG_ON
+  // Diagnostic output, see docs/DECISION_LOG.md L140 and L143. Entities pass through the deferred lighting and the grade,
+  // the hand only through the grade.
+#ifdef PROBE_RGB
+  vec3 dbg = PROBE_RGB;
+#else
+  vec3 dbg = vec3(1.0, 0.0, 1.0);
+#endif
+#if HAND_DEBUG == 2
+  dbg = tex.rgb;
+#elif HAND_DEBUG == 3
+  dbg = fract(gl_FragCoord.y / 32.0) < 0.5 ? v_color.rgb : vec3(v_lm, 0.0);
+#elif HAND_DEBUG == 4 && defined(GBUF_ENTITY)
+  dbg = albedo;
+#elif HAND_DEBUG == 5
+  dbg = n * 0.5 + 0.5;
+#endif
+#endif
+#ifdef GBUF_HAND_LIT
+  vec3 nl = safe_normalize(n, vec3(0.0, 1.0, 0.0));
+  // The hand sits inside the player body that the shadow map contains, so it uses the sky light fallback instead of the
+  // shadow lookup. Its light is the player's own light at the eye, and rel is the camera: the hand space position that
+  // the vertex shader sees is not a world position the shadow, cloud and light volume lookups can use.
+  vec2 hand_lm = max(v_lm, vec2(eyeBrightnessSmooth) / 240.0);
+  vec3 lit = light_surface(srgb_to_linear(albedo), nl, hand_lm, 1.0, flags | GB_FLAG_NO_SHADOW, vec3(0.0));
+  lit = fog_apply(lit, vec3(0.0), safe_normalize(v_rel, vec3(0.0, 0.0, -1.0)));
+#if HAND_DEBUG == 4
+  dbg = (any(isnan(lit)) || any(isinf(lit))) ? vec3(0.0, 1.0, 0.0) : (any(lessThan(lit, vec3(0.0))) ? vec3(0.0, 0.0, 1.0) : lit);
+#endif
+  if (any(isnan(lit)) || any(isinf(lit))) {
+    lit = srgb_to_linear(albedo) * (0.3 + 0.7 * hand_lm.y);
+  }
   vec4 c1;
   vec4 c2;
-  encode_gbuffer(n, v_lm, albedo, ao, material, flags, c1, c2);
+#ifdef HAND_DBG_ON
+  encode_gbuffer(n, hand_lm, dbg, 1.0, 0, flags | GB_FLAG_EMISSIVE, c1, c2);
+  out_c0 = vec4(HAND_DEBUG == 4 ? dbg : srgb_to_linear(dbg), 1.0);
+#else
+  encode_gbuffer(n, hand_lm, albedo, 1.0, 0, flags, c1, c2);
+  out_c0 = vec4(hdr_safe(lit), 1.0);
+#endif
   out_c1 = c1;
   out_c2 = c2;
+  out_c3 = vec4(0.0);
+  out_c11 = vec4(0.0);
+#else
+  vec4 c1;
+  vec4 c2;
+  vec2 lm = v_lm;
+#ifdef GBUF_ENTITY
+  lm = entity_light_fallback(lm, length(v_rel));
+#endif
+#ifdef HAND_DBG_ON
+  albedo = dbg;
+  flags |= GB_FLAG_EMISSIVE;
+#endif
+  encode_gbuffer(n, lm, albedo, ao, material, flags, c1, c2);
+  out_c1 = c1;
+  out_c2 = c2;
+#endif
 }
 
 #endif

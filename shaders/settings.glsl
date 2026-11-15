@@ -5,7 +5,10 @@
 #define LIGHT_SUN_INTENSITY 1.0 //[0.5 0.75 1.0 1.25 1.5 2.0]
 #define LIGHT_AMBIENT_INTENSITY 1.25 //[0.5 0.75 1.0 1.25 1.5 2.0]
 #define LIGHT_BLOCK_INTENSITY 1.0 //[0.5 0.75 1.0 1.25 1.5 2.0]
+#define HELD_LIGHT 1 //[0 1]
 #define LIGHT_CONTRAST 2 //[0 1 2]
+#define SHADE_TINT 1 //[0 1 2]
+#define EMITTER_GLOW 1 //[0 1 2]
 
 // Sky and clouds
 #define FOG_DENSITY 1.0 //[0.0 0.5 1.0 1.5 2.0 3.0 4.0 6.0]
@@ -19,9 +22,7 @@
 #define CLOUDS_AMOUNT 2 //[0 1 2 3]
 #define CLOUD_OCTAVES 3 //[2 3 4]
 #define CLOUD_QUALITY 1 //[0 1 2]
-#define CLOUD_RES 2 //[1 2]
 #define CLOUD_DENOISE 1 //[0 1]
-#define CLOUD_NOISE_2D 0 //[0 1]
 #define CLOUD_SUN_TINT 0.6 //[0.0 0.4 0.6 0.8 1.0 1.2 1.6 2.0 2.5]
 #define CLOUD_SUN_STRENGTH 0.8 //[0.4 0.6 0.8 1.0 1.4 2.0]
 #define SUNSET_WARMTH 1.0 //[0.0 0.5 1.0 1.5]
@@ -42,6 +43,7 @@
 #define REFLECTIONS 1 //[0 1 2]
 #define UNDERWATER_DISTORT 1 //[0 1]
 #define WATER_FOAM 1 //[0 1]
+#define GLASS_REFLECTIONS 0 //[0 1]
 
 // Weather
 #define WETNESS_QUALITY 1 //[0 1 2]
@@ -56,6 +58,7 @@
 #define BLOOM_QUALITY 1 //[1 2]
 #define AO_QUALITY 1 //[0 1 2]
 #define AO_STRENGTH 1.0 //[0.5 0.75 1.0 1.25]
+#define AO_BLOCK_WEIGHT 0.0 //[0.0 0.25 0.5]
 #define TEXTURE_SOFTNESS 0.45 //[0.0 0.15 0.3 0.45 0.6]
 #define GRADE_DESAT 0.6 //[0.0 0.2 0.4 0.6 0.8 1.0]
 #define GRADE_SATURATION 1.1 //[0.6 0.8 0.9 1.0 1.1 1.2 1.4]
@@ -64,7 +67,7 @@
 
 // Shadows
 #define SHADOW_QUALITY 1536 //[1024 1536 2048]
-#define SHADOW_DISTANCE 128 //[64 96 128 192]
+#define SHADOW_DISTANCE 128 //[64 96 128 160 192]
 #define SHADOW_FADE_START 80 //[50 55 60 65 70 75 80]
 #define SHADOW_FILTER_TAPS 6 //[4 6]
 #define SHADOW_SOFTNESS 0 //[0 1 2]
@@ -79,7 +82,9 @@
 #define COMPAT_SHADOW_MANUAL_COMPARE 0 //[0 1]
 #define NOISE_BLUE_TEXTURE 1 //[0 1]
 #define PROFILE_ID 2 //[0 1 2 3 4]
-#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12]
+#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20]
+#define GOLEM_EYE_PROBE 0 //[0 1]
+#define HAND_DEBUG 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12]
 
 // Profile ladder stubs. PROFILE_ID is 0 Low, 1 Lean, 2 Balanced, 3 High, 4 Ultra. No option has a measured cost
 // yet, so the presets only set PROFILE_ID. Defines that a preset changes get their guards here.
@@ -100,7 +105,7 @@
 #define TAA_BLEND 0.15 //[0.08 0.1 0.15 0.2 0.3]
 #define TAA_SHARPEN 0.15 //[0.0 0.1 0.15 0.25 0.4]
 #define AA_FXAA 0 //[0 1]
-#define EXPOSURE_MODE 1 //[0 1]
+#define EXPOSURE_MODE 0 //[0 1]
 #define EXPOSURE_BIAS 0.0 //[-1.0 -0.5 0.0 0.5 1.0]
 #define EXPOSURE_ADAPT_TIME 0.8 //[0.4 0.8 1.5 3.0]
 #define EXPOSURE_NIGHT_GAIN 3.2 //[1.0 1.5 2.0 2.3 3.0 3.2 4.0 5.0]

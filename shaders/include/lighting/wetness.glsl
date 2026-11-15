@@ -27,25 +27,28 @@ float wet_vnoise(vec2 p) {
 
 // Returns (wet, puddle, rim, depth), all 0 to 1. a is the sRGB albedo. Wet scales the darkening, puddle marks standing
 // water, rim is a wide wet band that also covers the puddle, depth is 0 at the puddle edge and 1 in the deep center.
+// The wet state is the larger of the smoothed Iris wetness (slow drying) and rainStrength (instant onset), so the
+// ground reacts as soon as rain starts even when the smoothing lags.
 // Roof test: the sky light of the pixel, so covered ground stays dry. Bright desaturated albedo (snow, quartz) and
 // green albedo (grass, leaves) are damped by color, because the gbuffer carries no material id yet.
 // The puddle field is two noise octaves (about 12 and 4 blocks) plus a 2 block octave for irregular outlines, biased
 // by the albedo luma so darker texels fill first. No per surface mean luma exists, so a fixed mean is used, and the
 // bias is zero for near black albedo.
 vec4 wet_amount(vec3 a, vec3 n, float sky_lm, vec3 rel, float dist, int flags) {
-  if (wetness < 0.003 || (flags & (GB_FLAG_ENTITY | GB_FLAG_HAND | GB_FLAG_EMISSIVE)) != 0) {
+  float wt = max(wetness, rainStrength);
+  if (wt < 0.003 || (flags & (GB_FLAG_ENTITY | GB_FLAG_HAND | GB_FLAG_EMISSIVE)) != 0) {
     return vec4(0.0);
   }
   float expo = smoothstep(0.8, 0.95, sky_lm);
   float snow = smoothstep(0.78, 0.9, min(a.r, min(a.g, a.b)));
   float fol = saturate((a.g - max(a.r, a.b)) * 8.0);
   float mat_k = (1.0 - snow) * (1.0 - 0.65 * fol);
-  float w = wetness * expo * mat_k * mix(0.55, 1.0, smoothstep(0.7, 0.95, n.y));
+  float w = wt * expo * mat_k * mix(0.55, 1.0, smoothstep(0.7, 0.95, n.y));
   float p = 0.0;
   float rim = 0.0;
   float depth = 0.0;
   if ((flags & GB_FLAG_LOD) == 0) {
-    float lvl = saturate((wetness - 0.25) * 1.4) * PUDDLE_AMOUNT * expo * (1.0 - fol) * (1.0 - snow);
+    float lvl = saturate((wt - 0.12) * 1.5) * PUDDLE_AMOUNT * expo * (1.0 - fol) * (1.0 - snow);
     if (lvl > 0.01) {
       vec2 wp = rel.xz + cameraPosition.xz;
       float m = wet_vnoise(wp * 0.085) * 0.55 + wet_vnoise(wp * 0.23 + 31.7) * 0.3 + wet_vnoise(wp * 0.45 + 77.3) * 0.15;
@@ -109,6 +112,10 @@ vec3 wet_shade(vec3 col, vec3 n, vec3 rel, vec3 dir, float dist, float sun_vis, 
   float ndv = saturate(dot(nn, -dir));
   float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   fres = saturate(fres + crest * 0.5);
+#if WETNESS_QUALITY < 2
+  // No ripples or sheen at Standard: a reflectance floor keeps the puddles readable when looking down.
+  fres = max(fres, p * (0.22 + 0.22 * depth));
+#endif
   vec3 rdir = reflect(dir, nn);
   rdir = normalize(mix(rdir, nn, (1.0 - p) * 0.6));
   rdir.y = max(rdir.y, 0.02);

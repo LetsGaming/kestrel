@@ -6,10 +6,15 @@
 #define GB_FLAG_ENTITY 1
 #define GB_FLAG_HAND 2
 #define GB_FLAG_EMISSIVE 4
-#define GB_FLAG_WET 8
+// Leaves, grass and other plants (block id 101 in block.properties). AO treats them as weak receivers and weak occluders.
+#define GB_FLAG_FOLIAGE 8
+#define BLOCK_ID_FOLIAGE 101
 #define GB_FLAG_LOD 16
 #define GB_FLAG_TRANSLUCENT_BEHIND 32
 #define GB_FLAG_METAL 64
+#define GB_FLAG_EMITTER 128
+// Shader local, never stored: light_surface skips the shadow map and cloud shadow lookups (the water body at REFLECTIONS below 2).
+#define GB_FLAG_NO_SHADOW 256
 
 vec2 oct_encode(vec3 n) {
   n /= (abs(n.x) + abs(n.y) + abs(n.z));

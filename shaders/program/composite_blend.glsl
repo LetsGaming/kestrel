@@ -35,10 +35,11 @@ void main() {
   }
 #endif
   ivec2 spx = px;
+  vec3 scene_tint = vec3(1.0);
 #ifdef REFRACT_ACTIVE
-  spx = water_refract_px(px);
+  spx = water_refract_px(px, scene_tint);
 #endif
-  vec3 scene = texelFetch(colortex0, spx, 0).rgb;
+  vec3 scene = texelFetch(colortex0, spx, 0).rgb * scene_tint;
 #if DIMENSION == 0
   if (isEyeInWater == 1 && texelFetch(depthtex1, spx, 0).r >= 1.0) {
     vec3 vp = view_pos_from_depth((vec2(spx) + 0.5) / vec2(viewWidth, viewHeight), 1.0);

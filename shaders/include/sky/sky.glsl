@@ -4,6 +4,10 @@
 #include "/include/uniforms.glsl"
 #include "/include/math.glsl"
 
+// Moon disc luminance gain on the albedo (0 to 1). The disc is exposed at about 1.1 (maria) to 2.5 (highlands), above
+// the bloom knee so it glows, and the tonemap maps that to display 0.77 and 0.92, so the surface contrast survives.
+#define MOON_DISC_GAIN 3.6
+
 #ifndef LOD_PATH
 uniform int moonPhase;
 uniform float frameTimeCounter;
@@ -68,7 +72,10 @@ vec3 sky_radiance(vec3 d) {
   float az = dot(hd, hs) * inversesqrt(max(dot(hd, hd) * dot(hs, hs), 0.000001));
   float az01 = az * 0.5 + 0.5;
   float az2 = mix(0.3, 1.0, az01 * az01);
-  vec3 tw_col = mix(vec3(0.30, 0.28, 0.55), vec3(1.0, 0.46, 0.18), az2 * smoothstep(-0.14, -0.02, sy));
+  // The cool end of the twilight ramp turns from violet to blue as the night deepens, so the night horizon haze and its
+  // reflection in water do not read purple.
+  vec3 cool_c = mix(vec3(0.30, 0.28, 0.55), vec3(0.15, 0.27, 0.60), sky_night_amount());
+  vec3 tw_col = mix(cool_c, vec3(1.0, 0.46, 0.18), az2 * smoothstep(-0.14, -0.02, sy));
   float hlen = smoothstep(0.0, 0.35, length(hd));
   c += tw_col * (tw * hz * hlen * (0.15 + 0.85 * az2) * 0.55);
 
@@ -154,6 +161,53 @@ void moon_basis(vec3 m, out vec3 u, out vec3 v) {
   v = cross(m, u);
 }
 
+// Moon surface albedo in disc plane coordinates q (unit radius). Highlands with fine grain, dark maria from a smooth
+// low frequency mask, and craters from a jittered grid with a dark floor and a bright rim. Computed in float for the
+// few hundred pixels of the disc only; the pack does not bind textures/moon_phases.png.
+float moon_hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float moon_vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = moon_hash(i);
+  float b = moon_hash(i + vec2(1.0, 0.0));
+  float c = moon_hash(i + vec2(0.0, 1.0));
+  float d = moon_hash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float moon_craters(vec2 q, float scale, float seed) {
+  vec2 g = q * scale;
+  vec2 cell = floor(g);
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = cell + vec2(float(i), float(j));
+      vec2 jit = vec2(moon_hash(c + seed), moon_hash(c + seed + 17.3));
+      float keep = step(0.45, moon_hash(c + seed + 41.9));
+      float r = mix(0.18, 0.42, moon_hash(c + seed + 73.1));
+      float dd = length(g - (c + 0.2 + 0.6 * jit)) / r;
+      acc += keep * ((1.0 - smoothstep(0.55, 1.0, dd)) * -0.18 + (smoothstep(0.8, 1.0, dd) - smoothstep(1.0, 1.3, dd)) * 0.07);
+    }
+  }
+  return acc;
+}
+
+float moon_albedo(vec2 q) {
+  float a = 0.66;
+  a += 0.16 * (moon_vnoise(q * 2.3 + 8.0) - 0.5);
+  a += 0.10 * (moon_vnoise(q * 9.0 + 3.0) - 0.5);
+  float mare_n = moon_vnoise(q * 1.45 + vec2(31.0, 17.0)) * 0.75 + 0.25 * moon_vnoise(q * 3.1 + 5.0);
+  a -= 0.34 * smoothstep(0.50, 0.66, mare_n);
+  a += moon_craters(q, 4.5, 0.0) + 0.7 * moon_craters(q, 11.0, 9.7);
+  return clamp(a, 0.05, 1.0);
+}
+
 // Share of the sky treated as veiled, from rain and the cloud amount option. It widens and dims the moon halo.
 float moon_veil() {
   return saturate(rainStrength + 0.12 * float(CLOUDS_AMOUNT));
@@ -186,14 +240,21 @@ vec3 sun_disk(vec3 d) {
   float disc = 1.0 - smoothstep(0.86, 1.0, mrr2);
   float illum = moon_illumination();
   float veil = moon_veil();
-  float halo_k = mix(2.0, 1.2, veil);
-  float wide_k = mix(0.45, 0.20, veil);
-  float moon_glow = (0.085 * exp(-mrr * halo_k) + 0.022 * exp(-mrr * wide_k) * mix(1.0, 1.4, veil)) * mix(1.0, 0.75, veil) * illum;
+  // Scattering halo as three Lorentzian terms: core, wide veil and a faint atmospheric glow. All have long smooth tails without a cut off, so
+  // the glow merges into the sky gradient with no ring. r is in moon radii.
+  float core_s = mix(1.8, 2.8, veil);
+  float wide_s = mix(8.0, 12.0, veil);
+  float air_s = mix(25.0, 35.0, veil);
+  float moon_glow = (0.28 * pow(1.0 + mrr2 / (core_s * core_s), -1.5)
+      + 0.05 * pow(1.0 + mrr2 / (wide_s * wide_s), -1.2) * mix(1.0, 1.4, veil)
+      + 0.008 * pow(1.0 + mrr2 / (air_s * air_s), -1.0)) * mix(1.0, 0.75, veil) * illum;
+  // Warm near the disc, cool far away.
+  vec3 halo_c = mix(vec3(0.74, 0.86, 1.0), vec3(1.0, 0.93, 0.82), exp(-mrr * 0.22));
   // Faint ring at 22 degrees (1 - cos is 0.0735), only when the air is veiled.
   float rz = (xm - 0.0735) / 0.014;
   float ring = exp(-rz * rz) * 0.010 * smoothstep(0.1, 0.5, veil) * illum;
   float moon_side = 0.01 * illum * sky_night_amount() * pow(max(dot(d, m), 0.0), 8.0);
-  float surface = 0.0;
+  vec3 moon_surface = vec3(0.0);
   if (disc > 0.0) {
     vec3 u;
     vec3 v;
@@ -201,13 +262,25 @@ vec3 sun_disk(vec3 d) {
     vec3 o = d - m * dot(d, m);
     vec2 q = vec2(dot(o, u), dot(o, v)) / moon_rad;
     float zq = sqrt(max(1.0 - dot(q, q), 0.0));
+    float alb = moon_albedo(q);
+#if DEBUG_VIEW == 15
+    bool bad = !(alb >= 0.0 && alb <= 1.0);
+    return disc > 0.5 ? (bad ? vec3(1.0, 0.0, 1.0) : vec3(alb)) : vec3(0.0);
+#endif
+    // The bright limb points toward the horizon where the sun is; moonPhase picks the side and the thickness.
+    vec2 gp = vec2(-u.y, -v.y);
+    gp = dot(gp, gp) > 0.0004 ? normalize(gp) : vec2(1.0, 0.0);
     float ph = float(moonPhase) * 0.78539816;
-    vec3 ldir = vec3(sin(ph), 0.0, cos(ph));
-    float lit = smoothstep(-0.08, 0.14, dot(vec3(q, zq), ldir));
-    float mare = 0.5 + 0.5 * sin(q.x * 3.1 + 1.3) * sin(q.y * 2.7 - 0.4) + 0.25 * sin(q.x * 7.3 + q.y * 5.1);
-    surface = disc * (0.05 + 0.95 * lit) * (0.7 + 0.3 * zq) * (1.0 - 0.14 * saturate(mare));
+    vec3 ldir = vec3(gp * sin(ph), cos(ph));
+    float lit = smoothstep(-0.05, 0.12, dot(vec3(q, zq), ldir));
+    // Earthshine on the unlit part, strongest at the new moon.
+    float shine = 0.012 + 0.045 * (1.0 - illum);
+    vec3 warm = vec3(1.0, 0.96, 0.89);
+    moon_surface = disc * alb * (warm * (lit * (0.95 + 0.14 * (1.0 - zq) * (1.0 - zq))) + vec3(0.85, 0.92, 1.0) * (shine * (1.0 - lit)));
   }
-  vec3 moon_out = vec3(0.80, 0.88, 1.0) * (surface * 1.4 + moon_glow + ring) * smoothstep(-0.05, 0.05, m.y)
+  float vis_m = smoothstep(-0.05, 0.05, m.y);
+  vec3 moon_out = moon_surface * (MOON_DISC_GAIN * vis_m)
+      + halo_c * ((moon_glow + ring) * vis_m)
       + vec3(0.35, 0.45, 0.65) * (moon_side * smoothstep(-0.2, 0.05, m.y));
 
   return (sun_out + moon_out) * vis + sky_stars(d);

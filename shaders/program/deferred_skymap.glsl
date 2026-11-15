@@ -32,6 +32,18 @@ void main() {
     out_map = h;
     return;
   }
+  float k = 0.0;
+  if (h.a > 0.5) {
+    k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
+  }
+#if REFLECTIONS < 2
+  // Standard: bands of 8 rows update on alternating frames, the other texels keep their history. Skipped while the camera
+  // moves fast, where the history weight is low anyway.
+  if (k > 0.4 && (((px.y >> 3) + frameCounter) & 1) != 0) {
+    out_map = h;
+    return;
+  }
+#endif
   vec3 dir = skymap_dir((vec2(px) + 0.5) / vec2(textureSize(colortex12, 0)));
   vec3 sky = fog_sky(sky_radiance(dir), dir);
   vec3 col = sky + max(sun_disk(dir) - sky_stars(dir), vec3(0.0));
@@ -40,10 +52,6 @@ void main() {
   vec4 cl = cloud_layer(dir, sky);
   col = col * cl.a + cl.rgb;
 #endif
-  float k = 0.0;
-  if (h.a > 0.5) {
-    k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
-  }
   out_map = vec4(hdr_safe(mix(hdr_safe(col), hdr_safe(h.rgb), k)), 1.0);
 #else
   out_map = vec4(0.0);

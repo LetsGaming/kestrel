@@ -29,10 +29,31 @@ uniform sampler2D colortex8;
 #define BLOOM_KNEE_START 1.0
 #define BLOOM_KNEE_WIDTH 0.5
 #define BLOOM_FIREFLY_CAP 24.0
+#if EMITTER_GLOW == 2
+#define BLOOM_EMISSIVE_BOOST 1.5
+#define BLOOM_BOOST_LO 1.2
+#define BLOOM_BOOST_HI 4.0
+#elif EMITTER_GLOW == 1
+#define BLOOM_EMISSIVE_BOOST 1.0
+#define BLOOM_BOOST_LO 1.2
+#define BLOOM_BOOST_HI 4.0
+#else
 #define BLOOM_EMISSIVE_BOOST 0.5
+#define BLOOM_BOOST_LO 1.5
+#define BLOOM_BOOST_HI 5.0
+#endif
+
+// 1 where the pixel is covered by water (set by the first bloom pass): the emitter boost is off and the source is
+// capped, so a bright base seen through a pond or an aquarium does not turn into a white blotch.
+float bloom_water_k = 0.0;
+#define BLOOM_WATER_CAP 2.0
 
 vec3 bloom_prefilter(vec3 c) {
   float br = max(max(c.r, c.g), c.b);
+  if (bloom_water_k > 0.0) {
+    c *= min(1.0, mix(BLOOM_FIREFLY_CAP, BLOOM_WATER_CAP, bloom_water_k) / max(br, 1e-4));
+    br = max(max(c.r, c.g), c.b);
+  }
   if (br > BLOOM_FIREFLY_CAP) {
     c *= BLOOM_FIREFLY_CAP / br;
     br = BLOOM_FIREFLY_CAP;
@@ -40,7 +61,7 @@ vec3 bloom_prefilter(vec3 c) {
   float soft = clamp(br - BLOOM_KNEE_START + BLOOM_KNEE_WIDTH, 0.0, 2.0 * BLOOM_KNEE_WIDTH);
   soft = soft * soft / (4.0 * BLOOM_KNEE_WIDTH);
   float k = max(soft, br - BLOOM_KNEE_START) / max(br, 1e-4);
-  k *= 1.0 + BLOOM_EMISSIVE_BOOST * smoothstep(1.5, 5.0, br);
+  k *= 1.0 + BLOOM_EMISSIVE_BOOST * smoothstep(BLOOM_BOOST_LO, BLOOM_BOOST_HI, br) * (1.0 - bloom_water_k);
   return c * k;
 }
 

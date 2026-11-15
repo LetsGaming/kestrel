@@ -1,3 +1,4 @@
+#define EXPOSURE_STATE_IMAGE 1
 #include "/settings.glsl"
 #include "/include/uniforms.glsl"
 #include "/include/targets.glsl"
@@ -43,7 +44,7 @@ void main() {
 
 #if EXPOSURE_MODE == 1
   if (state_px) {
-    out_state = exposure_state_next();
+    exposure_state_write();
   }
 #endif
 }

@@ -5,12 +5,13 @@
 #include "/include/lighting/lightfield.glsl"
 #include "/include/lighting/lightshadow.glsl"
 
-#if defined(STAGE_FRAGMENT) && !defined(LOD_PATH)
+#if HELD_LIGHT && defined(STAGE_FRAGMENT) && !defined(LOD_PATH)
 #define LF_HAND_LIGHT 1
 uniform int heldBlockLightValue;
 uniform int heldBlockLightValue2;
 uniform int heldItemId;
 uniform int heldItemId2;
+uniform vec3 eyePosition;
 #endif
 
 #if defined(LF_ACTIVE) && defined(STAGE_FRAGMENT) && !defined(LOD_PATH)
@@ -94,19 +95,35 @@ vec4 lf_debug_raw(vec3 rel, vec3 n) {
 #endif
 
 #ifdef LF_HAND_LIGHT
+// One point light at the player (eyePosition keeps it on the player body in third person; a zero eyePosition means the
+// uniform is missing, then the camera is used). Reach is half the item light level in blocks, quadratic falloff, no
+// shadows. d is softened so the hand, which sits about 0.6 blocks from the eye, does not blow out.
+vec3 lf_held_color(int id) {
+#ifdef LF_ACTIVE
+  return lf_tint(lf_item_color(id));
+#else
+  return LF_WARM;
+#endif
+}
+
 vec3 lf_hand_light(vec3 n, vec3 rel) {
-  float d = max(length(rel), 0.001);
-  float facing = clamp(dot(n, -rel / d) * 0.7 + 0.3, 0.0, 1.0);
+  bool has_eye = dot(eyePosition, eyePosition) > 0.0001;
+  vec3 lp = (has_eye ? eyePosition - cameraPosition : vec3(0.0)) + vec3(0.0, -0.45, 0.0);
+  vec3 to_l = lp - rel;
+  float d = sqrt(dot(to_l, to_l) + 0.25);
+  float facing = clamp(dot(n, to_l / d) * 0.6 + 0.4, 0.0, 1.0);
   vec3 sum = vec3(0.0);
   if (heldBlockLightValue > 0) {
-    float t = (float(heldBlockLightValue) - d) / 15.0;
-    sum += lf_tint(lf_item_color(heldItemId)) * block_light_curve(t);
+    float lvl = float(heldBlockLightValue);
+    float k = clamp(1.0 - d / (lvl * 0.5), 0.0, 1.0);
+    sum += lf_held_color(heldItemId) * (k * k * lvl / 15.0);
   }
   if (heldBlockLightValue2 > 0) {
-    float t = (float(heldBlockLightValue2) - d) / 15.0;
-    sum += lf_tint(lf_item_color(heldItemId2)) * block_light_curve(t);
+    float lvl = float(heldBlockLightValue2);
+    float k = clamp(1.0 - d / (lvl * 0.5), 0.0, 1.0);
+    sum += lf_held_color(heldItemId2) * (k * k * lvl / 15.0);
   }
-  return sum * facing;
+  return sum * facing * (1.5 * LIGHT_BLOCK_INTENSITY);
 }
 #endif
 
@@ -116,7 +133,7 @@ vec3 block_light(float lm_block, vec3 n_world, vec3 rel, int flags) {
   float w = 0.0;
   float lm_eff = lm_block;
 #ifdef LF_SAMPLE
-  if ((flags & GB_FLAG_LOD) == 0) {
+  if ((flags & GB_FLAG_LOD) == 0 && lm_block > 0.02) {
     vec3 tint;
     float lvl;
     w = lf_sample(rel, n_world, tint, lvl);
@@ -126,7 +143,7 @@ vec3 block_light(float lm_block, vec3 n_world, vec3 rel, int flags) {
 #endif
   vec3 col = base * mix(block_light_curve(lm_block), lf_curve(lm_eff), w);
 #ifdef LS_SAMPLE
-  if ((flags & GB_FLAG_LOD) == 0) {
+  if ((flags & GB_FLAG_LOD) == 0 && lm_block > 0.02) {
     col *= ls_shadow(rel, n_world);
   }
 #endif

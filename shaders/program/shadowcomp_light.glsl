@@ -9,6 +9,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 layout(rgba8) uniform image3D lightfield;
 layout(r8ui) uniform readonly uimage3D lightvoxel;
 
+#define LF_HOLD_DROP (2.0 / 255.0)
+
 const ivec3 LF_DIRS[6] = ivec3[6](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0),
                                   ivec3(0, 0, 1), ivec3(0, 0, -1));
 
@@ -45,6 +47,8 @@ void main() {
     lf_emitter(code, hue0, lvl0);
   }
   float dec = floor(255.0 / float(COLORED_LIGHT_RANGE) + 0.5) / 255.0;
+  vec4 own_prev = code == 0u ? imageLoad(lightfield, idx) : vec4(0.0);
+  float nb_raw_max = 0.0;
 
   vec3 cand_hue[7];
   float cand_lvl[7];
@@ -59,11 +63,23 @@ void main() {
       continue;
     }
     vec4 s = imageLoad(lightfield, (origin + nw) & LF_MASK);
+    nb_raw_max = max(nb_raw_max, s.a);
     float l = s.a - dec;
     if (l > 0.0) {
       cand_hue[i] = s.rgb;
       cand_lvl[i] = l;
       lmax = max(lmax, l);
+    }
+  }
+
+  // An emitter that vanishes from the voxel image for a few frames (the shadow pass skipped its chunk) fades out slowly
+  // instead of dropping at once. A strict local maximum of the field can only be a source.
+  if (code == 0u && own_prev.a > nb_raw_max + 0.5 * dec) {
+    float held = own_prev.a - LF_HOLD_DROP;
+    if (held > 0.0) {
+      cand_hue[6] = own_prev.rgb;
+      cand_lvl[6] = held;
+      lmax = max(lmax, held);
     }
   }
 

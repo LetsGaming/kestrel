@@ -21,6 +21,7 @@ out vec2 v_lm;
 out vec4 v_color;
 out vec3 v_normal;
 out vec3 v_rel;
+flat out float v_proj_diff;
 #ifdef TRANS_REFLECT
 // Must match the water entry in block.properties.
 #define WATER_BLOCK_ID 100
@@ -40,6 +41,7 @@ void main() {
   v_color = vaColor;
   v_normal = mat3(gbufferModelViewInverse) * (normalMatrix * vaNormal);
   v_rel = (gbufferModelViewInverse * view_pos).xyz;
+  v_proj_diff = abs(projectionMatrix[2][2] - gbufferProjection[2][2]);
 #ifdef TRANS_REFLECT
   v_water = abs(mc_Entity.x - float(WATER_BLOCK_ID)) < 0.5 ? 1.0 : 0.0;
 #endif
@@ -70,6 +72,7 @@ in vec2 v_lm;
 in vec4 v_color;
 in vec3 v_normal;
 in vec3 v_rel;
+flat in float v_proj_diff;
 #ifdef TRANS_REFLECT
 in float v_water;
 #endif
@@ -91,22 +94,78 @@ void main() {
 #ifdef TRANS_SLOPE
   out_slope = vec4(0.0);
 #endif
-  vec4 col = texture(gtexture, v_uv) * v_color;
+  vec4 tex4 = texture(gtexture, v_uv);
+  vec4 col = tex4 * v_color;
+#if HAND_DEBUG == 7 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
+  col.a = 1.0;
+#endif
   if (col.a < 0.004) {
     discard;
   }
+#if GOLEM_EYE_PROBE && defined(GBUF_ENTITY) && defined(GBUF_ENTITY_ID)
+  out_c3 = vec4(0.0, 1.0, 1.0, 1.0);
+  return;
+#endif
   vec3 n = dot(v_normal, v_normal) > 0.01 ? normalize(v_normal) : vec3(0.0, 1.0, 0.0);
+#if HAND_DEBUG > 0 && HAND_DEBUG != 8 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
+  // Diagnostic output, see docs/DECISION_LOG.md L140. Yellow: hand translucent program. Orange: translucent entity program.
+  {
+    vec3 dbg = (GBUF_FLAGS & 2) != 0 ? vec3(1.0, 1.0, 0.0) : vec3(1.0, 0.5, 0.0);
+#if HAND_DEBUG == 2
+    dbg = col.rgb;
+#elif HAND_DEBUG == 3
+    dbg = fract(gl_FragCoord.y / 32.0) < 0.5 ? v_color.rgb : vec3(v_lm, 0.0);
+#elif HAND_DEBUG == 5
+    dbg = n * 0.5 + 0.5;
+#elif HAND_DEBUG == 9
+    // Thirds from the screen bottom: entityColor rgb times its alpha, vertex colour, raw texture colour.
+    float third9 = gl_FragCoord.y / viewHeight;
+    dbg = third9 < 0.3333 ? entityColor.rgb * entityColor.a : (third9 < 0.6667 ? v_color.rgb : tex4.rgb);
+#elif HAND_DEBUG == 10
+    dbg = vec3(v_uv, 0.0);
+#elif HAND_DEBUG == 11
+    ivec2 tsz = textureSize(gtexture, 0);
+    dbg = vec3(vec2(tsz) / 1024.0, ((tsz.x == 64 && (tsz.y == 64 || tsz.y == 32)) ? 1.0 : 0.0));
+#elif HAND_DEBUG == 12
+    dbg = texture(gtexture, vec2(0.25)).rgb;
+#endif
+#if HAND_DEBUG != 4
+    out_c3 = vec4(srgb_to_linear(dbg), 1.0);
+    return;
+#endif
+  }
+#endif
   float dist = length(v_rel);
   vec3 dir = v_rel / max(dist, 0.0001);
+  // The first person arm is drawn by the translucent entity program in this Iris version (measured, L143). It is rendered
+  // with the hand projection, so the world projection differs, and it sits within about a block of the camera.
+  bool fp_hand = false;
+#if (GBUF_FLAGS & 2)
+  fp_hand = true;
+#elif defined(GBUF_ENTITY)
+  fp_hand = dist < 1.5 || v_proj_diff > 1.0e-4;
+#endif
 #ifdef GBUF_BEAM
   vec3 beam = fog_apply(srgb_to_linear(col.rgb) * 3.0, v_rel, dir);
   out_c3 = vec4(hdr_safe(beam * col.a), col.a);
   return;
 #endif
 #ifdef GBUF_ENTITY
-  col.rgb = mix(col.rgb, entityColor.rgb, entityColor.a);
+  if (fp_hand) {
+    // The first person arm has no damage tint, and the entityColor and vertex colour values it sees are not known to be
+    // neutral (L150): use the plain skin texture.
+    col.rgb = tex4.rgb;
+  } else {
+    col.rgb = mix(col.rgb, entityColor.rgb, entityColor.a);
+  }
 #endif
   int lit_flags = 0;
+  if (fp_hand) {
+    lit_flags |= GB_FLAG_HAND;
+  }
+#ifdef GBUF_ENTITY
+  lit_flags |= GB_FLAG_ENTITY;
+#endif
 #ifdef GBUF_ENTITY_ID
   lit_flags |= entity_emissive_flags(entityId, col.rgb);
 #endif
@@ -117,9 +176,9 @@ void main() {
     }
     vec2 sl_u = vec2(0.0);
 #if WATER_QUALITY >= 1
-    float wave_u = far_fade(dist, 80.0, 260.0);
+    float wave_u = water_far_k(dist);
     if (wave_u > 0.001) {
-      sl_u = water_slope(v_rel.xz + cameraPosition.xz, frameTimeCounter, water_footprint(dist, dir.y)) * wave_u;
+      sl_u = water_slope(v_rel.xz + cameraPosition.xz, frameTimeCounter, water_footprint(dist, dir.y), dist) * wave_u;
     }
 #endif
     out_c3 = uw_surface_below(dir, normalize(vec3(-sl_u.x, 1.0, -sl_u.y)), v_lm.y);
@@ -130,13 +189,12 @@ void main() {
   if (v_water > 0.5 && isEyeInWater == 0) {
     vec3 nw = n;
     vec2 sl = vec2(0.0);
-    float wave_d = far_fade(dist, 80.0, 260.0);
     float wave = water_wave_fade(dist, dir.y);
     float fp = water_footprint(dist, dir.y);
     if (n.y > 0.9) {
       vec2 wxz = v_rel.xz + cameraPosition.xz;
       if (wave > 0.001) {
-        sl = water_slope(wxz, frameTimeCounter, fp) * wave;
+        sl = water_slope(wxz, frameTimeCounter, fp, dist) * wave;
       }
       sl += water_ripple_slope(wxz, dist, fp);
       sl /= max(1.0, length(sl) / 0.9);
@@ -150,8 +208,12 @@ void main() {
     }
     float a;
     float sky_w;
-    vec3 c = water_shade(nw, n, v_rel, dir, thick, smoothstep(0.0, 0.4, thick), v_color.rgb, v_lm, 0,
-                         0.2 * max(1.0 - wave_d, water_detail_loss(fp)), a, sky_w);
+    // Toward the LOD range the body model of the LOD water takes over (see voxy_translucent.glsl) so no border shows.
+    float lod_k = water_lod_k(dist);
+    thick = mix(thick, clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0), lod_k);
+    float shore_k = mix(smoothstep(0.0, 0.4, thick), 1.0, lod_k);
+    vec3 c = water_shade(nw, n, v_rel, dir, thick, shore_k, v_color.rgb, v_lm, 0,
+                         water_rough_floor(dist, dir.y), a, sky_w);
 #ifdef TRANS_SLOPE
     out_slope = vec4(clamp(0.5 + sl, vec2(0.02), vec2(0.98)), sky_w, (WATER_REFRACTION > 0.0 || REFLECTIONS > 0) ? 1.0 : 0.0);
 #endif
@@ -160,13 +222,43 @@ void main() {
     return;
   }
 #endif
-  vec3 lit = light_surface(srgb_to_linear(col.rgb), n, v_lm, 1.0, lit_flags, v_rel);
+  vec2 lit_lm = v_lm;
+#ifdef GBUF_ENTITY
+  lit_lm = entity_light_fallback(v_lm, dist);
+#endif
+  vec3 lit_rel = v_rel;
+  if (fp_hand) {
+    // The hand space position is not a world position the shadow, cloud and light volume lookups can use (see L140 and L143).
+    lit_rel = vec3(0.0);
+    lit_flags |= GB_FLAG_NO_SHADOW;
+    lit_lm = max(v_lm, vec2(eyeBrightnessSmooth) / 240.0);
+  }
+  float lit_sun = 1.0;
+  vec3 lit = light_surface_vis(srgb_to_linear(col.rgb), n, lit_lm, 1.0, lit_flags, lit_rel, lit_sun);
+#if HAND_DEBUG == 8 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
+  {
+    // Thirds of the screen height: top sky light, middle sun term (n.l times sun visibility), bottom sky ambient luma.
+    float third = gl_FragCoord.y / viewHeight;
+    float g = lit_lm.y;
+    if (third < 0.6667) {
+      g = max(dot(n, light_direction()), 0.0) * lit_sun;
+    }
+    if (third < 0.3333) {
+      g = luma(sky_ambient(n, max(lit_lm.y, 0.1)));
+    }
+    out_c3 = vec4(vec3(g), 1.0);
+    return;
+  }
+#endif
+  if (fp_hand && (any(isnan(lit)) || any(isinf(lit)))) {
+    lit = srgb_to_linear(col.rgb) * (0.3 + 0.7 * lit_lm.y);
+  }
   float alpha = col.a;
 #ifdef TRANS_TINT
   out_c0 = vec4(mix(vec3(1.0), srgb_to_linear(col.rgb), col.a), 1.0);
   alpha = col.a * col.a;
 #endif
-#if defined TRANS_REFLECT
+#if defined TRANS_REFLECT && GLASS_REFLECTIONS
   if (isEyeInWater == 0) {
     float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, -dir)), 5.0);
     vec3 refl = sky_radiance(reflect(dir, n)) * (0.15 + 0.85 * v_lm.y);
@@ -174,7 +266,11 @@ void main() {
     alpha = mix(alpha, 1.0, fres);
   }
 #endif
-  lit = fog_apply(lit, v_rel, dir);
+  lit = fog_apply(lit, fp_hand ? vec3(0.0) : v_rel, dir);
+#if HAND_DEBUG == 4 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
+  out_c3 = vec4((any(isnan(lit)) || any(isinf(lit))) ? vec3(0.0, 1.0, 0.0) : lit, 1.0);
+  return;
+#endif
   out_c3 = vec4(hdr_safe(lit * alpha), alpha);
 }
 

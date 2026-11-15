@@ -13,6 +13,10 @@
 
 layout(location = 0) out vec4 out_level;
 
+#if BLOOM_PASS == 1 && DIMENSION == 0 && WATER_QUALITY >= 1
+uniform sampler2D colortex11;
+#endif
+
 // BLOOM_PASS 1: colortex0 to colortex6. 2: colortex6 to colortex7. 3: colortex7 to colortex8 (quality 2 only).
 void main() {
   out_level = vec4(0.0);
@@ -21,6 +25,13 @@ void main() {
   }
 #if BLOOM_PASS == 1
   float gain = exposure_gain();
+#if DIMENSION == 0 && WATER_QUALITY >= 1
+  vec2 wq = gl_FragCoord.xy * float(BLOOM_RATIO_1);
+  bloom_water_k = 0.0;
+  for (int i = 0; i < 4; i++) {
+    bloom_water_k += step(0.01, texelFetch(colortex11, ivec2(wq + vec2(i & 1, i >> 1) * 2.0 * float(BLOOM_RATIO_1) - float(BLOOM_RATIO_1)), 0).r) * 0.25;
+  }
+#endif
   out_level = vec4(hdr_safe(bloom_down(colortex0, gl_FragCoord.xy, BLOOM_RATIO_1, gain)), 1.0);
 #elif BLOOM_PASS == 2
   out_level = vec4(hdr_safe(bloom_down(colortex6, gl_FragCoord.xy, 4, 0.0)), 1.0);

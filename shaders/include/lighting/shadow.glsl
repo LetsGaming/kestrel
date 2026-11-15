@@ -19,6 +19,8 @@ const float shadowDistanceRenderMul = 1.0;
 const float shadowDistance = 64.0;
 #elif SHADOW_DISTANCE == 96
 const float shadowDistance = 96.0;
+#elif SHADOW_DISTANCE == 160
+const float shadowDistance = 160.0;
 #elif SHADOW_DISTANCE == 192
 const float shadowDistance = 192.0;
 #else
@@ -41,6 +43,14 @@ const float shadowIntervalSize = 2.25;
 const float shadowIntervalSize = 1.125;
 #else
 const float shadowIntervalSize = 1.5;
+#endif
+#elif SHADOW_DISTANCE == 160
+#if SHADOW_QUALITY == 1024
+const float shadowIntervalSize = 3.75;
+#elif SHADOW_QUALITY == 2048
+const float shadowIntervalSize = 1.875;
+#else
+const float shadowIntervalSize = 2.5;
 #endif
 #elif SHADOW_DISTANCE == 192
 #if SHADOW_QUALITY == 1024
@@ -161,7 +171,7 @@ vec3 shadow_clip_pos(vec3 rel) {
 // rel is the camera relative world position, n a unit world normal, l the unit world direction to the light.
 float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   float fb = shadow_fallback(sky_lm);
-  if ((flags & GB_FLAG_LOD) != 0) {
+  if ((flags & (GB_FLAG_LOD | GB_FLAG_NO_SHADOW)) != 0) {
     return lod_sun_visibility(sky_lm, n, l);
   }
   float ndl = dot(n, l);

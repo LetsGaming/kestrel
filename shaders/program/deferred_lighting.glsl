@@ -1,4 +1,5 @@
 #include "/settings.glsl"
+#include "/include/sky/cloud_mode.glsl"
 #include "/include/uniforms.glsl"
 #include "/include/targets.glsl"
 
@@ -29,17 +30,17 @@
 #include "/include/compat/labpbr.glsl"
 #endif
 
-#ifdef CLOUD_HALF_RES
+#ifdef CLOUD_BUFFERED
 uniform sampler2D colortex9;
 
 // Reads the half size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. 3 by 3 taps,
 // weighted by the distance to the pixel and by the difference between each tap transmittance and the bilinear
 // transmittance, so thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
-#if CLOUD_DENOISE
-// The accumulated buffer is already smooth, so a plain 2 by 2 bilinear blend does the upsample. The transmittance term only
-// protects bright thin edges, and its floor keeps every tap in the blend so no dither pattern survives. No depth term is
-// needed: the cloud color never depends on scene depth.
-vec4 cloud_half_sample(vec2 uv) {
+#if CLOUD_HF
+// The height field output has no noise and no history, so the half size buffer is only upsampled: a 2 by 2 bilinear blend,
+// weighted by the difference of each tap transmittance to the bilinear transmittance (the floor keeps every tap in the blend), so
+// thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
+vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   ivec2 hs = textureSize(colortex9, 0);
   ivec2 lo = ivec2(0);
   ivec2 hi = hs - 1;
@@ -53,11 +54,72 @@ vec4 cloud_half_sample(vec2 uv) {
   float t_ref = mix(mix(t00.a, t10.a, fb.x), mix(t01.a, t11.a, fb.x), fb.y);
   vec4 w = vec4((1.0 - fb.x) * (1.0 - fb.y), fb.x * (1.0 - fb.y), (1.0 - fb.x) * fb.y, fb.x * fb.y);
   w *= 0.35 + 0.65 * exp(-4.0 * abs(vec4(t00.a, t10.a, t01.a, t11.a) - vec4(t_ref)));
-  vec4 acc = t00 * w.x + t10 * w.y + t01 * w.z + t11 * w.w;
-  return acc / max(w.x + w.y + w.z + w.w, 0.0001);
+  return (t00 * w.x + t10 * w.y + t01 * w.z + t11 * w.w) / max(w.x + w.y + w.z + w.w, 0.0001);
+}
+#elif CLOUD_DENOISE
+// The accumulated buffer gets a 2 by 2 bilinear blend. The transmittance term only protects bright thin edges, and its
+// floor keeps every tap in the blend so no dither pattern survives. No depth term is needed: the cloud color never
+// depends on scene depth. Past about 250 blocks an extra ring of 8 taps widens with the cloud distance (t0 is the
+// distance to the slab along dir), weighted by transmittance and luma against the bilinear value, so distant clouds are
+// smooth even when the history weight is zero and near clouds stay sharp.
+vec4 cloud_half_sample(vec2 uv, vec3 dir) {
+  ivec2 hs = textureSize(colortex9, 0);
+  ivec2 lo = ivec2(0);
+  ivec2 hi = hs - 1;
+  vec2 pf = uv * vec2(hs) - 0.5;
+  ivec2 b0 = ivec2(floor(pf));
+  vec2 fb = pf - vec2(b0);
+  vec4 t00 = texelFetch(colortex9, clamp(b0, lo, hi), 0);
+  vec4 t10 = texelFetch(colortex9, clamp(b0 + ivec2(1, 0), lo, hi), 0);
+  vec4 t01 = texelFetch(colortex9, clamp(b0 + ivec2(0, 1), lo, hi), 0);
+  vec4 t11 = texelFetch(colortex9, clamp(b0 + ivec2(1, 1), lo, hi), 0);
+  float t_ref = mix(mix(t00.a, t10.a, fb.x), mix(t01.a, t11.a, fb.x), fb.y);
+  vec4 w = vec4((1.0 - fb.x) * (1.0 - fb.y), fb.x * (1.0 - fb.y), (1.0 - fb.x) * fb.y, fb.x * fb.y);
+  w *= 0.35 + 0.65 * exp(-4.0 * abs(vec4(t00.a, t10.a, t01.a, t11.a) - vec4(t_ref)));
+  vec4 base = (t00 * w.x + t10 * w.y + t01 * w.z + t11 * w.w) / max(w.x + w.y + w.z + w.w, 0.0001);
+  float t0;
+  float t1;
+  if (!cloud_span(dir, t0, t1)) {
+    return base;
+  }
+  // A dense 5 by 5 gaussian resample around the pixel position (distance measured to the true texel centres), only where the
+  // neighbourhood holds cloud. A sparse ring with a stride of two texels left a visible mosaic of 4 to 8 px at the edge,
+  // most of all at night, where the cloud against sky contrast is a few display levels. The width grows with the cloud
+  // distance and is never below the night value. The edge stops (alpha and luma) keep bright thin edges.
+  float night = sky_night_amount();
+  float rad = max(2.2 * (2.0 / CLOUD_BUF_DIV) * smoothstep(250.0, 2400.0, t0), 2.2 * (2.0 / CLOUD_BUF_DIV) * night);
+  float stop_k = 1.0 - 0.85 * night;
+  if (rad < 0.7) {
+    return base;
+  }
+  ivec2 nc = ivec2(floor(uv * vec2(hs)));
+  float amin = min(min(t00.a, t10.a), min(t01.a, t11.a));
+  if (amin > 0.999) {
+    float ac = min(min(texelFetch(colortex9, clamp(nc + ivec2(-2, -2), lo, hi), 0).a, texelFetch(colortex9, clamp(nc + ivec2(2, -2), lo, hi), 0).a),
+                   min(texelFetch(colortex9, clamp(nc + ivec2(-2, 2), lo, hi), 0).a, texelFetch(colortex9, clamp(nc + ivec2(2, 2), lo, hi), 0).a));
+    if (ac > 0.999) {
+      return base;
+    }
+  }
+  float sig = 0.8 + 0.35 * rad;
+  float lb = luma(base.rgb) + 0.05;
+  vec2 pc = uv * vec2(hs);
+  vec4 acc = vec4(0.0);
+  float ws = 0.0;
+  for (int j = -2; j <= 2; j++) {
+    for (int i = -2; i <= 2; i++) {
+      ivec2 tc = nc + ivec2(i, j);
+      vec2 dp = vec2(tc) + 0.5 - pc;
+      vec4 t = texelFetch(colortex9, clamp(tc, lo, hi), 0);
+      float wt = exp(-dot(dp, dp) / (2.0 * sig * sig)) * exp(-stop_k * (6.0 * abs(t.a - base.a) + 3.0 * abs(luma(t.rgb) - luma(base.rgb)) / lb));
+      acc += t * wt;
+      ws += wt;
+    }
+  }
+  return acc / max(ws, 0.0001);
 }
 #else
-vec4 cloud_half_sample(vec2 uv) {
+vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   ivec2 hs = textureSize(colortex9, 0);
   vec2 pf = uv * vec2(hs);
   ivec2 c0 = ivec2(floor(pf));
@@ -107,14 +169,26 @@ void main() {
     sky = fog_sky(sky, dir);
 #endif
     col = sky + sun_disk(dir);
+#if DEBUG_VIEW == 15
+    col = sun_disk(dir);
+#endif
     col += vec3(blue(px, frameCounter) - 0.5) * min(luma(col) * 0.02, 0.00012);
 #ifdef CLOUDS_ACTIVE
-#ifdef CLOUD_HALF_RES
-    vec4 cl = cloud_half_sample(uv);
+#ifdef CLOUD_BUFFERED
+    vec4 cl = cloud_half_sample(uv, dir);
 #else
     vec4 cl = cloud_layer(dir, sky);
 #endif
     col = col * cl.a + cl.rgb;
+#endif
+#if DEBUG_VIEW == 16
+    col = sky_radiance(dir);
+#elif DEBUG_VIEW == 17
+#ifdef CLOUDS_ACTIVE
+    col = sky_radiance(dir) * cl.a + cl.rgb;
+#else
+    col = sky_radiance(dir);
+#endif
 #endif
   } else {
     vec3 n;
@@ -126,9 +200,13 @@ void main() {
     decode_gbuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0), n, lm, albedo, ao, material, flags);
     float ssao = 1.0;
 #if AO_QUALITY > 0
-    if (dist < AO_REACH && (flags & GB_FLAG_HAND) == 0) {
+    if (dist < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0) {
       vec3 vp = view_pos_from_depth(uv, depth);
-      ssao = ao_curve(ao_filtered(px, mat3(gbufferModelView) * n, vp), dist);
+      bool foliage = (flags & GB_FLAG_FOLIAGE) != 0;
+      ssao = ao_curve(ao_filtered(px, mat3(gbufferModelView) * n, vp, foliage), dist);
+      if (foliage) {
+        ssao = mix(1.0, ssao, AO_FOLIAGE_STRENGTH);
+      }
     }
 #endif
 #ifdef WET_ACTIVE
@@ -158,6 +236,12 @@ void main() {
 #elif DEBUG_VIEW == 4
     col = n * 0.5 + 0.5;
 #elif DEBUG_VIEW == 12
+#if AO_QUALITY > 0
+    col = vec3(texelFetch(colortex4, px >> 1, 0).r);
+#else
+    col = vec3(1.0);
+#endif
+#elif DEBUG_VIEW == 20
     col = vec3(ssao);
 #elif DEBUG_VIEW == 5
     col = block_light(1.0, n, rel, flags) * 0.6;

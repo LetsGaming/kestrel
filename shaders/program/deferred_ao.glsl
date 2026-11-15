@@ -42,7 +42,11 @@ float ao_horizon(ivec2 px, vec2 off, vec3 vp, vec3 v, float radius, float bias, 
   float dl = max(length(delta), 1e-4);
   float shc = dot(delta, v) / dl - bias;
   float w = saturate((radius - dl) / (radius * 0.4));
-  return max(hc, mix(low, shc, w));
+  float c = mix(low, shc, w);
+  if (c > hc && (int(texelFetch(colortex2, sp, 0).a * 255.0 + 0.5) & GB_FLAG_FOLIAGE) != 0) {
+    c = mix(hc, c, AO_FOLIAGE_OCCLUDER);
+  }
+  return max(hc, c);
 }
 
 float ao_trace(ivec2 px, vec3 vp, vec3 vn, float rot, float jit) {
@@ -103,9 +107,17 @@ void main() {
     vec3 vp = view_pos_from_depth(taa_unjitter_uv((vec2(px) + 0.5) / res), depth);
     z = -vp.z;
     int flags = int(texelFetch(colortex2, px, 0).a * 255.0 + 0.5);
-    if (length(vp) < AO_REACH && (flags & GB_FLAG_HAND) == 0) {
+    if (length(vp) < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0) {
       vec3 vn = mat3(gbufferModelView) * oct_decode(texelFetch(colortex1, px, 0).xy * 2.0 - 1.0);
-      vis = ao_trace(px, vp, vn, blue(hp, frameCounter), blue(hp + ivec2(97, 41), frameCounter));
+      // 3x3 period pattern: the 3x3 filter window of the lit pass sees all nine slice angles and ray offsets once, so no
+      // per pixel noise survives the filter. TAA adds a golden step per frame (frameCounter is 0 without TAA).
+      int cell = (hp.x % 3) + 3 * (hp.y % 3);
+      float rot = fract((float((cell * 4) % 9) + 0.5) / 9.0 + 0.61803398875 * float(frameCounter % 1024));
+      float jit = (float((cell * 7) % 9) + 0.5) / 9.0;
+      vis = ao_trace(px, vp, vn, rot, jit);
+    }
+    if ((flags & GB_FLAG_FOLIAGE) != 0) {
+      z = -z;
     }
   }
 #endif
