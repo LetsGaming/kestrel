@@ -1,5 +1,4 @@
 #include "/settings.glsl"
-#include "/include/sky/cloud_mode.glsl"
 #include "/include/uniforms.glsl"
 #include "/include/targets.glsl"
 
@@ -36,27 +35,7 @@ uniform sampler2D colortex9;
 // Reads the half size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. 3 by 3 taps,
 // weighted by the distance to the pixel and by the difference between each tap transmittance and the bilinear
 // transmittance, so thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
-#if CLOUD_HF
-// The height field output has no noise and no history, so the half size buffer is only upsampled: a 2 by 2 bilinear blend,
-// weighted by the difference of each tap transmittance to the bilinear transmittance (the floor keeps every tap in the blend), so
-// thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
-vec4 cloud_half_sample(vec2 uv, vec3 dir) {
-  ivec2 hs = textureSize(colortex9, 0);
-  ivec2 lo = ivec2(0);
-  ivec2 hi = hs - 1;
-  vec2 pf = uv * vec2(hs) - 0.5;
-  ivec2 b0 = ivec2(floor(pf));
-  vec2 fb = pf - vec2(b0);
-  vec4 t00 = texelFetch(colortex9, clamp(b0, lo, hi), 0);
-  vec4 t10 = texelFetch(colortex9, clamp(b0 + ivec2(1, 0), lo, hi), 0);
-  vec4 t01 = texelFetch(colortex9, clamp(b0 + ivec2(0, 1), lo, hi), 0);
-  vec4 t11 = texelFetch(colortex9, clamp(b0 + ivec2(1, 1), lo, hi), 0);
-  float t_ref = mix(mix(t00.a, t10.a, fb.x), mix(t01.a, t11.a, fb.x), fb.y);
-  vec4 w = vec4((1.0 - fb.x) * (1.0 - fb.y), fb.x * (1.0 - fb.y), (1.0 - fb.x) * fb.y, fb.x * fb.y);
-  w *= 0.35 + 0.65 * exp(-4.0 * abs(vec4(t00.a, t10.a, t01.a, t11.a) - vec4(t_ref)));
-  return (t00 * w.x + t10 * w.y + t01 * w.z + t11 * w.w) / max(w.x + w.y + w.z + w.w, 0.0001);
-}
-#elif CLOUD_DENOISE
+#if CLOUD_DENOISE
 // The accumulated buffer gets a 2 by 2 bilinear blend. The transmittance term only protects bright thin edges, and its
 // floor keeps every tap in the blend so no dither pattern survives. No depth term is needed: the cloud color never
 // depends on scene depth. Past about 250 blocks an extra ring of 8 taps widens with the cloud distance (t0 is the

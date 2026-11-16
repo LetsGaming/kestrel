@@ -17,6 +17,7 @@ uniform vec4 entityColor;
 uniform float sunAngle;
 uniform float rainStrength;
 uniform float wetness;
+uniform float thunderStrength;
 uniform float near;
 uniform float far;
 uniform float viewWidth;

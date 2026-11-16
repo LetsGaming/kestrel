@@ -1,12 +1,11 @@
 #ifndef INCLUDE_CLOUDS
-#include "/include/sky/cloud_mode.glsl"
 #define INCLUDE_CLOUDS 1
 
 #include "/include/sky/fog.glsl"
+#include "/include/sky/cloud_wind.glsl"
 
 // Internal diagnosis switch, not a menu option. 0 off. 1 density only (grey). 2 view optical depth (grey, 1 at depth 10).
-// 3 history weight of the accumulation (set in deferred_clouds). 4 no detail erosion (mean erosion everywhere).
-// 5 the march jitter value (grey; with accumulation on it must average to flat grey, a visible static pattern means the
+// 3 history weight of the accumulation (set in deferred_clouds). 5 the march jitter value (grey; with accumulation on it must average to flat grey, a visible static pattern means the
 // jitter does not change per frame). 6 weather core measure at the middle of the span. 7 sun transmittance of the light
 // march at the first lit sample. 8 sky occlusion tap at the first lit sample. Debug greys replace the sky behind them
 // (transmittance 0).
@@ -17,9 +16,9 @@
 #if DIMENSION == 0 && CLOUDS_AMOUNT > 0 && !defined(LOD_PATH)
 #define CLOUDS_ACTIVE 1
 uniform float cloudHeight;
-// Height-field cloud textures (shaders/textures/cloud_hf_shape.png 256 squared, cloud_hf_detail.png 128 squared; declared in shaders.properties).
-uniform sampler2D cloud_hf_shape;
-uniform sampler2D cloud_hf_detail;
+// 3D noise (shaders/textures/cloud_shape.bin 64 cubed, cloud_detail.bin 32 cubed; declared in shaders.properties). Only the volume reads them.
+uniform sampler3D cloud_shape3d;
+uniform sampler3D cloud_detail3d;
 #if CLOUD_QUALITY > 0
 #define CLOUD_BUFFERED 1
 #define CLOUD_BUF_DIV 2.0
@@ -32,92 +31,107 @@ uniform sampler2D cloud_hf_detail;
 // Tuning constants. Every look value of the cloud volume lives here, so one edit changes it. Lengths are in blocks.
 // ---------------------------------------------------------------------------------------------------------------------
 
-// Optics. Sigma is the extinction per block at full density. The pixel angle is the width of one half resolution pixel
-// (the detail octaves fade out by it).
-const float CLOUD_SIGMA = 0.07;
-const float CLOUD_PIXEL_ANGLE = 0.0045;
-
-// Weather layout. The big grid holds the main clouds (cell is the grid size, the blob radius is 0.28 to 0.5 of a cell, so
-// 130 to 300 blocks wide). The small grid holds puffs (about 60 to 120 blocks wide). Two slow noises decide where blobs
-// exist: the clump noise gives groups with clear lanes between them (it spans a few thousand blocks), the sheet term
-// lifts the sum in the densest groups so neighbouring blobs merge into one big mass (up to 2000 blocks).
-const float CLOUD_CELL = 600.0;
-const float CLOUD_CELL_SMALL = 210.0;
-const float CLOUD_CLUMP_SCALE = 2400.0;
-const float CLOUD_CLUMP2_SCALE = 1300.0;
-// Share of grid cells that hold a cloud for CLOUDS_AMOUNT 1, 2 and 3 (Few, Normal, Many).
-const vec3 CLOUD_PRES_AMOUNT = vec3(0.45, 0.62, 0.80);
-// Big grid presence: region noise (6000 blocks) and clump noise strength, and a fixed offset. Small grid presence: share of the
-// amount, clump strength and offset.
-const float CLOUD_PRES_REGION = 0.5;
-const float CLOUD_PRES_CLUMP = 0.9;
-const float CLOUD_PRES_BIG_OFFSET = 0.05;
-const float CLOUD_SMALL_SHARE = 0.9;
-const float CLOUD_SMALL_CLUMP = 1.4;
-const float CLOUD_SMALL_OFFSET = 0.0;
-// Weight of the small puffs in the sum, strength of the lobes on the blob outline (0 is a plain ellipse), the sheet start
-// (clump noise level), sheet height and how much the amount shifts it.
-const float CLOUD_SMALL_WEIGHT = 0.9;
-const float CLOUD_LOBE = 0.25;
-const float CLOUD_SHEET_START = 0.64;
-const float CLOUD_SHEET_AMOUNT = 0.3;
-const float CLOUD_SHEET_BIAS = 0.8;
-// Ragged edge noise on the weather sum (amplitude) and the domain warp of the weather map (blocks).
-const float CLOUD_RAGGED = 0.3;
-const float CLOUD_WEATHER_WARP = 150.0;
-
-// Shape. Warp bends the detail noise (blocks). Erode is the erosion strength at mid height, and the top factor how much
-// stronger it gets toward the top (wispy tops). Wisp is the share of ridged (sharp peaks) instead of billow (round lobes)
-// in the first octave at the top. Edge near is the width of the final density ramp close to the camera and top soft the extra
-// width at the top of a cloud (sharp sunlit edges, soft wispy tops).
-const float CLOUD_WARP = 42.0;
-// Blob outline warp (blocks, applied to the weather position before the blob distance, so outlines are not ellipses),
-// and top shear (how far the top of a cloud leans along the wind, in blocks per block of height).
-const float CLOUD_BLOB_WARP = 70.0;
-const float CLOUD_SHEAR = 0.35;
-// Share of the type noise (3000 blocks) in the cloud type. More gives whole regions of flat broken cloud or of piled cumulus.
+// Coverage. Wavelengths of the four noise octaves of the weather map, their weights, and the sum threshold per CLOUDS_AMOUNT
+// 1, 2 and 3 (Few, Normal, Many; the sum has a mean of 0.5 and a spread of about 0.1, so these give about 20, 38 and 58
+// percent cover). The region noise shifts the threshold by up to half of CLOUD_COV_REGION. Soft is the width of the cover
+// edge and core the sum distance above the threshold where the core measure reaches 1. Scatter is the strength of the finer
+// noise that breaks the cover into puffs in the broken regions. Weather warp is the domain warp of the map. Type region is
+// the share of the type noise (3000 blocks) in the cloud type: more gives whole regions of flat broken cloud or of piled
+// cumulus. Deck patch is the strength of the thick and thin patches in rain and overcast (0 is a uniform deck).
+const vec4 CLOUD_COV_L = vec4(650.0, 270.0, 120.0, 60.0);
+const vec4 CLOUD_COV_W = vec4(0.22, 0.26, 0.28, 0.24);
+const vec3 CLOUD_COV_THR = vec3(0.54, 0.47, 0.41);
+const float CLOUD_COV_REGION = 0.06;
+const float CLOUD_COV_SOFT = 0.05;
+const float CLOUD_COV_CORE = 0.12;
+const float CLOUD_SCATTER = 0.22;
+const float CLOUD_WEATHER_WARP = 40.0;
 const float CLOUD_TYPE_REGION = 0.55;
-// Strength of the thick and thin patches in rain and overcast (0 is a uniform deck).
 const float CLOUD_DECK_PATCH = 1.2;
-// Underside. Base shift moves the base of a cloud up or down by its type (blocks), base thin is the density share at the very
-// bottom (the base fades in instead of ending in a hard surface), base erode adds erosion near the base, zenith erode and
-// zenith gap break the layer straight overhead (the layer is only 120 to 480 blocks above the eye, so the base is seen close
-// up there). Deck streak is the strength of wind-stretched streaks in rain and overcast.
+
+// Shape and detail. Period is the world size of one full 3D texture (x, height, z). The shape texture holds Perlin-Worley in
+// R and Worley in GBA (4, 8 and 16 cells); the detail texture holds Worley in RGB (3, 6 and 12 cells, so 80, 40 and 20
+// blocks) and billow Perlin in A. Warp bends the detail noise, scaled by warp k. Egg is the strength of the height ramp that
+// thins a cloud toward its top. Erode is the strength of the squared Worley erosion (lobe term 300 to 600 blocks, detail
+// term 80 to 40 blocks) and bump the strength of the cauliflower bumps. Base shift moves the base of a cloud up or down by
+// its type, base thin is the density share at the very bottom (the base fades in instead of ending in a hard surface).
+// Zenith gap breaks the layer straight overhead (the layer is only 120 to 480 blocks above the eye, so the base is seen
+// close up there). Deck streak is the strength of wind-stretched streaks in rain and overcast.
+const vec3 CLOUD_SHAPE_PERIOD = vec3(2400.0, 1200.0, 2400.0);
+const vec3 CLOUD_DETAIL_PERIOD = vec3(240.0, 120.0, 240.0);
+const float CLOUD_WARP = 42.0;
+const float CLOUD_WARP_K = 0.15;
+const float CLOUD_P_EGG = 0.95;
+const float CLOUD_P_ERODE = 1.8;
+const float CLOUD_P_BUMP = 1.1;
 const float CLOUD_BASE_SHIFT = 70.0;
 const float CLOUD_BASE_THIN = 0.3;
-const float CLOUD_BASE_ERODE = 1.6;
-const float CLOUD_ZENITH_ERODE = 0.5;
-const float CLOUD_ZENITH_GAP = 0.7;
+const float CLOUD_ZENITH_GAP = 0.35;
 const float CLOUD_DECK_STREAK = 0.8;
-const float CLOUD_ERODE = 0.95;
-const float CLOUD_ERODE_TOP = 1.0;
-const float CLOUD_WISP = 0.7;
-const float CLOUD_EDGE_NEAR = 0.12;
-const float CLOUD_TOP_SOFT = 0.3;
 
-// Light. Gain scales the direct sun term. Ambient is the sky light inside the cloud, ambient floor the share that an
-// underside keeps when a thick cloud sits above it. Ms atten is how fast the extinction grows per scattering octave (0.5
-// is the physical halving, larger gives darker shade). Rim is the silver lining strength. Shade cool tints the ambient of
-// shaded parts. Thick grey darkens and greys dense cores, so thin parts stay white.
+// Density and edges. Sigma is the extinction per block at full density. The pixel angle is the width of one half
+// resolution pixel (the detail octaves fade out by it). Crisp and soft are the width of the final contrast ramp at the top
+// and at the base of a cloud.
+const float CLOUD_SIGMA = 0.045;
+const float CLOUD_PIXEL_ANGLE = 0.0045;
+const float CLOUD_P_CRISP = 0.18;
+const float CLOUD_P_SOFT = 0.4;
+
+// Light. Gain scales the direct sun term. Ambient is the sky light inside the cloud. Rim is the silver lining strength.
+// Thick grey darkens and greys dense cores, so thin parts stay white. Ms a and ms b are the scattering and extinction factor
+// of one multiple scattering octave. Cool tints the shade. Tap min is the first light tap distance (taps grow geometrically).
 const float CLOUD_LIGHT_GAIN = 1.0;
 const float CLOUD_AMBIENT = 0.6;
-const float CLOUD_AMBIENT_FLOOR = 0.15;
-const float CLOUD_MS_ATTEN = 0.65;
 const float CLOUD_RIM = 0.7;
-const vec3 CLOUD_SHADE_COOL = vec3(0.86, 0.93, 1.06);
 const float CLOUD_THICK_GREY = 0.3;
+const float CLOUD_P_MS_A = 0.45;
+const float CLOUD_P_MS_B = 0.5;
+const vec3 CLOUD_P_COOL = vec3(0.92, 0.97, 1.04);
+const float CLOUD_P_TAP_MIN = 14.0;
+
 // Night. Thin scales the extinction at night (1 is the day value), so thin cloud lets the moon, its halo and the stars through.
 // Moon gain scales the moonlight on clouds, moon ambient adds a share of it as fill (so night clouds are not one dark grey),
 // cap is the night luma limit as a multiple of the sky luma.
-const float CLOUD_NIGHT_THIN = 0.5;
-const float CLOUD_MOON_GAIN = 2.5;
-const float CLOUD_MOON_AMBIENT = 0.25;
-const float CLOUD_NIGHT_CAP = 2.4;
-// Side sky light mixed into the underside at a low sun (sunset glow on the base).
-const float CLOUD_SUNSET_BASE = 0.7;
+const float CLOUD_NIGHT_THIN = 0.55;
+const float CLOUD_MOON_GAIN = 12.0;
+const float CLOUD_MOON_AMBIENT = 0.6;
+const float CLOUD_NIGHT_CAP = 7.0;
+const float CLOUD_NIGHT_CAP_LIT = 16.0;
 
-// Radius of the sphere that bends the layer down toward the horizon.
+// March. Fine min and max are the step length range of the fine pass (longer far away). Fine steps and coarse steps bound the
+// two passes, light taps and up taps are the taps toward the sun and the sky per lit sample, and MS octaves is the number of
+// multiple scattering octaves. Earth R is the radius of the sphere that bends the layer down toward the horizon.
+const float CLOUD_FINE_MIN = 7.0;
+const float CLOUD_FINE_MAX = 40.0;
 const float CLOUD_EARTH_R = 24000.0;
+#if CLOUD_QUALITY >= 2
+const int CLOUD_LIGHT_TAPS = 8;
+const int CLOUD_FINE_STEPS = 160;
+const int CLOUD_COARSE_STEPS = 24;
+const int CLOUD_UP_TAPS = 3;
+const int CLOUD_MS_OCTAVES = 6;
+#elif CLOUD_QUALITY == 1
+const int CLOUD_LIGHT_TAPS = 6;
+const int CLOUD_FINE_STEPS = 112;
+const int CLOUD_COARSE_STEPS = 16;
+const int CLOUD_UP_TAPS = 3;
+const int CLOUD_MS_OCTAVES = 5;
+#endif
+
+// Storm. Each value scales through the storm factor (thunder inside the rain deck). Dark and sun lower the sky light and the
+// sun term on the cloud, cool shifts the shade per channel, lower and thick move the base down and thicken the deck (blocks),
+// density lifts the extinction in rain cloud and tower raises the type toward towering in the cores. 0 gives the plain rain look.
+const float CLOUD_STORM_DARK = 0.0;
+const float CLOUD_STORM_SUN = 0.0;
+const vec3 CLOUD_STORM_COOL = vec3(0.0);
+const float CLOUD_STORM_LOWER = 0.0;
+const float CLOUD_STORM_THICK = 0.0;
+const float CLOUD_STORM_DENSITY = 0.0;
+const float CLOUD_STORM_TOWER = 0.0;
+
+// Thin layers. Alto and cirrus are the heights of the two thin layers above the main cloud base.
+const float CLOUD_ALTO_Y = 520.0;
+const float CLOUD_CIRRUS_Y = 1100.0;
 
 // Shared cloud base height in world Y, used by the sky march, the water reflection, the light shafts and the ground
 // shadows. CLOUDS_HEIGHT 0 follows the game value (192.33 if the uniform is unusable). CLOUDS_LIFT_TALL 1 adds up to
@@ -140,12 +154,6 @@ float cloud_hash2(vec2 p) {
   return fract((p.x + p.y) * p.x);
 }
 
-float cloud_hash3(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.zyx + 31.32);
-  return fract((p.x + p.y) * p.z);
-}
-
 float cloud_vnoise2(vec2 p) {
   vec2 i = floor(p);
   vec2 f = p - i;
@@ -155,17 +163,6 @@ float cloud_vnoise2(vec2 p) {
   float c = cloud_hash2(i + vec2(0.0, 1.0));
   float d = cloud_hash2(i + vec2(1.0, 1.0));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float cloud_vnoise3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = p - i;
-  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float a = mix(mix(cloud_hash3(i), cloud_hash3(i + vec3(1.0, 0.0, 0.0)), u.x),
-                mix(cloud_hash3(i + vec3(0.0, 1.0, 0.0)), cloud_hash3(i + vec3(1.0, 1.0, 0.0)), u.x), u.y);
-  float b = mix(mix(cloud_hash3(i + vec3(0.0, 0.0, 1.0)), cloud_hash3(i + vec3(1.0, 0.0, 1.0)), u.x),
-                mix(cloud_hash3(i + vec3(0.0, 1.0, 1.0)), cloud_hash3(i + vec3(1.0, 1.0, 1.0)), u.x), u.y);
-  return mix(a, b, u.z);
 }
 
 // Wind frame turned 15 degrees, and a 37 degree turn for the detail octaves, so nothing lines up with the world axes.
@@ -178,15 +175,41 @@ float cloud_rain() {
   return saturate(max(wetness * 1.25, rainStrength * 0.3));
 }
 
-vec2 cloud_wind(float t) {
-  return vec2(3.0, 1.1) * t;
-}
-
 float cloud_rain_k() {
   return saturate(cloud_rain() * 1.7);
 }
 
-const vec2 CLOUD_WIND_DIR = vec2(0.939, 0.344);
+// Thunder never leads the rain deck: thunderStrength is not smoothed, wetness is.
+float cloud_storm() {
+  return min(thunderStrength, cloud_rain());
+}
+
+// Everything the cloud code reads from the weather: rain and rain_k (rain scaled for the deck), storm (thunder inside
+// the rain deck) and day (0 at night, 1 in daylight, from the sun height).
+struct CloudState {
+  float rain;
+  float rain_k;
+  float storm;
+  float day;
+};
+
+CloudState cloud_state() {
+  CloudState cs;
+  cs.rain = cloud_rain();
+  cs.rain_k = cloud_rain_k();
+  cs.storm = cloud_storm();
+  cs.day = smoothstep(-0.12, 0.2, sun_dir_world().y);
+  return cs;
+}
+
+// Dim factor of the sky light on the cloud and of the sun through it. Storm darkens both further.
+float cloud_amb_dim(CloudState cs) {
+  return mix(1.0, 0.55 - CLOUD_STORM_DARK * cs.storm, cs.rain);
+}
+
+float cloud_sun_block(CloudState cs) {
+  return 1.0 - cs.rain * (0.9 + CLOUD_STORM_SUN * cs.storm);
+}
 
 // Smooth absolute value: round lobes with a soft crease instead of a sharp one.
 float cloud_sabs(float x) {
@@ -195,69 +218,61 @@ float cloud_sabs(float x) {
 
 // Slab of the cloud layer: x is the base height, y the full thickness.
 vec2 cloud_slab() {
-  return vec2(cloud_base_y() - 22.0 * cloud_rain(), mix(360.0, 200.0, cloud_rain()));
+  CloudState cs = cloud_state();
+  return vec2(cloud_base_y() - 22.0 * cs.rain - CLOUD_STORM_LOWER * cs.storm, mix(360.0, 200.0, cs.rain) + CLOUD_STORM_THICK * cs.storm);
 }
 
-// Coverage map (v11), the single source of the cloud layout for the height-field march, the ground shadow, the water plane and
-// the light shafts. x is the cloud mask 0 to 1 (0 is clear sky), y is the cloud type (low flat, mid cumulus, high towering), z
-// is the local rain amount, w is the core measure (0 at the rim of a cloud, 1 well inside). Three octaves of the alpha channel
-// of the shape texture (tiles of 1600, 650 and 280 blocks) after a domain warp, compared with a threshold per CLOUDS_AMOUNT
-// (the texture alpha has a flat histogram, so the sum has a mean of 0.5 and a spread of about 0.175: the thresholds give about 20,
-// 38 and 58 percent cover). Rain moves in as a front: the local amount leads in places that sit early along a ragged line across
-// the wind and lags elsewhere. lod 0 skips the third octave and the type noise (shadow taps).
-const vec3 CLOUD_HF_COV_TILE = vec3(1600.0, 650.0, 280.0);
-const float CLOUD_HF_WARP = 60.0;
-const float CLOUD_HF_TYPE_TILE = 900.0;
-const vec3 CLOUD_HF_COV_W = vec3(0.46, 0.34, 0.20);
-const vec3 CLOUD_HF_COV_THR = vec3(0.647, 0.553, 0.465);
-const float CLOUD_HF_COV_SOFT = 0.06;
-const float CLOUD_HF_COV_CORE = 0.22;
-
-// Bilinear read of a tileable power of two texture with wrap, by hand, so the sampler settings of Iris do not matter. uv is in tiles.
-vec4 cloud_hf_fetch(sampler2D tex, vec2 uv) {
-  ivec2 sz = textureSize(tex, 0);
-  vec2 p = uv * vec2(sz) - 0.5;
-  ivec2 i = ivec2(floor(p));
-  vec2 fr = p - vec2(i);
-  ivec2 m = sz - 1;
-  vec4 a = texelFetch(tex, i & m, 0);
-  vec4 b = texelFetch(tex, (i + ivec2(1, 0)) & m, 0);
-  vec4 c = texelFetch(tex, (i + ivec2(0, 1)) & m, 0);
-  vec4 d = texelFetch(tex, (i + ivec2(1, 1)) & m, 0);
-  return mix(mix(a, b, fr.x), mix(c, d, fr.x), fr.y);
-}
-
-vec4 cloud_hf_cov(vec2 xz, float t, int lod) {
+// Weather map at world xz. x is the cloud mask 0 to 1 (0 is clear sky), y is the cloud type: low is thin flat stratus,
+// mid is cumulus, high is towering. z is the local rain amount, w is the core measure (0 at the rim of a cloud, 1 well inside).
+// Four octaves of smooth noise (CLOUD_COV_L) after a domain warp give organic masses of every size with
+// clear lanes between them; the sum is compared with a threshold that depends on CLOUDS_AMOUNT. A regional noise (6000
+// blocks) lifts or lowers the threshold and, where it is high, a finer noise breaks the cover into scattered low puffs.
+// Rain moves in as a front: the local amount leads in places that sit early along a ragged line across the wind and lags
+// elsewhere, so at 0 and 1 the amount is uniform. lod 2 is the full map, 1 the coarse map (no finest octave), 0 the cheap
+// map for the light taps and the ground shadow (the two large octaves only). Shared by the volume, the flat tier, the water
+// reflection and the shadows.
+vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
+  bool fine = lod > 1;
   vec2 q = CLOUD_R15 * (xz + cloud_wind(t));
-  vec2 a = q + CLOUD_HF_WARP * vec2(sin(q.y * (1.0 / 410.0) + 1.3), sin(q.x * (1.0 / 530.0) + 4.1));
-  float n1 = cloud_hf_fetch(cloud_hf_shape, a / CLOUD_HF_COV_TILE.x + vec2(0.17, 0.61)).a;
-  float n2 = cloud_hf_fetch(cloud_hf_shape, a / CLOUD_HF_COV_TILE.y + vec2(0.71, 0.29)).a;
-  float n3 = 0.5;
-  float tyr = 0.5;
-  if (lod > 0) {
-    n3 = cloud_hf_fetch(cloud_hf_shape, CLOUD_ROT * a / CLOUD_HF_COV_TILE.z + vec2(0.43, 0.83)).a;
-    tyr = cloud_hf_fetch(cloud_hf_shape, a / CLOUD_HF_TYPE_TILE + vec2(0.37, 0.11)).a;
+  vec2 a = q + CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 410.0) + 1.3), sin(q.x * (1.0 / 530.0) + 4.1));
+  if (fine) {
+    a += 0.2 * CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 157.0)), sin(q.x * (1.0 / 191.0) + 2.0));
   }
-  float s = dot(vec3(n1, n2, n3), CLOUD_HF_COV_W);
+  float reg = cloud_vnoise2(a * (1.0 / 6000.0) + vec2(3.0, 5.0));
+  float n1 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.x) + vec2(11.3, 4.7));
+  float n2 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.y) + vec2(9.1, 2.7));
+  CloudState cs = cloud_state();
   float rk = 0.0;
-  if (cloud_rain() > 0.0) {
+  if (cs.rain > 0.0) {
     vec2 wp = vec2(-CLOUD_WIND_DIR.y, CLOUD_WIND_DIR.x);
     float fr = cloud_vnoise2(vec2(dot(xz, CLOUD_WIND_DIR) * (1.0 / 3200.0), dot(xz, wp) * (1.0 / 7000.0)) + vec2(4.2, 1.7));
     float g = smoothstep(0.15, 0.85, fr);
-    rk = saturate(cloud_rain_k() * 2.2 - 1.2 * g);
+    rk = saturate(cs.rain_k * 2.2 - 1.2 * g);
   }
-  float thr0 = CLOUDS_AMOUNT == 1 ? CLOUD_HF_COV_THR.x : (CLOUDS_AMOUNT == 2 ? CLOUD_HF_COV_THR.y : CLOUD_HF_COV_THR.z);
-  float deck = 0.3 * rk * mix(0.4, 1.2, saturate(n2 * 0.7 + n1 * 0.5 + 0.1));
-  float thr = thr0 - 0.2 * rk;
-  float c = smoothstep(thr, thr + CLOUD_HF_COV_SOFT, s + deck);
+  float n3 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.z) + vec2(1.9, 6.3));
+  float n4 = 0.5;
+  float s2 = 0.5;
+  if (lod > 0) {
+    s2 = cloud_vnoise2(CLOUD_ROT * a * (1.0 / 160.0) + vec2(2.2, 8.8));
+  }
+  if (fine) {
+    n4 = cloud_vnoise2(CLOUD_ROT * a * (1.0 / CLOUD_COV_L.w) + vec2(7.4, 3.6));
+  }
+  float s = dot(vec4(n1, n2, n3, n4), CLOUD_COV_W);
+  float scat = smoothstep(0.45, 0.75, reg);
+  s += CLOUD_SCATTER * scat * (s2 - 0.5);
+  float thr0 = CLOUDS_AMOUNT == 1 ? CLOUD_COV_THR.x : (CLOUDS_AMOUNT == 2 ? CLOUD_COV_THR.y : CLOUD_COV_THR.z);
+  thr0 -= (reg - 0.5) * CLOUD_COV_REGION;
+  // Rain and overcast: the deck is lifted by large patches, so thick and thin parts alternate.
+  float deck = 0.2 * rk * mix(1.0 - CLOUD_DECK_PATCH * 0.65, 1.0 + CLOUD_DECK_PATCH * 0.3, saturate(n2 * 0.7 + reg * 0.5 + 0.1));
+  float thr = thr0 - 0.12 * rk;
+  float c = smoothstep(thr, thr + CLOUD_COV_SOFT, s + deck);
   c = saturate(c + rk * 0.6);
-  float k = saturate((s + deck - thr) * (1.0 / CLOUD_HF_COV_CORE));
-  float ty = saturate(0.5 + (tyr - 0.5) * 1.4 + 0.3 * (k - 0.5));
+  float k = saturate((s + deck - thr) * (1.0 / CLOUD_COV_CORE));
+  float tyr = lod > 0 ? cloud_vnoise2(a * (1.0 / 3000.0) + vec2(5.5, 2.2)) : 0.5;
+  float tb = saturate(0.5 + (mix(n2, tyr, CLOUD_TYPE_REGION) - 0.5) * 1.5 + 0.35 * (k - 0.5) + CLOUD_STORM_TOWER * cs.storm * (k - 0.3));
+  float ty = mix(tb, 0.3, scat * (1.0 - k));
   return vec4(c, ty, rk, k);
-}
-
-vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
-  return cloud_hf_cov(xz, t, lod);
 }
 
 vec4 cloud_weather4(vec2 xz, float t, bool fine) {
@@ -276,50 +291,13 @@ float cloud_alt(vec3 p) {
   return length(r) - CLOUD_EARTH_R;
 }
 
-// Detail erosion value, about 0.4 on average (high means more solid). The first octave mixes a billow (round lobes of about 130
-// blocks, the cauliflower, low in the cloud) with a ridged form (sharp peaks and creases, toward the top, so tops break up
-// into wisps). hf is the height fraction inside the cloud. The finer octaves are smooth noise. fp is the world size of one
-// pixel at the sample. An octave fades to its mean once the pixel is larger than a fraction of its wavelength, so the
-// detail never aliases into holes at a distance. lod 0 (light taps) keeps only the first octave. CLOUD_OCTAVES sets how many
-// octaves the view march uses (2 to 4).
-float cloud_detail(vec3 pw, float fp, int lod, float hf) {
-  vec2 r = CLOUD_ROT * pw.xz;
-  float f1 = 1.0 - smoothstep(8.0, 40.0, fp);
-  float bil = cloud_sabs(2.0 * cloud_vnoise3(vec3(r.x / 130.0 + 6.6, pw.y / 100.0, r.y / 130.0 + 1.1)) - 1.0);
-  float rid = 1.0 - bil;
-  float n = 0.44 * mix(0.3, mix(bil, rid, CLOUD_WISP * smoothstep(0.45, 1.0, hf)), f1);
-  if (lod > 0) {
-    float f2 = 1.0 - smoothstep(4.0, 18.0, fp);
-    float v2 = cloud_vnoise3(vec3(r.y / 60.0 + 1.7, pw.y / 45.0, -r.x / 60.0 + 0.3));
-    n += 0.36 * mix(0.5, mix(v2, cloud_sabs(2.0 * v2 - 1.0), 0.3 + 0.5 * smoothstep(0.3, 0.9, hf)), f2);
-#if CLOUD_OCTAVES >= 3
-    float f3 = 1.0 - smoothstep(2.0, 8.0, fp);
-    n += 0.1;
-    if (f3 > 0.0) {
-      n += 0.2 * f3 * (cloud_vnoise3(vec3(r.x / 26.0 + 4.1, pw.y / 20.0, r.y / 26.0 + 2.3)) - 0.5);
-    }
-#else
-    n += 0.1;
-#endif
-#if CLOUD_OCTAVES >= 4
-    float f4 = 1.0 - smoothstep(1.0, 4.0, fp);
-    if (f4 > 0.0) {
-      n += 0.1 * f4 * (cloud_vnoise3(vec3(r.y / 11.0 + 2.9, pw.y / 8.0, -r.x / 11.0 + 5.5)) - 0.5);
-    }
-#endif
-  } else {
-    n += 0.25;
-  }
-  return n;
-}
-
 // Cloud extinction per block at world position p. hf returns the height inside the cloud, 0 at the base and 1 at its
 // top. skip returns how much longer than normal the march may step from here (2 in clear sky, 1.4 in air above a dome,
 // 1 inside or next to cloud). lod 1 is the view march, lod 0 the light taps. The shape is a footprint rule: the core
-// measure k of the weather blob must exceed a threshold that grows with the height fraction u, so the base is wide and
-// flat, the top is round and the middle of a big blob is the tallest. A 230 block noise on the height varies
-// the tops further. The detail term erodes it (billow lobes below, ridged wisps above, after a two scale domain warp) and
-// a ramp ends it: sharp at the sides, soft at the top and far away.
+// measure k of the weather blob minus a ramp that grows with the height fraction u, so the base is wide and
+// flat, the top is round and the middle of a big blob is the tallest. Noises on the height vary the tops further. Worley
+// erosion and bumps cut lobes into it (after a two scale domain warp) and a ramp ends it: sharp at the sides, soft at the
+// top and far away.
 float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float skip) {
   hf = 0.0;
   skip = 1.0;
@@ -330,7 +308,7 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
     return 0.0;
   }
   float hs = max(h0, 0.0) * sl.y;
-  vec4 cw = cloud_weather_lod(p.xz + CLOUD_WIND_DIR * (CLOUD_SHEAR * hs), t, lod > 0 ? 2 : 0);
+  vec4 cw = cloud_weather_lod(p.xz + CLOUD_WIND_DIR * (0.04 * hs), t, lod > 0 ? 2 : 0);
   if (cw.x <= 0.002) {
     skip = 2.0;
     return 0.0;
@@ -340,21 +318,30 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
   if (h < 0.0 || h > 1.0) {
     return 0.0;
   }
-  float tall = smoothstep(0.55, 0.9, cw.y);
+  float tall = smoothstep(0.65, 0.95, cw.y);
   float flat_k = 1.0 - smoothstep(0.15, 0.45, cw.y);
   float thin = 1.0 - smoothstep(0.04, 0.16, cw.y);
-  float ht = mix(mix(0.5, 0.95, tall), 0.26, flat_k);
-  ht = mix(ht, 0.14, thin);
+  float ht = mix(mix(0.28, 0.46, tall), 0.15, flat_k);
+  ht = mix(ht, 0.1, thin);
   ht = mix(ht, 0.5, rk);
   float bn = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 230.0) + vec2(3.3, 8.8));
   ht *= mix(0.78, 1.22, bn);
+  ht *= mix(0.65, 1.45, cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 1500.0) + vec2(9.7, 4.1)));
   float b2 = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 85.0) + vec2(8.1, 2.4));
   float hb = h + (bn - 0.5) * 0.16 * (1.0 - 0.5 * flat_k) + (b2 - 0.5) * 0.08;
   float bot = smoothstep(0.0, mix(0.05, 0.11, flat_k), hb);
   float u = h / ht;
   float kk = saturate(cw.w * 1.15 + 0.05);
-  float d0 = saturate(2.2 * (kk - 0.9 * pow(u, 1.7))) * bot;
-  d0 *= mix(CLOUD_BASE_THIN, 1.0, smoothstep(0.0, 0.3, u + (b2 - 0.5) * 0.5));
+  vec2 wnd = cloud_wind(t);
+  vec3 pw = vec3(p.x + wnd.x, alt + t * 0.4, p.z + wnd.y);
+  pw.xz += CLOUD_WARP_K * CLOUD_WARP * vec2(sin(pw.y * 0.05 + pw.z * 0.021), cos(pw.y * 0.043 + pw.x * 0.019));
+  pw.xz += CLOUD_WARP_K * 0.3 * CLOUD_WARP * vec2(sin(pw.z * 0.071 + pw.y * 0.11), cos(pw.x * 0.083 - pw.y * 0.09));
+  // Egg: the core measure minus a height ramp, so the base is wide and the top thin. Two Worley erosion terms, squared and
+  // weighted by how far the egg is from solid, cut lobes into it (thick cores resist). A contrast ramp that is wide at the
+  // base and narrow at the top ends it: soft bases, crisp tops. The lobe term is mixed between 600 and 300 blocks by a
+  // 1100 block noise, so lobes have mixed sizes. Light taps (lod 0) skip the detail tap.
+  float egg = saturate(kk * 1.4 + 0.1 - CLOUD_P_EGG * pow(0.75 * u, 2.2)) * bot;
+  float d0 = egg * mix(CLOUD_BASE_THIN, 1.0, smoothstep(0.0, 0.3, u + (b2 - 0.5) * 0.5));
   float zen = 1.0 - smoothstep(120.0, 800.0, length(p.xz - cameraPosition.xz));
   d0 *= mix(1.0, smoothstep(0.25, 0.55, bn), CLOUD_ZENITH_GAP * zen * (1.0 - rk));
   if (rk > 0.02) {
@@ -362,27 +349,47 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
     float st = cloud_vnoise2(vec2(dq.x * (1.0 / 180.0), dq.y * (1.0 / 620.0)) + vec2(2.6, 9.4));
     d0 *= mix(1.0, 0.4 + 1.1 * st, rk * CLOUD_DECK_STREAK);
   }
-  d0 *= saturate(cw.x * 1.6) * (1.0 - 0.6 * thin * (1.0 - rk));
-  hf = saturate(h / max(ht, 0.2));
+  d0 *= smoothstep(0.02, 0.5, cw.x) * (1.0 - 0.6 * thin * (1.0 - rk));
+  if (rk > 0.02) {
+    float rp = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 260.0) + vec2(5.2, 1.9));
+    d0 *= mix(1.0, 0.45 + 1.2 * rp, rk * 0.9);
+  }
+  hf = saturate(h / max(ht, 0.06));
   if (d0 <= 0.0) {
     skip = 1.4;
     return 0.0;
   }
-  vec2 wnd = cloud_wind(t);
-  vec3 pw = vec3(p.x + wnd.x, alt + t * 0.4, p.z + wnd.y);
-  pw.xz += CLOUD_WARP * vec2(sin(pw.y * 0.05 + pw.z * 0.021), cos(pw.y * 0.043 + pw.x * 0.019));
-  pw.xz += 0.3 * CLOUD_WARP * vec2(sin(pw.z * 0.071 + pw.y * 0.11), cos(pw.x * 0.083 - pw.y * 0.09));
-#if CLOUD_DEBUG == 4
-  float n = 0.4;
-#else
-  float n = cloud_detail(pw, fp, lod, hf);
-#endif
-  float e_amp = CLOUD_ERODE * (0.35 + CLOUD_ERODE_TOP * pow(hf, 1.2)) * (1.0 - 0.3 * rk);
-  e_amp *= (1.0 + CLOUD_BASE_ERODE * (1.0 - smoothstep(0.0, 0.35, hf))) * (1.0 + CLOUD_ZENITH_ERODE * zen);
-  float eros = e_amp * (1.0 - saturate((n - 0.15) * 1.8));
-  float d1 = saturate((d0 - eros) / max(1.0 - eros, 0.2));
-  float sw = CLOUD_EDGE_NEAR + CLOUD_TOP_SOFT * hf * hf + 0.65 * saturate((fp - 2.0) * (1.0 / 11.0));
-  return smoothstep(0.0, min(sw, 0.9), d1) * CLOUD_SIGMA * (1.0 + 1.2 * rk);
+  // The shape texture is read at 3.5 times its scale (its y period is half the xz period, so the height factor is 1.75):
+  // round cells of about 170 and 85 blocks, mixed by a 700 block noise. The detail term is two billow octaves (80 and 40
+  // blocks) that fade by footprint, so nothing finer than 40 blocks can alias at the half size march.
+  vec4 sh = textureLod(cloud_shape3d, vec3(pw.x, 0.42 * pw.y, pw.z) * (6.0 / CLOUD_SHAPE_PERIOD), 0.0);
+  float lw = smoothstep(0.35, 0.65, cloud_vnoise2(CLOUD_ROT * (p.xz + wnd) * (1.0 / 700.0) + vec2(6.1, 1.7)));
+  float e1 = mix(0.45, smoothstep(0.25, 0.72, 1.0 - mix(sh.g, sh.b, lw)), 1.0 - smoothstep(40.0, 110.0, fp));
+  float e2 = 0.5;
+  float bump = 0.0;
+  if (lod > 0) {
+    vec2 rr = CLOUD_ROT * pw.xz;
+    // Cauliflower: three finer billow octaves (27, 13 and 7 blocks) are added as bumps, strongest where the density is low
+    // (edges and tops). Each fades to its mean with the pixel footprint, so it never aliases.
+    vec3 q3 = vec3(rr.x, 0.5 * pw.y, rr.y) * (3.1 / CLOUD_DETAIL_PERIOD);
+    vec4 db = textureLod(cloud_detail3d, q3, 0.0);
+    float g1 = 1.0 - smoothstep(12.0, 40.0, fp);
+    float g2 = 1.0 - smoothstep(6.0, 20.0, fp);
+    float g3 = 1.0 - smoothstep(3.0, 10.0, fp);
+    float bub = 0.5 * mix(0.5, db.r, g1) + 0.3 * mix(0.5, db.g, g2) + 0.2 * mix(0.5, db.b, g3);
+    bump = smoothstep(0.3, 0.75, bub) - 0.5;
+    vec4 dt = textureLod(cloud_detail3d, vec3(rr.x, 0.5 * pw.y, rr.y) / CLOUD_DETAIL_PERIOD, 0.0);
+    float f1 = 1.0 - smoothstep(16.0, 48.0, fp);
+    float f2 = 1.0 - smoothstep(8.0, 24.0, fp);
+    float f3 = 1.0 - smoothstep(4.0, 12.0, fp);
+    e2 = 0.4 * mix(0.5, 1.0 - dt.r, f1) + 0.33 * mix(0.5, 1.0 - dt.g, f2) + 0.27 * mix(0.5, 1.0 - dt.b, f3);
+    e2 = smoothstep(0.3, 0.7, e2);
+  }
+  float we = 0.6 * (1.0 - 0.3 * hf);
+  float eros = CLOUD_P_ERODE * ((1.0 - we) * e1 * e1 + we * e2 * e2) * (1.0 + 0.5 * (1.0 - d0));
+  float d1 = d0 - eros * (1.0 + 0.6 * rk) + 0.03 + 0.2 * rk + CLOUD_P_BUMP * bump * smoothstep(0.02, 0.25, d0) * (1.0 - 0.8 * smoothstep(0.3, 0.95, d0));
+  float sw = mix(CLOUD_P_SOFT, CLOUD_P_CRISP, smoothstep(0.1, 0.7, hf)) + 0.25 * saturate((fp - 2.0) * (1.0 / 11.0));
+  return smoothstep(0.08, 0.08 + min(sw, 0.9), d1) * (1.0 + (1.0 - 0.6 * rk) * (1.0 - smoothstep(0.0, 0.3, hf))) * (1.0 - 0.4 * e2) * (1.0 - 0.3 * e1) * CLOUD_SIGMA * (1.0 + (0.6 + CLOUD_STORM_DENSITY * cloud_storm()) * rk);
 }
 
 // Thickness 0 to 1 of the flat cloud plane at world xz: the weather map with a 2D billow erosion. Used by tier 0 and by
@@ -396,7 +403,7 @@ float cloud_plane_thick(vec2 xz, float t) {
   float n = 0.5 * cloud_sabs(2.0 * cloud_vnoise2(q * (1.0 / 90.0) + vec2(6.6, 1.1)) - 1.0) +
             0.3 * cloud_vnoise2(vec2(q.y, -q.x) * (1.0 / 40.0) + vec2(1.7, 0.3)) +
             0.2 * cloud_vnoise2(q * (1.0 / 18.0) + vec2(4.1, 2.3));
-  float d = saturate(cw.x * 1.5 - 0.1 + (n - 0.4) * 0.9 * (1.0 - cloud_rain() * 0.6));
+  float d = saturate(cw.x * 1.5 - 0.1 + (n - 0.4) * 0.9 * (1.0 - cloud_state().rain * 0.6));
   return d * d * (3.0 - 2.0 * d);
 }
 
@@ -414,7 +421,7 @@ float cloud_reflect_alpha(vec2 xz) {
 float cloud_shadow_at(vec3 rel, float max_s) {
   vec3 l = sun_dir_world();
   float dist = length(rel.xz);
-  float k = smoothstep(0.1, 0.35, l.y) * (1.0 - cloud_rain()) * (1.0 - smoothstep(350.0, 700.0, dist));
+  float k = smoothstep(0.1, 0.35, l.y) * (1.0 - cloud_state().rain) * (1.0 - smoothstep(350.0, 700.0, dist));
   if (k <= 0.0) {
     return 1.0;
   }
@@ -477,16 +484,18 @@ bool cloud_light(out vec3 ld, out vec3 sun_c) {
 }
 
 // Final grading shared by all tiers: haze for distant clouds, the night luma cap, rain desaturation.
-vec3 cloud_finish(vec3 rgb, float dist, vec3 dir, vec3 sky, bool is_day) {
+vec3 cloud_finish(vec3 rgb, float dist, vec3 dir, vec3 sky, bool is_day, float lit_cap) {
   vec3 lin;
   vec3 t = fog_scatter(dist, dir, fog_color_at(dir), lin);
   rgb = rgb * t + lin;
   if (!is_day) {
     // Soft knee instead of a hard min: a hard cap makes thick cloud a flat plateau with a step at its edge.
-    float cap = CLOUD_NIGHT_CAP * luma(sky) + 0.004;
+    CloudState cs = cloud_state();
+    float nk_lit = lit_cap * (1.0 - smoothstep(0.0, 0.45, cs.day)) * (1.0 - cs.rain);
+    float cap = mix(CLOUD_NIGHT_CAP, CLOUD_NIGHT_CAP_LIT, nk_lit) * luma(sky) + 0.004;
     rgb *= pow(1.0 + pow(luma(rgb) / cap, 3.0), -1.0 / 3.0);
   }
-  return mix(rgb, vec3(luma(rgb) * 0.8), cloud_rain() * 0.5);
+  return mix(rgb, vec3(luma(rgb) * 0.8), cloud_state().rain * 0.5);
 }
 
 #if CLOUD_QUALITY == 0
@@ -517,39 +526,24 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   bool is_day = cloud_light(ld, sun_c);
   vec2 lxz = ld.xz * inversesqrt(max(dot(ld.xz, ld.xz), 0.0001));
   float cosl = dot(dir, ld);
-  float sun_vis = smoothstep(-0.05, 0.18, ld.y) * (1.0 - cloud_rain() * 0.9);
+  CloudState cs = cloud_state();
+  float sun_vis = smoothstep(-0.05, 0.18, ld.y) * cloud_sun_block(cs);
   float tl = 0.5 * (cloud_plane_thick(hit + lxz * 28.0, time) + cloud_plane_thick(hit + lxz * 70.0, time));
   float ls = exp(-tl * 5.0) * 0.8 + exp(-thick * 2.5) * 0.2;
   float ph = mix(fog_hg(cosl, 0.62), fog_hg(cosl, -0.25), 0.22);
-  float lining = fog_hg(max(cosl, 0.0), 0.7) * (1.0 - thick) * (1.0 - cloud_rain()) * 0.12;
+  float lining = fog_hg(max(cosl, 0.0), 0.7) * (1.0 - thick) * (1.0 - cs.rain) * 0.12;
   float powder = mix(1.0, 1.0 - exp(-thick * 7.0), 0.7 * (1.0 - smoothstep(0.6, 0.95, cosl)));
 
   vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
   float lu = luma(sky_up);
-  vec3 amb_top = (mix(vec3(lu), sky_up, 0.9) * mix(1.0, 0.55, cloud_rain()) + 0.004);
+  vec3 amb_top = (mix(vec3(lu), sky_up, 0.9) * cloud_amb_dim(cs) + 0.004);
   vec3 amb = amb_top * mix(0.3, 1.0, pow(saturate(1.0 - thick), 1.3) * 0.7 + 0.3 * (1.0 - thick));
   vec3 rgb = amb + sun_c * (ls * ph * 0.5 * powder + lining) * sun_vis;
-  rgb = cloud_finish(rgb, t, dir, sky, is_day);
+  rgb = cloud_finish(rgb, t, dir, sky, is_day, 0.0);
   return vec4(rgb * a * fade, 1.0 - a * fade);
 }
 
 #else
-
-// CLOUD_STEPS is the number of samples that the whole span would get without skipping or shrinking. CLOUD_MAX_ITERS
-// bounds the loop (dense cloud shrinks the step, so more iterations than CLOUD_STEPS can run).
-#if CLOUD_QUALITY >= 2
-const int CLOUD_STEPS = 22;
-const int CLOUD_MAX_ITERS = 30;
-const int CLOUD_LIGHT_TAPS = 5;
-const int CLOUD_MS_OCTAVES = 4;
-#else
-const int CLOUD_STEPS = 12;
-const int CLOUD_MAX_ITERS = 16;
-const int CLOUD_LIGHT_TAPS = 3;
-const int CLOUD_MS_OCTAVES = 3;
-#endif
-const float CLOUD_SPACING = 1.7;
-const float CLOUD_SKIP_LEN = 240.0;
 
 // Roots of t^2 + 2 b t + c = 0 without cancellation. False when there is no real root.
 bool cloud_roots(float b, float c, out float lo, out float hi) {
@@ -627,11 +621,21 @@ float cloud_phase(float cs, float k) {
   return min(mix(fwd, fog_hg(cs, -0.35 * k), 0.20), 24.0);
 }
 
+// First octave phase: the larger of a very tight peak (the glow around the sun) and a forward lobe, plus a weak
+// back lobe. Capped like cloud_phase.
+float cloud_phase_p(float cs) {
+  float fwd = max(0.5 * fog_hg(cs, 0.88), fog_hg(cs, 0.62));
+  return min(fwd + 0.25 * fog_hg(cs, -0.3), 24.0);
+}
+
 // Returns premultiplied cloud color in rgb and the transmittance in a (1 means no cloud). sky is sky_radiance(dir) with
-// the horizon haze. Tiers 1 and 2: raymarch through the cloud slab. The sun light that reaches a sample comes from
-// quadratically spaced taps toward the sun and four multiple scattering octaves (each octave scales the scattering,
-// the extinction and the phase asymmetry by 0.5). On top: a powder term, a silver rim where the cloud is thin, a small
-// translucency term for thick cores, sky ambient with a vertical gradient and a ground bounce for the base.
+// the horizon haze. A coarse pass (a few big steps, weather map only) finds the first cloud along the ray.
+// From there the fine pass steps 15 to 40 blocks (longer far away, shorter in dense cloud, longer in empty air) with the
+// full density, so lumps of 40 blocks and more are resolved, and ends at 2 percent transmittance. The start is jittered
+// per pixel and frame (cloud_ign) and the buffer history resolves it. At every second hit sample the sun optical depth
+// (CLOUD_LIGHT_TAPS taps with growing spacing) and the sky optical depth (CLOUD_UP_TAPS taps) are measured and reused
+// in between; the light is the octave decay sum of cloud_phase_p and cloud_phase with powder, a warm sun term and a cool
+// sky term.
 vec4 cloud_main(vec3 dir, vec3 sky) {
   vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
   float t0;
@@ -649,33 +653,56 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   float y1 = sl.x + sl.y;
   float cy = cameraPosition.y;
   bool inside = cy > sl.x && cy < y1;
-
   float time = frameTimeCounter;
-  vec2 org = cameraPosition.xz;
+  vec3 org = vec3(cameraPosition.x, cy, cameraPosition.z);
+  float jit = cloud_ign();
+
+  float span = t1 - t0;
+  float dc = span / float(CLOUD_COARSE_STEPS);
+  float t_start = -1.0;
+  for (int i = 0; i < CLOUD_COARSE_STEPS; i++) {
+    float tc = t0 + (float(i) + jit) * dc;
+    vec3 pc = org + dir * tc;
+    if (cloud_weather_lod(pc.xz, time, 2).x > 0.002) {
+      t_start = max(t0, tc - dc);
+      break;
+    }
+  }
+  if (t_start < 0.0) {
+    return none;
+  }
 
   vec3 ld;
   vec3 sun_c;
   bool is_day = cloud_light(ld, sun_c);
-  float day = smoothstep(-0.12, 0.2, sun_dir_world().y);
+  CloudState cs = cloud_state();
+  float day = cs.day;
   float nm = mix(CLOUD_NIGHT_THIN, 1.0, day);
+  // Night weight of the contrast changes: 0 from the day/night switch up, so dusk keeps its look.
+  float nkn = 1.0 - smoothstep(0.0, 0.45, day);
+  float nk_lit = nkn * (1.0 - cs.rain);
   float cosl = dot(dir, ld);
-  float sun_vis = smoothstep(-0.05, 0.18, ld.y) * (1.0 - cloud_rain() * 0.9);
+  float sun_vis = smoothstep(-0.05, 0.18, ld.y) * cloud_sun_block(cs);
   vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
   vec3 amb_sky = mix(vec3(luma(sky_up)), sky_up, 0.9);
-  vec3 amb_top = amb_sky * mix(1.0, 0.55, cloud_rain()) + 0.004;
+  vec3 amb_top = amb_sky * cloud_amb_dim(cs) + 0.004;
   vec3 amb_low = amb_top;
   vec3 ground = vec3(0.0);
   if (is_day) {
     vec3 side = sky_radiance(normalize(vec3(ld.x, 0.12, ld.z)));
-    amb_low = mix(amb_sky, side, CLOUD_SUNSET_BASE * (1.0 - smoothstep(0.1, 0.5, ld.y)) * day) * mix(1.0, 0.55, cloud_rain()) + 0.004;
-    ground = vec3(0.22, 0.24, 0.20) * sun_c * (0.5 * max(ld.y, 0.1) * day * (1.0 - 0.7 * cloud_rain()));
+    amb_low = mix(amb_sky, side, 0.3 * (1.0 - smoothstep(0.1, 0.5, ld.y)) * day) * cloud_amb_dim(cs) + 0.004;
+    ground = vec3(0.22, 0.24, 0.20) * sun_c * (0.5 * max(ld.y, 0.1) * day * (1.0 - 0.7 * cs.rain));
   }
   float powder_k = 1.0 - smoothstep(0.6, 0.95, cosl);
   float lp_len = clamp(sl.y / max(ld.y, 0.15), 100.0, 520.0);
-  vec4 phv = vec4(cloud_phase(cosl, 1.0), cloud_phase(cosl, 0.5), cloud_phase(cosl, 0.25), cloud_phase(cosl, 0.125));
+  float phv[CLOUD_MS_OCTAVES];
+  phv[0] = cloud_phase_p(cosl);
+  for (int o = 1; o < CLOUD_MS_OCTAVES; o++) {
+    phv[o] = cloud_phase(cosl, exp2(-float(o)));
+  }
   const vec3 EXT = vec3(0.96, 1.0, 1.06);
+  vec3 cool = mix(CLOUD_P_COOL, vec3(0.62, 0.80, 1.2), 1.0 - smoothstep(0.1, 0.5, ld.y));
 
-  float jit = cloud_ign();
   float trans = 1.0;
   float od_view = 0.0;
   float od_light = 0.0;
@@ -686,16 +713,14 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   int n_lit = 0;
   vec3 acc = vec3(0.0);
   float hit_t = 0.0;
-  float span = t1 - t0;
-  float du0 = 1.0 / (float(CLOUD_STEPS) * mix(0.55, 1.0, smoothstep(250.0, 1100.0, span)));
-  float u = jit * du0;
-  for (int i = 0; i < CLOUD_MAX_ITERS; i++) {
-    if (u >= 1.0) {
+  float tt = t_start + jit * mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, 3000.0, t_start));
+  for (int i = 0; i < CLOUD_FINE_STEPS; i++) {
+    if (tt >= t1) {
       break;
     }
-    float tt = t0 + span * pow(u, CLOUD_SPACING);
-    vec3 p = vec3(org.x, cy, org.y) + dir * tt;
-    float fp = tt * CLOUD_PIXEL_ANGLE;
+    float ds = mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, 3000.0, tt));
+    vec3 p = org + dir * tt;
+    float fp = max(tt * CLOUD_PIXEL_ANGLE, 0.35 * ds);
     float hf;
     float skip;
     float d = cloud_density(p, time, fp, 1, hf, skip);
@@ -703,94 +728,97 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
       d *= smoothstep(0.0, 24.0, tt);
     }
     dmax = max(dmax, d);
-
-    // The sample stands for the interval up to the next one. The step is shorter in dense cloud and up to 2 times as
-    // long where the weather map says the sky is empty, but never longer than CLOUD_SKIP_LEN (or a normal step, if
-    // that is longer).
-    float sc = d > 0.0003 ? mix(1.0, 0.8, saturate(d / 0.04)) : skip;
-    if (od_view > 2.5 && d > 0.0003) {
-      sc = 1.4;
-    }
-    float u_next = min(u + du0 * sc, 1.0);
-    float t_next = u_next >= 1.0 ? t1 : t0 + span * pow(u_next, CLOUD_SPACING);
-    if (sc > 1.0) {
-      float t_one = t0 + span * pow(min(u + du0, 1.0), CLOUD_SPACING);
-      float t_cap = max(t_one, tt + CLOUD_SKIP_LEN);
-      if (t_next > t_cap) {
-        t_next = t_cap;
-        u_next = pow(max(t_cap - t0, 0.0) / span, 1.0 / CLOUD_SPACING);
-      }
-    }
-    float dtl = t_next - tt;
-    u = u_next;
     if (d <= 0.0003) {
+      tt += ds * min(skip, 2.0);
       continue;
     }
+    float dtl = ds * mix(1.0, 0.7, saturate(d / (0.6 * CLOUD_SIGMA)));
+    float t_here = tt;
+    tt += dtl;
     float ext = d * dtl * nm;
     float tr = exp(-ext);
 
-    // The light optical depth is measured on every second step that holds enough cloud and reused in between (zero
-    // before the first measurement). The taps use the coarse weather map and only the first detail octave.
-    if (ext > 0.03) {
-      if (sun_vis > 0.01 && (n_lit % (od_view > 2.0 ? 5 : 4)) == 0) {
-        od_light = 0.0;
-        for (int k = 0; k < CLOUD_LIGHT_TAPS; k++) {
-          float kf = float(k);
-          float nl = float(CLOUD_LIGHT_TAPS);
-          vec3 lp = p + ld * (lp_len * pow((kf + 0.25 + 0.5 * jit) / nl, 2.0));
-          if (cloud_alt(lp) > y1) {
-            break;
+    if (ext > 0.01) {
+      if ((n_lit & 1) == 0) {
+        if (sun_vis > 0.01) {
+          od_light = 0.0;
+          float s_prev = 0.0;
+          for (int k = 0; k < CLOUD_LIGHT_TAPS; k++) {
+            float s_k = CLOUD_P_TAP_MIN * pow(lp_len / CLOUD_P_TAP_MIN, (float(k) + 0.25 + 0.5 * jit) / float(CLOUD_LIGHT_TAPS));
+            vec3 lp = p + ld * s_k;
+            if (cloud_alt(lp) > y1) {
+              break;
+            }
+            float tap_hf;
+            float tap_skip;
+            od_light += 1.0 * cloud_density(lp, time, fp, 0, tap_hf, tap_skip) * (s_k - s_prev);
+            s_prev = s_k;
           }
-          float tap_hf;
-          float tap_skip;
-          od_light += cloud_density(lp, time, fp, 0, tap_hf, tap_skip) * (lp_len * (2.0 * kf + 1.0) / (nl * nl));
+        }
+        od_up = 0.0;
+        float h_prev = 0.0;
+        for (int k = 0; k < CLOUD_UP_TAPS; k++) {
+          float h_k = 30.0 * pow(8.0, (float(k) + 0.25 + 0.5 * jit) / float(CLOUD_UP_TAPS));
+          float up_hf;
+          float up_skip;
+          od_up += cloud_density(p + vec3(0.0, h_k, 0.0), time, fp, 0, up_hf, up_skip) * (h_k - h_prev);
+          h_prev = h_k;
         }
       }
-#if CLOUD_QUALITY >= 2
-      if ((n_lit % (od_view > 2.0 ? 5 : 4)) == 0) {
-        float up_hf;
-        float up_skip;
-        od_up = cloud_density(p + vec3(0.0, 140.0, 0.0), time, fp, 0, up_hf, up_skip) * 140.0;
-      }
-#endif
       n_lit++;
     }
-#if CLOUD_QUALITY < 2
-    od_up = d * nm * (1.0 - hf) * 260.0;
-#endif
-    float odl = od_light * nm;
+    // Crevices: two short sun taps (6 and 14 blocks) and one short up tap (9 blocks) with the full density, measured at
+    // every hit sample near the camera, so the gaps between bumps go grey and the bump tops stay bright.
+    float od_short = 0.0;
+    float od_ao = 0.0;
+    if (fp < 10.0) {
+      float sh_hf;
+      float sh_skip;
+      if (sun_vis > 0.01) {
+        od_short = 1.3 * (cloud_density(p + ld * 6.0, time, fp, 1, sh_hf, sh_skip) * 6.0 +
+                          cloud_density(p + ld * 14.0, time, fp, 1, sh_hf, sh_skip) * 8.0);
+      }
+      od_ao = cloud_density(p + vec3(0.0, 9.0, 0.0), time, fp, 1, sh_hf, sh_skip) * 9.0;
+    }
+    float odl = (od_light + od_short) * nm * (1.0 + 0.6 * (1.0 - smoothstep(0.0, 0.5, hf))) * (1.0 + 0.5 * nkn);
     float od = odl + 0.5 * ext;
 
     vec3 ls = vec3(0.0);
     float a_k = 1.0;
     float b_k = 1.0;
+    float pwr = 1.0 - exp(-2.0 * ext - 30.0 * d);
     for (int o = 0; o < CLOUD_MS_OCTAVES; o++) {
-      float pwd = o == 0 ? mix(1.0, 1.0 - exp(-1.5 * ext - 25.0 * d), 0.5 * powder_k) : 1.0;
+      float pwd = o < 2 ? mix(1.0, pwr, (o == 0 ? 0.75 : 0.35) * powder_k) : 1.0;
       ls += a_k * phv[o] * pwd * exp(-b_k * od * EXT);
-      a_k *= 0.5;
-      b_k *= CLOUD_MS_ATTEN;
+      a_k *= CLOUD_P_MS_A;
+      b_k *= CLOUD_P_MS_B;
     }
     float thin = 1.0 - smoothstep(0.08, 0.6, d / CLOUD_SIGMA);
-    vec3 rim = sun_c * (CLOUD_RIM * min(phv.x, 8.0) * thin * exp(-0.3 * odl));
+    float base_k = mix(0.33, 1.0, smoothstep(0.0, 0.5, hf));
+    ls *= base_k * (1.0 + 0.3 * smoothstep(0.4, 1.0, hf));
+    vec3 rim_c = mix(sun_c, vec3(luma(sun_c)), 0.35 * nk_lit);
+    vec3 rim = rim_c * ((1.4 * CLOUD_RIM * min(phv[0], 8.0) + (1.0 - day) * (6.0 - 4.5 * nkn + 3.0 * nk_lit * min(phv[0], 8.0))) * thin * exp(-0.3 * odl));
     vec3 deep = sun_c * (0.05 * exp(-0.1 * odl));
-    float sky_occ = mix(CLOUD_AMBIENT_FLOOR, 1.0, exp(-0.35 * od_up));
-    vec3 amb = mix(amb_low, amb_top, pow(hf, 0.8)) * mix(CLOUD_SHADE_COOL, vec3(1.0), sky_occ) * (sky_occ * CLOUD_AMBIENT) +
-                ground * ((1.0 - hf) * 0.6);
+    float sky_occ = mix(0.3, 1.0, exp(-0.3 * (od_up + 2.5 * od_ao)));
+    vec3 amb = mix(amb_low, amb_top, pow(hf, 0.8)) * mix(cool, vec3(1.0), sky_occ * sky_occ) * (sky_occ * CLOUD_AMBIENT * 1.1 * base_k) +
+               ground * ((1.0 - hf) * 0.6 * exp(-0.12 * od_up));
     if (!is_day) {
-      amb += sun_c * (CLOUD_MOON_AMBIENT * sky_occ);
+      amb = max(amb, vec3(0.62, 0.74, 1.0) * ((luma(sky) + 0.004) * mix(0.15, 0.45, hf) * (1.0 - 0.45 * nkn)));
+      amb += sun_c * (1.0 - nkn * mix(0.9, 0.5, cs.rain)) * (CLOUD_MOON_AMBIENT * sky_occ + 0.6 * smoothstep(0.35, 1.0, hf) * sky_occ);
     }
-    amb *= mix(0.7, 1.5, thin) * (1.0 - 0.3 * cloud_rain() * (1.0 - hf));
-    vec3 l = amb + sun_vis * (sun_c * ls * CLOUD_LIGHT_GAIN + rim + deep);
+    amb *= mix(0.7, 1.5, thin) * (1.0 - 0.3 * cs.rain * (1.0 - hf)) * mix(mix(vec3(1.0), vec3(0.86, 0.94, 1.1), thin), vec3(1.0), smoothstep(0.0, 0.4, hf));
+    amb *= 1.0 + CLOUD_STORM_COOL * cs.storm;
+    vec3 l = amb + sun_vis * (sun_c * ls * (CLOUD_LIGHT_GAIN * (1.0 + 0.8 * nk_lit)) + rim + deep);
     l = mix(l, vec3(luma(l) * 0.85), CLOUD_THICK_GREY * saturate(d / CLOUD_SIGMA) * saturate(odl * 0.25));
     acc += trans * (1.0 - tr) * l;
     if (hit_t == 0.0) {
-      hit_t = tt;
+      hit_t = t_here;
       dbg_l = exp(-odl);
       dbg_u = sky_occ;
     }
     od_view += ext;
     trans *= tr;
-    if (trans < 0.1) {
+    if (trans < 0.02) {
       acc += trans * l;
       trans = 0.0;
       break;
@@ -809,34 +837,58 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
 #elif CLOUD_DEBUG == 8
   return vec4(vec3(dbg_u) * 0.4 + 0.0001, 0.0);
 #endif
-  vec3 rgb = cloud_finish(acc / a, hit_t > 0.0 ? hit_t : t0, dir, sky, is_day);
+  vec3 rgb0 = acc / a;
+  // Soft shoulder: above a luma of 1 the cloud colour is compressed, so lit tops keep a gradation instead of clipping to white.
+  float lm0 = luma(rgb0);
+  rgb0 *= lm0 > 1.0 ? (1.0 + 0.9 * (1.0 - exp(-(lm0 - 1.0) / 0.9))) / lm0 : 1.0;
+  float core = saturate(luma(rgb0) / (3.0 * luma(sky) + 0.02));
+  vec3 rgb = cloud_finish(rgb0, (hit_t > 0.0 ? hit_t : t0) * mix(0.55, 0.3, core), dir, sky, is_day, 1.0);
+  rgb *= 1.0 + 0.5 * cs.rain_k * (1.0 - smoothstep(0.02, 0.3, dir.y));
   float fade = smoothstep(-0.02, 0.02, dir.y) * (1.0 - smoothstep(3000.0, 4200.0, hit_t));
   return vec4(rgb * a * fade, 1.0 - a * fade);
 }
 
 #endif
 
-// Thin high wisps: one plane 700 blocks above the cloud base, stretched along the wind, very low opacity. No volume
-// cost. Fades out in rain and near the horizon (where the plane is thousands of blocks away). Premultiplied like
-// cloud_main.
-vec4 cloud_wisps(vec3 dir, vec3 sky) {
+// Weather state of the thin layers: x is the altocumulus amount, y the cirrus amount (0 to 1). CLOUDS_AMOUNT sets clear
+// (1: little alto, much cirrus), fair (2) or overcast (3: a closed alto sheet, cirrus mostly hidden). Two slow waves
+// (periods of 1800 s and 720 s, both divide the 3600 s wrap of frameTimeCounter) vary the mix over time. Rain removes both;
+// the main deck is the rain and overcast cloud. The cumulus coverage itself stays in cloud_weather, so shadows are unchanged.
+vec2 cloud_thin_mix() {
+  float t = frameTimeCounter;
+  float mood = 0.5 + 0.3 * sin(t * 0.0034907 + 0.7) + 0.2 * sin(t * 0.0087266 + 2.9);
+  float alto = CLOUDS_AMOUNT == 1 ? 0.2 : (CLOUDS_AMOUNT == 2 ? 0.45 : 0.4);
+  float cir = CLOUDS_AMOUNT == 1 ? 0.35 : (CLOUDS_AMOUNT == 2 ? 0.06 : 0.0);
+  alto *= mix(0.45, 1.25, mood);
+  cir *= mix(1.2, 0.6, mood);
+  return clamp(vec2(alto, cir) * (1.0 - cloud_state().rain_k), 0.0, 1.0);
+}
+
+// High cirrus: one plane, a curl warp (finite difference of a value noise) bends the coordinates, then one fibre density
+// stretched along the wind. Premultiplied like cloud_main.
+vec4 cloud_cirrus(vec3 dir, vec3 sky) {
   vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
   float ay = dir.y;
-  float rk = cloud_rain_k();
-  if (ay < 0.08 || rk >= 1.0) {
+  float amt = cloud_thin_mix().y;
+  if (ay < 0.08 || amt < 0.02) {
     return none;
   }
-  float h = cloud_base_y() + 700.0 - cameraPosition.y;
+  float h = cloud_base_y() + CLOUD_CIRRUS_Y - cameraPosition.y;
   if (h <= 0.0) {
     return none;
   }
   float t = h / ay;
   vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(frameTimeCounter * 1.6));
-  float ny = q.y / 330.0 + 0.6 * cloud_vnoise2(vec2(q.x / 1100.0 + 2.2, q.y / 900.0));
-  float nx = q.x / 2600.0;
-  float n = 0.55 * cloud_vnoise2(vec2(nx + 1.3, ny)) + 0.3 * cloud_vnoise2(vec2(nx * 2.3 + 3.7, ny * 2.1)) +
-            0.15 * cloud_vnoise2(vec2(nx * 5.1 + 8.1, ny * 4.3));
-  float a = smoothstep(0.52, 0.8, n) * 0.25 * (1.0 - rk) * smoothstep(0.08, 0.2, ay);
+  vec2 c0 = q * (1.0 / 1300.0) + vec2(1.7, 9.2);
+  float n0 = cloud_vnoise2(c0);
+  vec2 curl = vec2(cloud_vnoise2(c0 + vec2(0.0, 0.1)) - n0, n0 - cloud_vnoise2(c0 + vec2(0.1, 0.0))) * 10.0;
+  q += curl * 520.0;
+  float fx = q.x / 2800.0;
+  float fy = q.y / 520.0;
+  float n = 0.6 * cloud_vnoise2(vec2(fx + 1.3, fy)) + 0.4 * cloud_vnoise2(vec2(fx * 2.7 + 3.7, fy * 2.3));
+  float cov = smoothstep(0.55, 0.78, cloud_vnoise2(q * (1.0 / 4200.0) + vec2(6.3, 2.1)));
+  float thr = 0.74 - 0.14 * amt;
+  float a = smoothstep(thr, thr + 0.2, n) * cov * 0.16 * smoothstep(0.08, 0.2, ay);
   if (a < 0.004) {
     return none;
   }
@@ -845,26 +897,61 @@ vec4 cloud_wisps(vec3 dir, vec3 sky) {
   bool is_day = cloud_light(ld, sun_c);
   float sun_vis = smoothstep(-0.05, 0.18, ld.y);
   vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
-  vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.75) * 0.9 + 0.004;
-  float ph = 0.5 + 0.25 * min(fog_hg(dot(dir, ld), 0.3), 4.0);
-  vec3 rgb = amb + sun_c * (sun_vis * ph * 0.5);
-  rgb = cloud_finish(rgb, min(t, 2500.0), dir, sky, is_day);
+  vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.85) * 0.9 + 0.004;
+  float ph = 0.5 + 0.3 * min(fog_hg(dot(dir, ld), 0.4), 5.0);
+  vec3 rgb = amb + sun_c * (sun_vis * ph * 0.55);
+  rgb = cloud_finish(rgb, min(t, 2500.0), dir, sky, is_day, 0.0);
   return vec4(rgb * a, 1.0 - a);
 }
 
-#if CLOUD_QUALITY > 0 && CLOUD_HF
-#include "/include/sky/clouds_hf.glsl"
-#endif
+// Altocumulus sheet: one plane above the main deck, small lobes from one tap of the shape texture (150 and 300 block cells)
+// cut by a patchy coverage, so the sheet has gaps. Thick lobes shade themselves, thin edges glow. Tiers 1 and 2 only.
+vec4 cloud_alto(vec3 dir, vec3 sky) {
+  vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
+  float ay = dir.y;
+  float amt = cloud_thin_mix().x;
+  if (ay < 0.06 || amt < 0.03) {
+    return none;
+  }
+  float h = cloud_base_y() + CLOUD_ALTO_Y - cameraPosition.y;
+  if (h <= 0.0) {
+    return none;
+  }
+  float t = h / ay;
+  float time = frameTimeCounter;
+  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * 1.25));
+  vec4 sh = textureLod(cloud_shape3d, vec3(q.x * 2.0, time * (1200.0 / 3600.0), q.y * 2.0) / CLOUD_SHAPE_PERIOD, 0.0);
+  float pc = 0.6 * cloud_vnoise2(q * (1.0 / 2600.0) + vec2(4.1, 7.7)) + 0.4 * cloud_vnoise2(q * (1.0 / 950.0) + vec2(1.3, 2.9));
+  float x = mix(sh.a, sh.b, 0.3) + 1.1 * (pc - (0.8 - 0.33 * amt));
+  float dd = smoothstep(0.55, 0.72, x);
+  float a = dd * 0.55 * smoothstep(0.06, 0.18, ay) * (1.0 - smoothstep(2800.0, 4200.0, t));
+  if (a < 0.004) {
+    return none;
+  }
+  vec3 ld;
+  vec3 sun_c;
+  bool is_day = cloud_light(ld, sun_c);
+  float sun_vis = smoothstep(-0.05, 0.18, ld.y);
+  vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
+  vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.9) * CLOUD_P_COOL * mix(0.95, 0.55, dd) + 0.004;
+  float ph = 0.45 + 0.3 * min(fog_hg(dot(dir, ld), 0.5), 6.0);
+  vec3 rgb = amb + sun_c * (sun_vis * ph * mix(0.7, 0.25, dd));
+  rgb = cloud_finish(rgb, min(t, 3000.0), dir, sky, is_day, 0.0);
+  return vec4(rgb * a, 1.0 - a);
+}
 
 // Returns premultiplied cloud color in rgb and the transmittance in a (1 means no cloud): the volume in front of the
 // wisps.
 vec4 cloud_layer(vec3 dir, vec3 sky) {
-#if CLOUD_QUALITY > 0 && CLOUD_HF
-  vec4 c = cloud_hf_main(dir, sky);
-#else
   vec4 c = cloud_main(dir, sky);
+  if (c.a < 0.02) {
+    return c;
+  }
+  vec4 w = cloud_cirrus(dir, sky);
+#if CLOUD_QUALITY > 0
+  vec4 a = cloud_alto(dir, sky);
+  w = vec4(a.rgb + a.a * w.rgb, a.a * w.a);
 #endif
-  vec4 w = cloud_wisps(dir, sky);
   return vec4(c.rgb + c.a * w.rgb, c.a * w.a);
 }
 

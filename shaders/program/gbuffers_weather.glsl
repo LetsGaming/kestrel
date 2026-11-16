@@ -4,6 +4,7 @@
 #include "/include/math.glsl"
 #include "/include/color.glsl"
 #include "/include/noise.glsl"
+#include "/include/sky/cloud_wind.glsl"
 
 #ifdef STAGE_VERTEX
 
@@ -18,10 +19,8 @@ out vec4 v_color;
 out vec3 v_rel;
 out vec2 v_key;
 
-// Streaks lean along the cloud drift. Same wind vector as cloud_wind() in sky/clouds.glsl (3.0, 1.1 blocks per
-// second). Clouds move against that vector, so a drop higher up sits upwind of the drop below it.
-const vec2 WEATHER_UPWIND = vec2(0.93888, 0.34426);
-
+// Streaks lean along the cloud drift (sky/cloud_wind.glsl). Clouds move against it, so a drop higher up sits upwind of
+// the drop below it.
 void main() {
   vec3 pos = vaPosition + chunkOffset;
   vec3 rel = (gbufferModelViewInverse * (modelViewMatrix * vec4(pos, 1.0))).xyz;
@@ -30,7 +29,7 @@ void main() {
 #if RAIN_STYLE == 1
   lean *= 0.85 + 0.3 * hash12(ivec2(floor(v_key)));
 #endif
-  rel.xz += WEATHER_UPWIND * (lean * rel.y);
+  rel.xz += CLOUD_WIND_UPWIND * (lean * rel.y);
   gl_Position = projectionMatrix * (gbufferModelView * vec4(rel, 1.0));
   gl_Position.xy += taa_jitter_ndc() * gl_Position.w;
   v_uv = vaUV0;
