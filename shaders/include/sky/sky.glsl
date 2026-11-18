@@ -3,6 +3,7 @@
 
 #include "/include/uniforms.glsl"
 #include "/include/math.glsl"
+#include "/include/color.glsl"
 
 // Moon disc luminance gain on the albedo (0 to 1). The disc is exposed at about 1.1 (maria) to 2.5 (highlands), above
 // the bloom knee so it glows, and the tonemap maps that to display 0.77 and 0.92, so the surface contrast survives.
@@ -10,12 +11,30 @@
 
 #ifndef LOD_PATH
 uniform int moonPhase;
+#ifndef FW_TIME_DECLARED
+#define FW_TIME_DECLARED 1
 uniform float frameTimeCounter;
+#endif
+#endif
+
+#if DIMENSION == 1 && (END_KEY_LIGHT == 2 || END_HERO_GLOW)
+// Unit vector from the camera toward the main island, and the distance to it.
+vec3 end_island_dir(out float dist) {
+  vec3 v = vec3(0.0, 80.0, 0.0) - cameraPosition;
+  dist = length(v);
+  return v / max(dist, 1.0);
+}
 #endif
 
 vec3 sun_dir_world() {
 #if DIMENSION == 0
   return normalize(mat3(gbufferModelViewInverse) * sunPosition);
+#elif DIMENSION == 1 && END_KEY_LIGHT == 2
+  float idist;
+  vec3 idir = end_island_dir(idist);
+  return normalize(mix(normalize(vec3(-0.25, 0.75, 0.62)), idir, smoothstep(80.0, 250.0, idist)));
+#elif DIMENSION == 1 && END_KEY_LIGHT
+  return normalize(vec3(-0.25, 0.75, 0.62));
 #else
   return normalize(vec3(0.35, 0.8, 0.45));
 #endif
@@ -23,6 +42,17 @@ vec3 sun_dir_world() {
 
 float day_factor() {
   return smoothstep(-0.12, 0.2, sun_dir_world().y);
+}
+
+// Weight of the low sun ground fill: 0 below a sun height of -0.04, 1 from 0.06 to 0.22, 0 from 0.5 up. Zero in rain and
+// outside the Overworld, so noon, night and rain keep exactly their old light.
+float lowsun_k() {
+#if DIMENSION == 0 && LOWSUN_FILL > 0
+  float h = sun_dir_world().y;
+  return smoothstep(-0.04, 0.06, h) * (1.0 - smoothstep(0.22, 0.5, h)) * (1.0 - rainStrength);
+#else
+  return 0.0;
+#endif
 }
 
 // 1 in deep night, 0 once the sun is clearly up. Always 0 outside the Overworld.
@@ -43,12 +73,65 @@ float moon_phase_scale() {
   return mix(0.6, 1.0, moon_illumination());
 }
 
+#if DIMENSION == -1 && NETHER_FOG_COLOR == 1
+#define NETHER_FOG_LUMA_FLOOR 0.015
+
+// fogColor arrives display encoded. Dark biomes (basalt, soul sand) are lifted to a luma floor with their hue kept.
+vec3 nether_fog_linear() {
+  vec3 c = srgb_to_linear(fogColor);
+  float gain = min(NETHER_FOG_LUMA_FLOOR / max(luma(c), 0.0001), 8.0);
+  return c * max(gain, 1.0);
+}
+#endif
+
+#if DIMENSION == -1 && NETHER_FOG_COLOR == 2
+// fogColor arrives display encoded. Keeps 70 percent of the saturation, maps luma by an affine curve that lifts every
+// biome (0.03 + 1.6 luma, so a bright biome stays near the old brightness), and pulls the haze toward a luma matched
+// orange below y 90, up to 35 percent at y 30.
+vec3 nether_fog_linear() {
+  vec3 c = srgb_to_linear(fogColor);
+  float l = max(luma(c), 0.0001);
+  c = mix(vec3(l), c, 0.70);
+  float target_l = 0.03 + 1.6 * l;
+  c *= target_l / l;
+  float warm = 0.35 * smoothstep(90.0, 30.0, cameraPosition.y);
+  return mix(c, vec3(1.508, 0.905, 0.452) * target_l, warm);
+}
+#endif
+
 vec3 sky_radiance(vec3 d) {
 #if DIMENSION == -1
+#if NETHER_FOG_COLOR >= 1
+  return nether_fog_linear();
+#else
   return fogColor * 0.6;
+#endif
 #elif DIMENSION == 1
   float e = clamp(d.y, 0.0, 1.0);
-  return mix(vec3(0.06, 0.04, 0.10), vec3(0.015, 0.01, 0.03), sqrt(e));
+  vec3 c = mix(vec3(0.06, 0.04, 0.10), vec3(0.015, 0.01, 0.03), sqrt(e));
+#if END_SKY
+  // Airglow hugging the horizon, a lilac lobe toward the key light, and a fade to dark below the horizon.
+  float h = abs(d.y);
+  c += vec3(0.05, 0.022, 0.075) * exp(-h * 7.0);
+  float kl = max(dot(d, sun_dir_world()), 0.0);
+  c += vec3(0.035, 0.018, 0.06) * (pow(kl, 6.0) * exp(-h * 2.0));
+  c *= mix(1.0, 0.45, smoothstep(0.0, 0.7, -d.y));
+#endif
+#if END_HERO_GLOW
+  // Glow over the main island, only once the camera is far from the origin. The shoulder keeps bloom from clipping it.
+  float hf = smoothstep(300.0, 450.0, length(cameraPosition.xz));
+  if (hf > 0.0) {
+    float hdist;
+    float hc = max(dot(d, end_island_dir(hdist)), 0.0);
+    vec3 g = vec3(0.060, 0.030, 0.095) * pow(hc, 3.0) + vec3(0.16, 0.09, 0.24) * pow(hc, 40.0);
+    c += g * (hf / (1.0 + 6.0 * luma(g)));
+  }
+#endif
+#if END_FOG > 0
+  float vt = smoothstep(36.0, 0.0, cameraPosition.y);
+  c *= mix(vec3(1.0), vec3(0.60, 0.58, 1.05), 0.7 * vt);
+#endif
+  return c;
 #else
   vec3 s = sun_dir_world();
   float sy = s.y;
@@ -88,7 +171,19 @@ vec3 sky_radiance(vec3 d) {
   float mie = pow(cs, 12.0) * 0.18 + pow(cs, 120.0) * 0.5;
   c += vec3(1.0, 0.82, 0.55) * (mie * smoothstep(-0.02, 0.15, sy));
 
+#if RAIN_SKY_TINT > 0
+  float rk = rainStrength;
+  float dk = rk * (0.3 + 0.7 * day);
+#if RAIN_SKY_TINT == 1
+  vec3 rc = vec3(luma(c)) * vec3(0.88, 0.95, 1.05) * mix(1.0, 0.62, dk);
+  return mix(c, rc, saturate(rk * 0.85));
+#else
+  vec3 rc = vec3(luma(c)) * vec3(0.86, 0.94, 1.08) * mix(1.0, 0.42, dk);
+  return mix(c, rc, saturate(rk * 1.0));
+#endif
+#else
   return mix(c, vec3(luma(c) * 0.9), rainStrength * 0.7);
+#endif
 #endif
 }
 
@@ -110,7 +205,8 @@ float sky_px_angle() {
 // Round gaussian star points of about 1.5 to 2.5 px across with a wide brightness spread and a slow twinkle.
 // Cells are 1/120 rad; the sigma is capped so a point never reaches the cell border.
 vec3 sky_stars(vec3 d) {
-#if DIMENSION == 0 && SKY_STARS
+#if (DIMENSION == 0 && SKY_STARS) || (DIMENSION == 1 && END_STARS)
+#if DIMENSION == 0
   float vis = sky_night_amount() * (1.0 - rainStrength) * smoothstep(0.0, 0.08, d.y);
   if (vis <= 0.001) {
     return vec3(0.0);
@@ -130,6 +226,15 @@ vec3 sky_stars(vec3 d) {
   vec3 id = floor(p);
   float h = sky_hash(id);
   float th = 0.965 - 0.02 * band;
+#else
+  float vis = 1.0;
+  float band = 0.0;
+  vec3 col = vec3(0.0);
+  vec3 p = d * 120.0;
+  vec3 id = floor(p);
+  float h = sky_hash(id);
+  float th = 0.972;
+#endif
   if (h >= th) {
     float u = clamp((h - th) / (1.0 - th), 0.0, 1.0);
     float m = pow(u, 5.0);
@@ -144,8 +249,23 @@ vec3 sky_stars(vec3 d) {
     float amp = 1.0 + 0.6 * (1.0 - clamp(d.y, 0.0, 1.0));
     tw = 1.0 - amp * (0.09 * sin(frameTimeCounter * 2.1 + ph) + 0.06 * sin(frameTimeCounter * 4.7 + ph * 1.7));
 #endif
+#if DIMENSION == 0
     vec3 tint = mix(vec3(1.0, 0.80, 0.65), vec3(0.70, 0.80, 1.0), sky_hash(id + 5.5));
     col += tint * (star * (0.10 + 0.90 * m) * 3.5 * tw);
+#else
+#if END_STARS == 2
+    float ct = sky_hash(id + 5.5);
+    vec3 tint = ct < 0.5 ? mix(vec3(1.0, 0.80, 0.60), vec3(0.95, 0.93, 1.0), ct * 2.0)
+                         : mix(vec3(0.95, 0.93, 1.0), vec3(0.72, 0.84, 1.0), ct * 2.0 - 1.0);
+    float bright = step(0.82, sky_hash(id + 91.3));
+    float gain = 2.2 * (1.0 + 3.5 * bright);
+    float bstar = bright > 0.5 ? max(exp(-dot(dp, dp) / (2.0 * sigma * sigma * 1.56)) - 0.01, 0.0) : star;
+    col += tint * (bstar * (0.10 + 0.90 * m) * gain * tw);
+#else
+    vec3 tint = mix(vec3(0.80, 0.62, 1.0), vec3(0.80, 0.92, 1.0), sky_hash(id + 5.5));
+    col += tint * (star * (0.10 + 0.90 * m) * 2.2 * tw);
+#endif
+#endif
   }
   return col * vis;
 #else
@@ -284,6 +404,8 @@ vec3 sun_disk(vec3 d) {
       + vec3(0.35, 0.45, 0.65) * (moon_side * smoothstep(-0.2, 0.05, m.y));
 
   return (sun_out + moon_out) * vis + sky_stars(d);
+#elif DIMENSION == 1 && END_STARS
+  return sky_stars(d);
 #else
   return vec3(0.0);
 #endif

@@ -32,7 +32,10 @@ void main() {
     bloom_water_k += step(0.01, texelFetch(colortex11, ivec2(wq + vec2(i & 1, i >> 1) * 2.0 * float(BLOOM_RATIO_1) - float(BLOOM_RATIO_1)), 0).r) * 0.25;
   }
 #endif
-  out_level = vec4(hdr_safe(bloom_down(colortex0, gl_FragCoord.xy, BLOOM_RATIO_1, gain)), 1.0);
+#if DIMENSION == -1 && NETHER_BLOOM_MOLTEN == 2
+  bloom_set_distance(gl_FragCoord.xy, float(BLOOM_RATIO_1));
+#endif
+  out_level = vec4(hdr_safe(bloom_down(colortex0,gl_FragCoord.xy, BLOOM_RATIO_1, gain)), 1.0);
 #elif BLOOM_PASS == 2
   out_level = vec4(hdr_safe(bloom_down(colortex6, gl_FragCoord.xy, 4, 0.0)), 1.0);
 #else

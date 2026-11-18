@@ -6,9 +6,10 @@
 #define GB_FLAG_ENTITY 1
 #define GB_FLAG_HAND 2
 #define GB_FLAG_EMISSIVE 4
-// Leaves, grass and other plants (block id 101 in block.properties). AO treats them as weak receivers and weak occluders.
+// Leaves, grass and other plants (block ids 101 to 113 in block.properties). AO treats them as weak receivers and weak occluders.
 #define GB_FLAG_FOLIAGE 8
-#define BLOCK_ID_FOLIAGE 101
+#define BLOCK_ID_FOLIAGE_MIN 101
+#define BLOCK_ID_FOLIAGE_MAX 113
 #define GB_FLAG_LOD 16
 #define GB_FLAG_TRANSLUCENT_BEHIND 32
 #define GB_FLAG_METAL 64

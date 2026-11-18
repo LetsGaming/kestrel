@@ -8,6 +8,20 @@
 #define HELD_LIGHT 1 //[0 1]
 #define LIGHT_CONTRAST 2 //[0 1 2]
 #define SHADE_TINT 1 //[0 1 2]
+#define SHADOW_BOUNCE 1 //[0 1]
+#define LOWSUN_FILL 1 //[0 1 2]
+#if LOWSUN_FILL == 2
+#define LOWSUN_SUN_GAIN 0.65
+#define LOWSUN_AMB_GAIN 1.0
+#define LOWSUN_WARM 1.0
+#define LOWSUN_CLOUD_DIM 0.22
+#else
+#define LOWSUN_SUN_GAIN 0.3
+#define LOWSUN_AMB_GAIN 0.5
+#define LOWSUN_WARM 0.6
+#define LOWSUN_CLOUD_DIM 0.1
+#endif
+#define FOLIAGE_SSS 1 //[0 1]
 #define EMITTER_GLOW 1 //[0 1 2]
 
 // Sky and clouds
@@ -19,10 +33,13 @@
 #define CLOUDS_HEIGHT 0 //[0 96 112 128 144 160 176 192 208 224 240 256 288 320 352 384 416 448 480 512]
 #define CLOUDS_LIFT_TALL 0 //[0 1]
 #define CLOUD_SHADOWS 1 //[0 1 2]
+#define CLOUD_SHADOW_REACH 0 //[0 1 2]
 #define CLOUDS_AMOUNT 2 //[0 1 2 3]
 #define CLOUD_OCTAVES 3 //[2 3 4]
-#define CLOUD_QUALITY 1 //[0 1 2]
+#define CLOUD_QUALITY 1 //[0 1 2 3]
 #define CLOUD_DENOISE 1 //[0 1]
+#define CLOUD_CELL_DETAIL 1 //[0 1 2]
+#define SKYMAP_AMORTIZE 1 //[0 1]
 #define CLOUD_SUN_TINT 0.6 //[0.0 0.4 0.6 0.8 1.0 1.2 1.6 2.0 2.5]
 #define CLOUD_SUN_STRENGTH 0.8 //[0.4 0.6 0.8 1.0 1.4 2.0]
 #define SUNSET_WARMTH 1.0 //[0.0 0.5 1.0 1.5]
@@ -41,14 +58,33 @@
 #define WATER_CLARITY 1.0 //[0.5 1.0 1.5 2.0]
 #define WATER_REFRACTION 1.0 //[0.0 0.5 1.0 1.5]
 #define REFLECTIONS 1 //[0 1 2]
-#define UNDERWATER_DISTORT 1 //[0 1]
+#define REFLECT_SKY_FIX 0 //[0 1]
+#define REFLECT_EDGE_SOFT 1 //[0 1]
+#define WATER_SWIRL_CALM 1 //[0 1]
+#define WATER_SAT_NEAR 0.15 //[0.0 0.15 0.3]
+#define UNDERWATER_DISTORT 2 //[0 1 2]
+#define UNDERWATER_WINDOW 1 //[0 1 2]
+#define UNDERWATER_RIPPLE 1.0 //[0.0 0.5 1.0 1.5]
+#define UNDERWATER_MIRROR 1 //[0 1 2]
 #define WATER_FOAM 1 //[0 1]
+#define WATER_FAR_TEXTURE 1 //[0 1]
+#define WATER_SEAM_FIX 0 //[0 1]
+#define LODW_STABLE 0 //[0 1]
+#define WATER_GLINT_STABLE 1 //[0 1]
+#define WATER_HANDOVER_SOFT 1 //[0 1]
+#define LODW_PROBE 0 //[0 1 2 3 4 5 6 7]
 #define GLASS_REFLECTIONS 0 //[0 1]
 
 // Weather
 #define WETNESS_QUALITY 1 //[0 1 2]
 #define PUDDLE_AMOUNT 1.0 //[0.5 1.0 1.5]
 #define RAIN_STYLE 1 //[0 1]
+#define PUDDLE_LOOK 1 //[0 1]
+#define RAIN_SKY_TINT 1 //[0 1 2]
+#define RAIN_RING_SOFT 1 //[0 1]
+#define LIGHTNING_FLASH 0 //[0 1 2]
+#define FOLIAGE_WAVING 1 //[0 1 2]
+#define FOLIAGE_WAVE_SPEED 1.0 //[0.5 0.75 1.0 1.25 1.5]
 
 // Image and post
 #define GRADE_EXPOSURE 1.0 //[0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.25 1.5 1.75 2.0]
@@ -71,6 +107,9 @@
 #define SHADOW_FADE_START 80 //[50 55 60 65 70 75 80]
 #define SHADOW_FILTER_TAPS 6 //[4 6]
 #define SHADOW_SOFTNESS 0 //[0 1 2]
+#define SHADOW_FILTER 0 //[0 1]
+#define SHADOW_RECEIVER_BIAS 0 //[0 1]
+#define SHADOW_DISTORT_K 30 //[30 40 50]
 #define CONTACT_SHADOWS 0 //[0 1]
 #define FAR_SHADE 1 //[0 1 2]
 #define SHADOW_ENTITIES 0 //[0 1]
@@ -82,9 +121,14 @@
 #define COMPAT_SHADOW_MANUAL_COMPARE 0 //[0 1]
 #define NOISE_BLUE_TEXTURE 1 //[0 1]
 #define PROFILE_ID 2 //[0 1 2 3 4]
-#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20]
+#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 29 30]
 #define GOLEM_EYE_PROBE 0 //[0 1]
-#define HAND_DEBUG 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12]
+#define EYES_FIX 0 //[0 1 2 3]
+#define EYES_ARM 0 //[0 1 2 3 4]
+#define EYES_GLOW 1 //[0 1]
+#define EYES_GLOW_GAIN 1.50 //[0.25 0.35 0.50 0.75 1.00 1.50 2.00]
+#define HAND_DEBUG 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13]
+#define HAND_OPAQUE_FIX 1 //[0 1]
 
 // Profile ladder stubs. PROFILE_ID is 0 Low, 1 Lean, 2 Balanced, 3 High, 4 Ultra. No option has a measured cost
 // yet, so the presets only set PROFILE_ID. Defines that a preset changes get their guards here.
@@ -99,6 +143,22 @@
 #define NIGHT_MOON_LIGHT 2 //[0 1 2]
 #define SKY_STARS 1 //[0 1]
 #define SUN_AND_MOON_SIZE 1.0 //[0.5 0.75 1.0 1.5 2.0]
+
+// Nether and End. Each 0 or legacy value keeps the previous look.
+#define NETHER_FOG_RANGE 192 //[0 96 128 192 256]
+#define NETHER_FOG_COLOR 2 //[0 1 2]
+#define NETHER_AMBIENT 2 //[0 1 2]
+#define NETHER_BLOOM_KNEE 1.0 //[0.6 0.8 1.0]
+#define NETHER_BLOOM_MOLTEN 1 //[0 1 2]
+#define NETHER_DARK_FLOOR 1 //[0 1]
+#define END_SKY 1 //[0 1]
+#define END_STARS 2 //[0 1 2]
+#define END_KEY_LIGHT 2 //[0 1 2]
+#define END_HERO_GLOW 1 //[0 1]
+#define END_FOG 1 //[0 1 2]
+#define NETHER_PLUME 0 //[0 1 2 3]
+#define NETHER_STEAM 0 //[0 1]
+#define END_AIR 0 //[0 1 2 3]
 
 // Post: anti-aliasing, exposure and grade candidates
 #define TAA_ENABLED 0 //[0 1]

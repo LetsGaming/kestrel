@@ -5,81 +5,122 @@
 #include "/include/sky/clouds.glsl"
 #include "/include/sky/skymap.glsl"
 #ifndef LOD_PATH
-#include "/include/lighting/ripples.glsl"
+#include "/include/water_slope.glsl"
 #endif
 
-#ifndef LOD_PATH
-// Wave octaves: all twelve (wavelengths 10 to 0.21 blocks) at REFLECTIONS 2, the eight longest (down to 0.87 blocks) below
-// it. The gain restores the slope the four dropped octaves carried (equal amplitude, random phase: sqrt(12 / 8)).
-#if REFLECTIONS >= 2
-#define WATER_OCTAVES 12
-#define WATER_OCTAVE_GAIN 1.0
-#else
-#define WATER_OCTAVES 8
-#define WATER_OCTAVE_GAIN 1.22
-#endif
-
-// Surface slope at world position wp: WATER_OCTAVES (12 or 8) sharpened sine waves (wavelengths 10 to 0.21 blocks, each 1.42 times shorter)
-// with a slow domain warp. The directions form a narrow fan around one flow direction (like a river, wider in rain) and
-// every octave is modulated along its own crest line, so the crests are short elongated ridges and not endless lines.
-// The whole pattern also drifts downstream. The crest shape exp(sin x - 1) is narrow with flat troughs; its slope is cos x
-// times the same exp, scaled so one wave peaks at its slope amplitude. An octave fades out with the pixel footprint fp
-// (blocks) between 0.2 and 0.5 of its wavelength (no aliasing), and with the distance between 2.5 and 9 wavelengths plus
-// 15 and 20 blocks, so the long waves carry the calm far surface and the short ones only show close up. Both fades fall
-// with the wavelength, so the octaves are sorted and the loop stops at the first one that is gone.
-// Rain lifts the short waves. Typical slope is about 0.1 at WATER_WAVE_STRENGTH 1.0 (WATER_SLOPE_BASE, shared with the
-// refraction).
-// Temporal frequency is 1.2 sqrt(k) / (1 + 0.15 k): the long waves keep a calm swell (a 10 block wave takes 7 s per
-// period) and the short ripples, which only ride on the long waves, move at most about half as fast as before. The same
-// factor slows the downstream drift of each octave. Short waves at the old sqrt(k) speed read as nervous next to a river.
-vec2 water_slope(vec2 wp, float t, float fp, float dist) {
-  const vec2 flow = vec2(0.94, 0.34);
-  vec2 p0 = wp + 1.3 * vec2(sin(wp.y * 0.19 + t * 0.11), sin(wp.x * 0.16 - t * 0.09 + 1.7));
-  float gust = 0.8 + 0.2 * sin(dot(wp, vec2(0.061, 0.047)) + t * 0.07);
-  float rk = 1.0 + 1.3 * rainStrength;
-  float spread = 0.5 + 0.5 * rainStrength;
-  vec2 s = vec2(0.0);
-  float k = 0.62;
-  float sa = WATER_SLOPE_BASE * 0.8;
-  for (int i = 0; i < WATER_OCTAVES; i++) {
-    float wl = 6.2832 / k;
-    float fade = (1.0 - smoothstep(1.26 / k, 3.14 / k, fp)) * far_fade(dist, 2.5 * wl + 15.0, 9.0 * wl + 20.0);
-    if (fade <= 0.001) {
-      break;
-    }
-    float fi = float(i + 1);
-    float ha = fract(0.6180339887 * fi);
-    float hb = fract(0.7548776662 * fi + 0.31);
-    float ang = 0.35 + spread * sin(fi * 2.399963 + 0.7) + (hb - 0.5) * 0.3 + 0.1 * sin(t * 0.05 + 6.2832 * ha);
-    vec2 dir = vec2(cos(ang), sin(ang));
-    float sf = 1.0 / (1.0 + 0.15 * k);
-    vec2 p = p0 - flow * (0.3 * sf * t);
-    float x = dot(p, dir) * k - 1.2 * sqrt(k) * sf * t + 6.2832 * ha;
-    float along = dot(p, vec2(-dir.y, dir.x)) * (k * 0.2) + 6.2832 * hb - 0.35 * t * sqrt(k) * sf;
-    float ridge = 0.55 + 0.45 * sin(along);
-    float amp = sa * fade * ridge * (i == 0 ? gust : (i >= 3 ? rk : 1.0)) * (i >= 6 ? gust : 1.0);
-    s += dir * (amp * 1.87 * cos(x) * exp(sin(x) - 1.0));
-    k *= 1.42;
-    sa *= 0.97;
-  }
-  s *= WATER_WAVE_STRENGTH * WATER_OCTAVE_GAIN * (1.0 + 0.6 * rainStrength);
-  return s / max(1.0, length(s) / 0.7);
+#if WATER_FAR_TEXTURE
+// Value noise with its analytic gradient: x is the value, yz the derivative per cell. The cell index wraps at 512 so the
+// hash keeps its precision far from the origin.
+float water_hash(vec2 i) {
+  vec3 p3 = fract(vec3(mod(i, 512.0).xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
 
+vec3 water_vnoise_d(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec2 du = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+  float a = water_hash(i);
+  float b = water_hash(i + vec2(1.0, 0.0));
+  float c = water_hash(i + vec2(0.0, 1.0));
+  float d = water_hash(i + vec2(1.0, 1.0));
+  float k = a - b - c + d;
+  return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y,
+              du.x * ((b - a) + k * u.y),
+              du.y * ((c - a) + k * u.x));
+}
+
+const mat2 WATER_STATIC_ROT = mat2(0.7986, -0.6018, 0.6018, 0.7986);
+
+// Fixed (not animated) swell of the far water: two octaves of value noise, wavelengths 28 and 11 blocks, the second turned
+// 37 degrees. It depends on the world position only, so the near pass and the Voxy pass show the same pattern. An octave
+// fades out with the pixel footprint fp (blocks) between 0.2 and 0.5 of its wavelength. lost returns the slope energy that
+// faded, which the caller adds to the glint roughness.
+vec2 water_static_slope(vec2 wp, float fp, out float lost) {
+  const float wl0 = 28.0;
+  const float wl1 = 11.0;
+  const float a0 = 0.05;
+  const float a1 = 0.035;
+#if LODW_STABLE
+  float w0 = 1.0 - smoothstep(0.08, 0.25, fp / wl0);
+  float w1 = 1.0 - smoothstep(0.08, 0.25, fp / wl1);
+#elif WATER_GLINT_STABLE
+  float w0 = 1.0 - smoothstep(0.17, 0.33, fp / wl0);
+  float w1 = 1.0 - smoothstep(0.17, 0.33, fp / wl1);
+#else
+  float w0 = 1.0 - smoothstep(0.2, 0.5, fp / wl0);
+  float w1 = 1.0 - smoothstep(0.2, 0.5, fp / wl1);
+#endif
+  lost = length(vec2((1.0 - w0) * a0, (1.0 - w1) * a1));
+  vec2 s = vec2(0.0);
+  if (w0 > 0.001) {
+    s += water_vnoise_d(wp / wl0).yz * (a0 * 1.7 * w0);
+  }
+  if (w1 > 0.001) {
+    vec2 g = water_vnoise_d(WATER_STATIC_ROT * wp / wl1 + 17.3).yz;
+    s += (g * WATER_STATIC_ROT) * (a1 * 1.7 * w1);
+  }
+  return s;
+}
+
+// Weight of the fixed swell: 0 up to 40 blocks, 1 from 110 (the animated waves fade out over the same range), lower at
+// grazing angles where the slope would only sparkle.
+float water_static_fade(float dist, float dir_y) {
+  return (1.0 - water_far_k(dist)) * mix(0.35, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
+}
+
+#if WATER_GLINT_STABLE
+// Share of the swell tilt that stays at a distance: the swell tilt moves the sun glint lobe across the pixels, so beyond 110
+// blocks only half of it stays at 220. Both water passes use it, so the handover matches.
+float water_swell_keep(float dist) {
+  return mix(1.0, 0.5, smoothstep(110.0, 220.0, dist));
+}
+#endif
+
+// Water body depth of the far model. A slow noise varies it so the body of the water reads as patches of deeper and
+// shallower water.
+float water_lod_thick(vec3 dir, vec2 wp) {
+#if WATER_SEAM_FIX
+  return clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0) * mix(0.85, 1.15, water_vnoise_d(wp / 110.0).x);
+#else
+  return clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0) * mix(0.65, 1.35, water_vnoise_d(wp / 110.0).x);
+#endif
+}
+
+// Far water is less saturated than the body color of the near water; k is water_lod_k. water_shade already weakens the
+// biome hue boost with the same k, so this only trims the remaining chroma.
+vec3 water_far_grade(vec3 c, float k) {
+  return mix(c, mix(vec3(luma(c)), c, 0.8), k);
+}
+#else
+float water_lod_thick(vec3 dir, vec2 wp) {
+  return clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0);
+}
+
+vec3 water_far_grade(vec3 c, float k) {
+  return c;
+}
+#endif
+
+float water_edge_k = 0.0;
+
+float water_lod_k_eff(float dist) {
+#if WATER_HANDOVER_SOFT
+  return max(water_lod_k(dist), water_edge_k);
+#else
+  return water_lod_k(dist);
+#endif
+}
+
+#ifndef LOD_PATH
 // Wave strength factor from the view: waves fade to flat with the distance and, down to 45 percent, at grazing
 // angles, where the sharp crests would only sparkle.
 float water_wave_fade(float dist, float dir_y) {
   return water_far_k(dist) * mix(0.45, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
 }
 
-// Rain rings on open water within about 30 blocks of the camera, from wet_ripples. Costs nothing when it is dry.
-vec2 water_ripple_slope(vec2 wp, float dist, float fp) {
-  float k = rainStrength * far_fade(dist, 14.0, 30.0) * (1.0 - smoothstep(0.1, 0.35, fp));
-  if (k <= 0.02) {
-    return vec2(0.0);
-  }
-  return wet_ripples(wp, frameTimeCounter, rainStrength).xy * k;
-}
 #endif
 
 // The sky direction map (skymap.glsl) carries sky and clouds for every reflected direction, so the cloud plane stays only
@@ -148,8 +189,16 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   float deep = 1.0 - exp(-vdepth * water_extinction().g * 1.2);
   vec3 biome = srgb_to_linear(tint);
   biome /= max(max(biome.r, max(biome.g, biome.b)), 0.001);
+#if WATER_FAR_TEXTURE
+  float hue_far = water_lod_k_eff(length(rel));
+  vec3 hue = mix(vec3(1.0), clamp(biome / vec3(0.065, 0.23, 1.0), mix(0.25, 0.5, hue_far), mix(4.0, 2.0, hue_far)),
+                 0.35 * (1.0 - 0.8 * hue_far));
+#else
   vec3 hue = mix(vec3(1.0), clamp(biome / vec3(0.065, 0.23, 1.0), 0.25, 4.0), 0.35);
+#endif
   vec3 scatter = mix(vec3(0.03, 0.18, 0.24), vec3(0.01, 0.06, 0.16), deep) * hue;
+  // Body chroma of the near water; the LOD water takes water_far_grade instead.
+  scatter = mix(scatter, vec3(luma(scatter)), WATER_SAT_NEAR * (1.0 - water_lod_k(length(rel))));
   if (rainStrength > 0.001) {
     vec3 zen = sky_radiance(vec3(0.0, 1.0, 0.0));
     scatter = mix(scatter, zen * vec3(0.92, 1.0, 1.1) * (luma(scatter) * 0.8 / max(luma(zen), 0.001)), 0.65 * rainStrength);
@@ -173,12 +222,19 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
 #ifdef WATER_SKY_SSR
   vec3 sky = skymap_sample(rd, rough);
   // The LOD water has no direction map: toward the LOD range the reflection drops the clouds so both look the same.
-  float lod_k = water_lod_k(length(rel));
+  float lod_k = water_lod_k_eff(length(rel));
   if (lod_k > 0.001) {
+#if WATER_FAR_TEXTURE
+    sky = mix(sky, fog_sky(sky_radiance(rd), rd), lod_k);
+#else
     sky = mix(sky, sky_radiance(rd), lod_k);
+#endif
   }
 #else
   vec3 sky = sky_radiance(rd);
+#if defined(LOD_PATH) && (WATER_SEAM_FIX || WATER_HANDOVER_SOFT) && WATER_FAR_TEXTURE && DIMENSION == 0 && REFLECTIONS > 0
+  sky = fog_sky(sky, rd);
+#endif
 #endif
   vec3 lc = light_color();
 #if defined(CLOUDS_ACTIVE) && !defined(WATER_SKY_SSR)
@@ -194,12 +250,32 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   float ggx = a2 / (3.14159265 * dd * dd);
   float fh = water_schlick(max(dot(-dir, h), 0.0));
   float spec = water_soft_cap(ggx * fh / (4.0 * max(ndv, 0.1)), 3.0);
+#if WATER_GLINT_STABLE && WATER_FAR_TEXTURE
+  {
+    // Level around the pixel: the glint of the flat surface with a slightly wider lobe. A single pixel stays within 1.5 of
+    // it, so a tilted facet cannot flash. Applies only from 80 to 140 blocks, where the swell fades in.
+    float r_ref = min(max(rough_floor, 0.2) + 0.04, 0.5);
+    float a2_ref = r_ref * r_ref;
+    float nh_ref = max(dot(n_geo, h), 0.0);
+    float dd_ref = nh_ref * nh_ref * (a2_ref - 1.0) + 1.0;
+    float ndv_ref = max(dot(n_geo, -dir), 0.1);
+    float spec_ref = water_soft_cap(a2_ref / (3.14159265 * dd_ref * dd_ref) * fh / (4.0 * ndv_ref), 3.0);
+    float cap_k = smoothstep(80.0, 140.0, length(rel));
+    spec = mix(spec, water_soft_cap(spec, 1.5 * spec_ref + 0.01), cap_k);
+  }
+#endif
+#if defined(LOD_PATH) && LODW_STABLE
+  spec = min(spec, 1.0);
+#endif
+#if defined(LOD_PATH) && LODW_PROBE == 2
+  spec = 0.0;
+#endif
   float gate = smoothstep(0.0, 0.06, l.y) * (1.0 - 0.8 * rainStrength) * smoothstep(0.75, 0.97, lm.y) * step(0.0, dot(n_geo, l));
   float glint_k = spec * gate * shore;
 #if REFLECTIONS < 2 && !defined(LOD_PATH)
   if (glint_k > 0.004) {
     sun_vis = shadow_visibility(rel, n_geo, l, lm.y, flags);
-    if (sun_vis > 0.02 && rainStrength < 1.0 && sun_dir_world().y > 0.1) {
+    if (sun_vis > 0.02 && rainStrength < 1.0 && sun_dir_world().y > CS_SUN_A) {
       sun_vis *= cloud_ground_shadow(rel);
     }
   }

@@ -37,7 +37,13 @@ uniform sampler2D colortex9;
 // (tcloud is the distance to the slab), plus a loose disocclusion guard, never on how much the two samples differ: the
 // jitter noise is exactly that difference. The upsample filters in space, so a weak history still looks smooth. k is
 // the weight that was used.
+#if CLOUD_QUALITY >= 3
 const float CLOUD_HIST_W = 0.8;
+#elif CLOUD_QUALITY == 2
+const float CLOUD_HIST_W = 0.87;
+#else
+const float CLOUD_HIST_W = 0.92;
+#endif
 vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k) {
   k = 0.0;
   vec3 pv = mat3(gbufferPreviousModelView) * (dir * tmid + (cameraPosition - previousCameraPosition));

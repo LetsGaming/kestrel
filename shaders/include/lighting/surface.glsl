@@ -24,8 +24,15 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
   }
   vec3 l_dir = light_direction();
   float ndl = max(dot(n_world, l_dir), 0.0);
+  bool leaf = false;
+#if FOLIAGE_SSS
+  leaf = (flags & (GB_FLAG_FOLIAGE | GB_FLAG_LOD)) == GB_FLAG_FOLIAGE;
+  if (leaf) {
+    ndl = saturate((dot(n_world, l_dir) + 0.5) / 1.5);
+  }
+#endif
   sun_vis = shadow_visibility(rel, n_world, l_dir, lm.y, flags);
-  if (sun_vis > 0.02 && ndl > 0.02 && rainStrength < 1.0 && sun_dir_world().y > 0.1 && (flags & GB_FLAG_NO_SHADOW) == 0) {
+  if (sun_vis > 0.02 && ndl > 0.02 && rainStrength < 1.0 && sun_dir_world().y > CS_SUN_A && (flags & GB_FLAG_NO_SHADOW) == 0) {
     sun_vis *= cloud_ground_shadow(rel);
   }
 #ifdef SCREEN_SUN_ACTIVE
@@ -50,8 +57,42 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
 #endif
   vec3 sky_amb = sky_ambient(n_world, lm.y);
   float side = 0.5 * pow(saturate(1.0 - ndl), 4.0);
+#if DIMENSION == 1 && END_KEY_LIGHT == 2
+  float wrap = dot(n_world, l_dir) * 0.5 + 0.5;
+  vec3 direct = mix(light_color(), sky_amb, side) * (wrap * wrap * sun_vis);
+  float rel_len2 = dot(rel, rel);
+  if (rel_len2 > 0.0001) {
+    float fres = 1.0 - saturate(dot(n_world, -rel * inversesqrt(rel_len2)));
+    direct += vec3(0.55, 0.45, 0.95) * (0.18 * fres * fres * fres * ndl * ao_sky_term(ssao, ao, lm.y));
+  }
+#else
   vec3 direct = mix(light_color(), sky_amb, side) * (ndl * sun_vis);
+#endif
   vec3 amb = sky_amb * ao_sky_term(ssao, ao, lm.y);
+#if DIMENSION == 1 && END_KEY_LIGHT == 2
+  amb *= end_hemi_tint(n_world.y);
+#endif
+#if FOLIAGE_SSS
+  if (leaf) {
+    float glow = smoothstep(0.7, 1.0, dot(normalize(rel), l_dir));
+    direct += light_color() * (0.45 * glow * sun_vis);
+    float canopy = mix(0.82, 1.12, saturate(0.5 + 0.5 * n_world.y)) * mix(0.85, 1.0, smoothstep(0.6, 0.95, lm.y));
+    amb *= canopy * 1.15;
+  }
+#endif
+#if SHADOW_BOUNCE > 0 && DIMENSION == 0
+  {
+    float lit_k = saturate(ndl * sun_vis * 2.0);
+    float sky_k = smoothstep(0.2, 0.95, lm.y);
+    vec3 bounce = light_color() * (0.045 * (1.0 - lit_k) * (1.0 - 0.1 * n_world.y) * sky_k * sky_k * ao_sky_term(ssao, ao, lm.y));
+    amb += bounce * ((1.0 - 0.8 * rainStrength) * day_factor());
+  }
+#endif
+#if DIMENSION == -1 && NETHER_AMBIENT == 1
+  amb = nether_two_tone(amb, lm.x, n_world.y);
+#elif DIMENSION == -1 && NETHER_AMBIENT == 2
+  amb = nether_ambient_v2(amb, lm.x, n_world, cameraPosition.y + rel.y);
+#endif
 #if SHADE_TINT > 0 && DIMENSION == 0
   // Cool, luma neutral tint on ambient light where the sun does not reach, only under open sky and by day.
   float shaded = (1.0 - saturate(ndl * sun_vis * 2.0)) * day_factor() * (1.0 - rainStrength) * smoothstep(0.3, 0.9, lm.y);
@@ -59,6 +100,9 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
 #endif
   vec3 blk = block_light(lm.x, n_world, rel, flags) * ao_block_term(ssao);
   vec3 lit = albedo * (direct + amb + blk);
+#if DIMENSION == -1 && NETHER_DARK_FLOOR
+  lit = max(lit, nether_floor_color());
+#endif
   if ((flags & GB_FLAG_EMISSIVE) != 0) {
     lit += albedo;
 #if EMITTER_GLOW > 0

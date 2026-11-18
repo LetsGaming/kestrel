@@ -26,7 +26,11 @@ uniform sampler2D colortex8;
 #endif
 
 // Soft knee in exposed units: only light above about 1.0 glows, so ordinary sunlit surfaces never bloom.
+#if DIMENSION == -1
+#define BLOOM_KNEE_START NETHER_BLOOM_KNEE
+#else
 #define BLOOM_KNEE_START 1.0
+#endif
 #define BLOOM_KNEE_WIDTH 0.5
 #define BLOOM_FIREFLY_CAP 24.0
 #if EMITTER_GLOW == 2
@@ -48,6 +52,22 @@ uniform sampler2D colortex8;
 float bloom_water_k = 0.0;
 #define BLOOM_WATER_CAP 2.0
 
+// Nether, NETHER_BLOOM_MOLTEN 2: 0 near, 1 beyond about 160 blocks, and 0 on void pixels. Set once per output texel by the first pass.
+float bloom_dist_k = 0.0;
+
+#if defined(PASS_SCREEN) && DIMENSION == -1 && NETHER_BLOOM_MOLTEN == 2
+void bloom_set_distance(vec2 frag, float ratio) {
+  vec2 uv = (frag * ratio) / vec2(viewWidth, viewHeight);
+  float d = texture(depthtex0, uv).r;
+  if (d >= 1.0) {
+    bloom_dist_k = 0.0;
+    return;
+  }
+  vec4 p = gbufferProjectionInverse * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+  bloom_dist_k = smoothstep(24.0, 160.0, length(p.xyz / p.w));
+}
+#endif
+
 vec3 bloom_prefilter(vec3 c) {
   float br = max(max(c.r, c.g), c.b);
   if (bloom_water_k > 0.0) {
@@ -58,10 +78,21 @@ vec3 bloom_prefilter(vec3 c) {
     c *= BLOOM_FIREFLY_CAP / br;
     br = BLOOM_FIREFLY_CAP;
   }
-  float soft = clamp(br - BLOOM_KNEE_START + BLOOM_KNEE_WIDTH, 0.0, 2.0 * BLOOM_KNEE_WIDTH);
+#if DIMENSION == -1 && NETHER_BLOOM_MOLTEN > 0
+  // Molten hue (red over green over blue) starts to glow at 70 percent of the knee, so lava glows and lava lit rock does not.
+  float gr = c.g + 0.02;
+  float molten = smoothstep(1.1, 1.6, c.r / gr) * (1.0 - smoothstep(0.85, 1.0, c.b / gr));
+  float knee = BLOOM_KNEE_START * mix(1.0, 0.7, molten);
+#else
+  float knee = BLOOM_KNEE_START;
+#endif
+  float soft = clamp(br - knee + BLOOM_KNEE_WIDTH, 0.0, 2.0 * BLOOM_KNEE_WIDTH);
   soft = soft * soft / (4.0 * BLOOM_KNEE_WIDTH);
-  float k = max(soft, br - BLOOM_KNEE_START) / max(br, 1e-4);
+  float k = max(soft, br - knee) / max(br, 1e-4);
   k *= 1.0 + BLOOM_EMISSIVE_BOOST * smoothstep(BLOOM_BOOST_LO, BLOOM_BOOST_HI, br) * (1.0 - bloom_water_k);
+#if DIMENSION == -1 && NETHER_BLOOM_MOLTEN == 2
+  k *= 1.0 + 0.9 * bloom_dist_k;
+#endif
   return c * k;
 }
 

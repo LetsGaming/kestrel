@@ -86,8 +86,15 @@ layout(location = 1) out vec4 out_c0;
 // Wave slope of water, replaced where alpha is 1 (read by the composite blend pass for refraction).
 layout(location = 2) out vec4 out_slope;
 #endif
+#ifdef GBUF_HAND_CLEAR
+// rgb is cleared and alpha is raised to 1 where the hand mask is set (blend SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE); a zero alpha keeps the old value.
+layout(location = 1) out vec4 out_c11;
+#endif
 
 void main() {
+#ifdef GBUF_HAND_CLEAR
+  out_c11 = vec4(0.0);
+#endif
 #ifdef TRANS_TINT
   out_c0 = vec4(1.0);
 #endif
@@ -128,6 +135,8 @@ void main() {
     dbg = vec3(vec2(tsz) / 1024.0, ((tsz.x == 64 && (tsz.y == 64 || tsz.y == 32)) ? 1.0 : 0.0));
 #elif HAND_DEBUG == 12
     dbg = texture(gtexture, vec2(0.25)).rgb;
+#elif HAND_DEBUG == 13
+    dbg = vec3(col.a);
 #endif
 #if HAND_DEBUG != 4
     out_c3 = vec4(srgb_to_linear(dbg), 1.0);
@@ -181,7 +190,11 @@ void main() {
       sl_u = water_slope(v_rel.xz + cameraPosition.xz, frameTimeCounter, water_footprint(dist, dir.y), dist) * wave_u;
     }
 #endif
+#if UNDERWATER_WINDOW == 2
+    out_c3 = uw_surface_below_phys(dir, dist);
+#else
     out_c3 = uw_surface_below(dir, normalize(vec3(-sl_u.x, 1.0, -sl_u.y)), v_lm.y);
+#endif
     return;
   }
 #endif
@@ -191,11 +204,23 @@ void main() {
     vec2 sl = vec2(0.0);
     float wave = water_wave_fade(dist, dir.y);
     float fp = water_footprint(dist, dir.y);
+    float far_lost = 0.0;
     if (n.y > 0.9) {
       vec2 wxz = v_rel.xz + cameraPosition.xz;
       if (wave > 0.001) {
         sl = water_slope(wxz, frameTimeCounter, fp, dist) * wave;
       }
+#if WATER_FAR_TEXTURE
+      float stat_k = water_static_fade(dist, dir.y);
+      if (stat_k > 0.001) {
+        sl += water_static_slope(wxz, fp, far_lost) * stat_k
+#if WATER_GLINT_STABLE
+              * water_swell_keep(dist)
+#endif
+              ;
+        far_lost *= stat_k;
+      }
+#endif
       sl += water_ripple_slope(wxz, dist, fp);
       sl /= max(1.0, length(sl) / 0.9);
       nw = normalize(vec3(-sl.x, 1.0, -sl.y));
@@ -209,11 +234,26 @@ void main() {
     float a;
     float sky_w;
     // Toward the LOD range the body model of the LOD water takes over (see voxy_translucent.glsl) so no border shows.
-    float lod_k = water_lod_k(dist);
-    thick = mix(thick, clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0), lod_k);
+#if WATER_HANDOVER_SOFT
+    // The loaded chunks end near far: over the last 48 to 20 blocks the chunk water takes the LOD water model, so nothing
+    // changes where the Voxy water begins.
+    water_edge_k = smoothstep(far - 48.0, far - 20.0, dist);
+#endif
+    float lod_k = water_lod_k_eff(dist);
+    thick = mix(thick, water_lod_thick(dir, v_rel.xz + cameraPosition.xz), lod_k);
     float shore_k = mix(smoothstep(0.0, 0.4, thick), 1.0, lod_k);
-    vec3 c = water_shade(nw, n, v_rel, dir, thick, shore_k, v_color.rgb, v_lm, 0,
-                         water_rough_floor(dist, dir.y), a, sky_w);
+    vec2 w_lm = v_lm;
+    int w_flags = 0;
+#if WATER_SEAM_FIX || WATER_HANDOVER_SOFT
+    // The LOD water takes sky light 1.0 and the LOD light model; the chunk water joins it over the same range.
+    w_lm.y = mix(v_lm.y, 1.0, lod_k);
+    if (lod_k > 0.999) {
+      w_flags = GB_FLAG_LOD;
+    }
+#endif
+    vec3 c = water_shade(nw, n, v_rel, dir, thick, shore_k, v_color.rgb, w_lm, w_flags,
+                         water_rough_floor(dist, dir.y) + 2.0 * far_lost, a, sky_w);
+    c = water_far_grade(c, lod_k);
 #ifdef TRANS_SLOPE
     out_slope = vec4(clamp(0.5 + sl, vec2(0.02), vec2(0.98)), sky_w, (WATER_REFRACTION > 0.0 || REFLECTIONS > 0) ? 1.0 : 0.0);
 #endif
@@ -254,6 +294,13 @@ void main() {
     lit = srgb_to_linear(col.rgb) * (0.3 + 0.7 * lit_lm.y);
   }
   float alpha = col.a;
+#if (GBUF_FLAGS & 2) && HAND_OPAQUE_FIX
+  // Held items keep their texture alpha, so glass stays translucent.
+#else
+  if (fp_hand) {
+    alpha = 1.0;
+  }
+#endif
 #ifdef TRANS_TINT
   out_c0 = vec4(mix(vec3(1.0), srgb_to_linear(col.rgb), col.a), 1.0);
   alpha = col.a * col.a;
@@ -267,11 +314,22 @@ void main() {
   }
 #endif
   lit = fog_apply(lit, fp_hand ? vec3(0.0) : v_rel, dir);
+  if (fp_hand) {
+    if (any(isnan(lit)) || any(isinf(lit))) {
+      lit = srgb_to_linear(col.rgb) * (0.3 + 0.7 * lit_lm.y);
+    }
+    lit = max(lit, vec3(0.0));
+  }
 #if HAND_DEBUG == 4 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
   out_c3 = vec4((any(isnan(lit)) || any(isinf(lit))) ? vec3(0.0, 1.0, 0.0) : lit, 1.0);
   return;
 #endif
   out_c3 = vec4(hdr_safe(lit * alpha), alpha);
+#if defined(GBUF_HAND_CLEAR) && HAND_OPAQUE_FIX
+  if (fp_hand) {
+    out_c11 = vec4(0.0, 0.0, 0.0, alpha > 0.5 ? 1.0 : 0.0);
+  }
+#endif
 }
 
 #endif

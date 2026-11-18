@@ -2,5 +2,6 @@
 #define DIMENSION -1
 #define STAGE_FRAGMENT
 #define GBUF_FLAGS 2
-/* DRAWBUFFERS:3 */
+#define GBUF_HAND_CLEAR
+/* RENDERTARGETS: 3,11 */
 #include "/program/gbuffers_translucent.glsl"

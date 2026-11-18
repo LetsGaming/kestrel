@@ -6,15 +6,23 @@
 #ifdef STAGE_VERTEX
 
 in vec3 vaPosition;
-#ifdef SHADOW_ALPHA_TEST
+#if defined(SHADOW_ALPHA_TEST) || FOLIAGE_WAVING > 0
 in vec2 vaUV0;
+#endif
+#ifdef SHADOW_ALPHA_TEST
 out vec2 v_uv;
+#endif
+#if defined(LF_ACTIVE) || FOLIAGE_WAVING > 0
+in vec4 mc_Entity;
+in vec3 vaNormal;
+#endif
+#if FOLIAGE_WAVING > 0
+in vec4 mc_midTexCoord;
+#include "/include/foliage_wind.glsl"
 #endif
 
 #ifdef LF_ACTIVE
-in vec4 mc_Entity;
 in vec4 at_midBlock;
-in vec3 vaNormal;
 layout(r8ui) uniform writeonly uimage3D lightvoxel;
 
 void lf_voxelize(vec3 rel) {
@@ -84,7 +92,11 @@ void main() {
 #ifdef LF_ACTIVE
   lf_voxelize(vaPosition + chunkOffset);
 #endif
-  vec4 p = projectionMatrix * modelViewMatrix * vec4(vaPosition + chunkOffset, 1.0);
+  vec3 pos = vaPosition + chunkOffset;
+#if FOLIAGE_WAVING > 0
+  pos += foliage_wind(pos, mc_Entity.x, vaUV0.y < mc_midTexCoord.y ? 1.0 : 0.0, vaNormal);
+#endif
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
   p.xy = shadow_distort(p.xy);
   gl_Position = p;
 #ifdef SHADOW_ALPHA_TEST

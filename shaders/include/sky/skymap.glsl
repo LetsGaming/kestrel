@@ -28,9 +28,13 @@ float water_far_k(float dist) {
   return far_fade(dist, 40.0, 110.0);
 }
 
-// Weight of the LOD water model (constant body depth, no shore, no clouds in the reflection): 0 up to 70 blocks, 1 from 170.
+// Weight of the LOD water model (constant body depth, no shore, no clouds in the reflection): 0 up to 70 blocks, 1 from 170 (60 and 150 with WATER_SEAM_FIX or WATER_HANDOVER_SOFT).
 float water_lod_k(float dist) {
+#if WATER_SEAM_FIX || WATER_HANDOVER_SOFT
+  return 1.0 - far_fade(dist, 60.0, 150.0);
+#else
   return 1.0 - far_fade(dist, 70.0, 170.0);
+#endif
 }
 
 // Size of one pixel on the water in blocks, from the distance and the world view direction y.
@@ -97,6 +101,40 @@ vec3 skymap_bilinear(vec2 uv) {
   vec3 c = texelFetch(colortex12, clamp(b0 + ivec2(0, 1), ivec2(0), hi), 0).rgb;
   vec3 d = texelFetch(colortex12, clamp(b0 + ivec2(1, 1), ivec2(0), hi), 0).rgb;
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+vec4 skymap_bilinear4(vec2 uv) {
+  ivec2 hs = textureSize(colortex12, 0);
+  ivec2 hi = hs - 1;
+  vec2 pf = uv * vec2(hs) - 0.5;
+  ivec2 b0 = ivec2(floor(pf));
+  vec2 f = pf - vec2(b0);
+  vec4 a = texelFetch(colortex12, clamp(b0, ivec2(0), hi), 0);
+  vec4 b = texelFetch(colortex12, clamp(b0 + ivec2(1, 0), ivec2(0), hi), 0);
+  vec4 c = texelFetch(colortex12, clamp(b0 + ivec2(0, 1), ivec2(0), hi), 0);
+  vec4 d = texelFetch(colortex12, clamp(b0 + ivec2(1, 1), ivec2(0), hi), 0);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Cubic B-spline filter of the map in four bilinear taps. It has no kinks and no blocks where a texel spans many pixels
+// (the window under water magnifies the zenith texels by about 90).
+vec4 skymap_bspline(vec3 d) {
+  vec2 hs = vec2(textureSize(colortex12, 0));
+  vec2 p = skymap_uv(d) * hs - 0.5;
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 f2 = f * f;
+  vec2 f3 = f2 * f;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+  vec2 w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0;
+  vec2 w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0;
+  vec2 w3 = f3 / 6.0;
+  vec2 g0 = w0 + w1;
+  vec2 g1 = w2 + w3;
+  vec2 h0 = (i - 1.0 + w1 / g0 + 0.5) / hs;
+  vec2 h1 = (i + 1.0 + w3 / g1 + 0.5) / hs;
+  return g0.y * (g0.x * skymap_bilinear4(vec2(h0.x, h0.y)) + g1.x * skymap_bilinear4(vec2(h1.x, h0.y)))
+       + g1.y * (g0.x * skymap_bilinear4(vec2(h0.x, h1.y)) + g1.x * skymap_bilinear4(vec2(h1.x, h1.y)));
 }
 
 // Radiance along the world direction d (y is made non negative), blurred by the roughness with three bilinear taps (two at REFLECTIONS 1).

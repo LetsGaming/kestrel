@@ -73,7 +73,13 @@ const float shadowIntervalSize = 2.0;
 
 // Radial distortion k: r' = r / (r * (1 - k) + k) on the shadow clip xy. Texel density relative to the
 // undistorted map is 1/k at the center and k at the rim (r = 1 is the shadow distance).
+#if SHADOW_DISTORT_K == 40
+#define SHADOW_DISTORT 0.40
+#elif SHADOW_DISTORT_K == 50
+#define SHADOW_DISTORT 0.50
+#else
 #define SHADOW_DISTORT 0.30
+#endif
 #define SHADOW_DIST_F float(SHADOW_DISTANCE)
 #define SHADOW_FADE_A (float(SHADOW_FADE_START) * 0.01)
 #define SHADOW_FADE_B min(0.98, max(1.0 - 16.0 / SHADOW_DIST_F, SHADOW_FADE_A + 0.15))
@@ -175,6 +181,13 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
     return lod_sun_visibility(sky_lm, n, l);
   }
   float ndl = dot(n, l);
+#if FOLIAGE_SSS
+  // Leaf quads have no meaningful front side. Look up the map from the sun facing side.
+  if (ndl < 0.0 && (flags & GB_FLAG_FOLIAGE) != 0) {
+    n = -n;
+    ndl = -ndl;
+  }
+#endif
   if (ndl <= 0.0005) {
     return fb;
   }
@@ -195,17 +208,51 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   vec2 uv = shadow_distort(sc.xy) * 0.5 + 0.5;
   float depth_per_block = 0.5 * abs(shadowProjection[2][2]);
   float kernel = SHADOW_KERNEL_TEXELS * (1.0 + SHADOW_KERNEL_GROWTH * smoothstep(0.15, 0.9, length(sc.xy)));
+#if SHADOW_RECEIVER_BIAS == 1
+  float z = sc.z * 0.5 + 0.5 - texel * 0.35 * depth_per_block;
+  mat3 smv = mat3(shadowModelView);
+  vec2 plane_grad = vec2(dot(n, vec3(smv[0][0], smv[1][0], smv[2][0])), dot(n, vec3(smv[0][1], smv[1][1], smv[2][1]))) /
+                    max(ndl, 0.08);
+  float plane_len = length(plane_grad);
+  plane_grad *= min(plane_len, 4.0) / max(plane_len, 1e-5);
+  float sc_len = max(length(sc.xy), 1e-4);
+  vec2 rv = sc.xy / sc_len;
+  vec2 tv = vec2(-rv.y, rv.x);
+  float tang_scale = SHADOW_DISTORT / (min(sc_len, 1.0) * (1.0 - SHADOW_DISTORT) + SHADOW_DISTORT);
+#else
   float z = sc.z * 0.5 + 0.5 - texel * (0.5 + kernel * tan_t) * depth_per_block;
+#endif
 
   float rot = blue(ivec2(gl_FragCoord.xy), frameCounter) * 6.2831853;
   float radius_uv = kernel / float(SHADOW_QUALITY);
   float sum = 0.0;
+#if SHADOW_FILTER == 1
+  float wsum = 0.0;
+#endif
   for (int i = 0; i < SHADOW_FILTER_TAPS; i++) {
     float a = float(i) * 2.39996323 + rot;
     float rr = sqrt((float(i) + 0.5) / float(SHADOW_FILTER_TAPS));
-    sum += shadow_tap(uv + vec2(cos(a), sin(a)) * (rr * radius_uv), z);
+    vec2 dir = vec2(cos(a), sin(a));
+#if SHADOW_RECEIVER_BIAS == 1
+    vec2 o = dir * (rr * kernel);
+    vec2 w_clip = rv * (dot(o, rv) * texel) + tv * (dot(o, tv) * texel * tang_scale);
+    float zt = z + dot(plane_grad, w_clip) * depth_per_block;
+#else
+    float zt = z;
+#endif
+#if SHADOW_FILTER == 1
+    float wt = 1.0 - 0.8 * rr;
+    sum += wt * shadow_tap(uv + dir * (rr * radius_uv), zt);
+    wsum += wt;
+#else
+    sum += shadow_tap(uv + dir * (rr * radius_uv), zt);
+#endif
   }
+#if SHADOW_FILTER == 1
+  float vis = sum / wsum;
+#else
   float vis = sum / float(SHADOW_FILTER_TAPS);
+#endif
   float gate = smoothstep(0.05, 0.25, sky_lm);
   return mix(vis * gate, fb_prior, fade);
 }

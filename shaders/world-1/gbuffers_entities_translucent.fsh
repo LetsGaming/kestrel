@@ -3,5 +3,6 @@
 #define STAGE_FRAGMENT
 #define GBUF_ENTITY
 #define GBUF_ENTITY_ID
-/* DRAWBUFFERS:3 */
+#define GBUF_HAND_CLEAR
+/* RENDERTARGETS: 3,11 */
 #include "/program/gbuffers_translucent.glsl"

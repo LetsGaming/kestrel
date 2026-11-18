@@ -21,7 +21,7 @@ float wet_vnoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-#if WETNESS_QUALITY >= 2
+#if WETNESS_QUALITY >= 2 || PUDDLE_LOOK == 1
 #include "/include/lighting/ripples.glsl"
 #endif
 
@@ -53,11 +53,19 @@ vec4 wet_amount(vec3 a, vec3 n, float sky_lm, vec3 rel, float dist, int flags) {
       vec2 wp = rel.xz + cameraPosition.xz;
       float m = wet_vnoise(wp * 0.085) * 0.55 + wet_vnoise(wp * 0.23 + 31.7) * 0.3 + wet_vnoise(wp * 0.45 + 77.3) * 0.15;
       float lum = luma(a);
+#if PUDDLE_LOOK == 1
+      float bias = lum > 0.02 ? clamp(0.18 * (0.38 - lum), -0.04, 0.04) : 0.0;
+#else
       float bias = lum > 0.02 ? clamp(0.5 * (0.38 - lum), -0.12, 0.12) : 0.0;
+#endif
       float field = m + (wet_vnoise(wp * 0.4 + 11.9) - 0.5) * 0.3 + bias;
       float thr = 0.76 - 0.22 * lvl;
       float gate = smoothstep(0.97, 0.995, n.y) * far_fade(dist, 70.0, 180.0);
+#if PUDDLE_LOOK == 1
+      p = smoothstep(thr, thr + 0.2, field) * gate;
+#else
       p = smoothstep(thr, thr + 0.09, field) * gate;
+#endif
       depth = smoothstep(thr + 0.03, thr + 0.3, field);
       rim = smoothstep(thr - 0.14, thr, field) * gate;
       w = saturate(w * (0.9 + 0.3 * rim));
@@ -97,12 +105,24 @@ vec3 wet_shade(vec3 col, vec3 n, vec3 rel, vec3 dir, float dist, float sun_vis, 
   vec3 nn = n;
   float crest = 0.0;
   vec2 wxz = rel.xz + cameraPosition.xz;
+#if WETNESS_QUALITY >= 2 || PUDDLE_LOOK == 1
 #if WETNESS_QUALITY >= 2
-  float rip = far_fade(dist, 24.0, 64.0) * p * mix(0.5, 1.0, depth) * rainStrength;
+  const float RIP_GAIN = 1.0;
+#else
+  const float RIP_GAIN = 0.5;
+#endif
+  float rip = far_fade(dist, 24.0, 64.0) * p * mix(0.5, 1.0, depth) * rainStrength * RIP_GAIN;
   if (rip > 0.01) {
     vec3 rp = wet_ripples(wxz, frameTimeCounter, rainStrength);
     nn = normalize(vec3(-rp.x * rip, 1.0, -rp.y * rip));
     crest = rp.z * rip;
+  }
+#endif
+#if PUDDLE_LOOK == 1
+  if (p > 0.003) {
+    float t = frameTimeCounter * 0.07;
+    vec2 g = vec2(wet_vnoise(wxz * 0.9 + t) - 0.5, wet_vnoise(wxz * 0.9 + 17.3 - t) - 0.5);
+    nn = normalize(nn + vec3(g.x, 0.0, g.y) * (0.06 * p));
   }
 #endif
   float rough = mix(mix(0.45, 0.28, rim), mix(0.2, 0.07, depth), p);

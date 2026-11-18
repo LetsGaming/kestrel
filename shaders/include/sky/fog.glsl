@@ -77,14 +77,18 @@ vec3 fog_scatter(float dist, vec3 dir, vec3 fc, out vec3 lin) {
 
 // Sky pixels take the same haze over a fixed path of LOD_RANGE_HINT, so the lowest degrees of sky brighten toward
 // the color the far terrain fades into. HORIZON_FOG 0 leaves the sky untouched.
-vec3 fog_sky(vec3 sky, vec3 dir) {
+vec3 fog_sky_air(vec3 sky, vec3 dir) {
   float w = saturate(HORIZON_FOG / 0.75);
-  if (w <= 0.0 || isEyeInWater == 1) {
+  if (w <= 0.0) {
     return sky;
   }
   vec3 lin;
   vec3 t = fog_scatter(float(LOD_RANGE_HINT), dir, fog_color_at(dir), lin);
   return mix(sky, sky * t + lin, w);
+}
+
+vec3 fog_sky(vec3 sky, vec3 dir) {
+  return isEyeInWater == 1 ? sky : fog_sky_air(sky, dir);
 }
 #endif
 
@@ -120,6 +124,26 @@ vec3 fog_apply(vec3 color, vec3 pos, vec3 dir) {
     vec3 t = exp(-ext * dist);
     return color * t * exp(-ext * 2.0) + uw_scatter() * (1.0 - t.g);
   }
+#if DIMENSION == -1 && NETHER_FOG_RANGE > 0
+  float fog_end = float(NETHER_FOG_RANGE);
+  float fog_start = fog_end * (10.0 / 96.0);
+  return mix(color, fc, saturate((dist * FOG_DENSITY - fog_start) / (fog_end - fog_start)));
+#endif
+#if DIMENSION == 1 && END_FOG > 0
+  {
+    // Fog colour is the sky function itself, so far terrain and the sky behind it never seam. LOD pixels take this path too.
+    float band = 1.0 - abs(dir.y);
+    band *= band;
+    band *= band;
+    float air = fog_airmass(cameraPosition.y, dir.y, dist, 44.0, 70.0);
+    float od = 0.0006 * FOG_DENSITY * air * (0.5 + 1.5 * band);
+#if END_FOG == 2
+    float x = dist / 700.0;
+    od += 3.0 * x * x * x * x;
+#endif
+    return mix(color, sky_radiance(dir), 1.0 - exp(-od));
+  }
+#endif
   return mix(color, fc, 1.0 - exp(-k * dist));
 }
 

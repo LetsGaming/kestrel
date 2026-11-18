@@ -90,7 +90,8 @@ float vl_shadow(vec3 rel) {
 }
 
 // In-scattered sun light along a camera relative ray of world direction dir, from VL_START to t_end blocks.
-// Log spaced segments, one jittered sample per segment (jit in 0 to 1 moves every sample inside its segment).
+// Log spaced segments, one jittered sample per segment. The offset inside each segment steps by the golden ratio
+// per segment, so the taps of one ray are not correlated.
 vec3 vl_march(vec3 dir, float t_end, float jit) {
   if (t_end <= VL_START + 0.5) {
     return vec3(0.0);
@@ -102,7 +103,6 @@ vec3 vl_march(vec3 dir, float t_end, float jit) {
   float boost = VL_DENSITY * (1.0 + VL_TWILIGHT_BOOST * twilight + 0.5 * rainStrength);
 
   float k = pow(t_end / VL_START, 1.0 / float(VL_STEPS));
-  float kj = pow(k, jit);
   float t = VL_START;
   float acc = 0.0;
   float trans = 1.0;
@@ -110,7 +110,7 @@ vec3 vl_march(vec3 dir, float t_end, float jit) {
   for (int i = 0; i < VL_STEPS; i++) {
     float t_next = t * k;
     float seg = t_next - t;
-    vec3 rel = dir * (t * kj);
+    vec3 rel = dir * (t * pow(k, fract(jit + float(i) * 0.61803399)));
     float sigma = VL_SIGMA * boost * exp(-max(cameraPosition.y + rel.y - VL_BASE_Y, 0.0) / VL_SCALE_HEIGHT);
     if (i % VL_CLOUD_STRIDE == 0) {
       cloud_s = vl_cloud_shadow(rel);
@@ -128,8 +128,8 @@ uniform sampler2D colortex10;
 
 // Depth aware 4 tap upsample of colortex10 (rgb scatter, a capped view depth of the texel that was marched). The tap
 // center moves by a blue noise offset of up to half a texel, which turns the texel grid into fine noise instead of bands.
-// A tap marched deeper than this pixel is scaled by the depth ratio, so a thin pole in front of the sky does not
-// inherit the shaft light of the whole ray behind it.
+// A tap marched deeper than this pixel is scaled by the squared depth ratio, so a thin pole in front of the sky does not
+// inherit the shaft light of the whole ray behind it. The floor term favors the tap closest in depth when all disagree.
 vec3 vl_upsample(ivec2 px) {
   vec2 res = vec2(viewWidth, viewHeight);
   float d = texelFetch(depthtex1, px, 0).r;
@@ -151,9 +151,10 @@ vec3 vl_upsample(ivec2 px) {
     ivec2 o = ivec2(k & 1, k >> 1);
     vec4 s = texelFetch(colortex10, clamp(i0 + o, ivec2(0), hs - 1), 0);
     float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-    float rel = abs(s.a - zf) / (0.08 * zf + 0.25);
-    float w = bw * exp2(-min(rel, 8.0) * 3.0) + 0.0001;
-    sum += s.rgb * (w * min(zf / max(s.a, 1.0), 1.0));
+    float rel = min(abs(s.a - zf) / (0.03 * zf + 0.1), 8.0);
+    float w = bw * exp2(-rel * 3.0) + 0.002 * exp2(-rel);
+    float deep = min(zf / max(s.a, 1.0), 1.0);
+    sum += s.rgb * (w * deep * deep);
     wsum += w;
   }
   return sum / wsum;

@@ -8,6 +8,10 @@
 #include "/include/space.glsl"
 #include "/include/sky/sky.glsl"
 #include "/include/sky/fog.glsl"
+#include "/include/sky/skymap.glsl"
+#if UNDERWATER_WINDOW == 2 && !defined(LOD_PATH)
+#include "/include/water_slope.glsl"
+#endif
 
 // 1 inside the cone where light leaves the water (cos of the angle to the surface normal above about 0.66), 0 where
 // the surface mirrors the inside of the water.
@@ -15,11 +19,110 @@ float uw_window(float c) {
   return smoothstep(0.62, 0.72, c);
 }
 
+#if UNDERWATER_WINDOW > 0
+const float UW_CRIT = 0.6612;
+
+// Weight of the window: 0.5 at the critical angle, about one degree wide.
+float uw_window_edge(float c) {
+  return smoothstep(UW_CRIT - 0.007, UW_CRIT + 0.007, c);
+}
+
+// The view direction tilted by a small analytic wave slope that depends only on the direction and the time. The sky
+// and the water layer both call it with the same direction, so they share one edge. It is off with UNDERWATER_DISTORT 0.
+vec3 uw_wave_dir(vec3 dir) {
+#if UNDERWATER_DISTORT > 0
+  vec2 p = dir.xz / max(dir.y, 0.35);
+#ifdef LOD_PATH
+  float t = 0.0;
+#else
+  float t = frameTimeCounter;
+#endif
+  vec2 sl = vec2(sin(p.x * 5.0 + p.y * 2.0 + t * 0.9) + 0.6 * sin(p.y * 11.0 - t * 1.3),
+                 cos(p.y * 6.0 - p.x * 3.0 + t * 0.8) + 0.6 * cos(p.x * 13.0 + t * 1.1)) * 0.018;
+  vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y));
+  vec3 axis = vec3(-n.z, 0.0, n.x);
+  return normalize(dir + cross(axis, dir));
+#else
+  return dir;
+#endif
+}
+#endif
+
 // Premultiplied color of the water surface seen from below. dir is the view direction, nw the wave normal.
 vec4 uw_surface_below(vec3 dir, vec3 nw, float sky_lm) {
+#if UNDERWATER_WINDOW > 0
+  float tir = 0.92 * (1.0 - uw_window_edge(uw_wave_dir(dir).y));
+#else
   float tir = 0.92 * (1.0 - uw_window(dot(dir, nw)));
+#endif
   return vec4(uw_scatter() * mix(0.5, 1.0, sky_lm) * tir, tir);
 }
+
+#if UNDERWATER_WINDOW == 2
+const float UW_N = 1.333;
+
+// Unpolarised Fresnel transmission from water to air. c is the cosine of the angle to the surface normal on the water
+// side. Zero beyond the critical angle (total internal reflection).
+float uw_transmission(float c) {
+  float s2 = UW_N * UW_N * (1.0 - c * c);
+  if (s2 >= 1.0) {
+    return 0.0;
+  }
+  float ct = sqrt(1.0 - s2);
+  float rs = (UW_N * c - ct) / (UW_N * c + ct);
+  float rp = (c - UW_N * ct) / (c + UW_N * ct);
+  return 1.0 - 0.5 * (rs * rs + rp * rp);
+}
+
+// Surface slope at the world position wxz that a view ray hits after path blocks. Five octaves (wavelengths about 5 to
+// 1.2 blocks) of the water wave field plus the rain rings, scaled by UNDERWATER_RIPPLE. The water layer and the
+// composite both call it with the same hit point, so they share one edge. The LOD water layer is flat.
+vec2 uw_slope(vec2 wxz, float path, float dir_y) {
+  vec2 sl = vec2(0.0);
+#ifndef LOD_PATH
+  if (UNDERWATER_RIPPLE > 0.0) {
+    float fp = water_footprint(path, dir_y);
+    sl = water_slope_range(wxz, frameTimeCounter, fp, path, 2, 7);
+    sl += water_ripple_slope(wxz, path, fp);
+    sl *= UNDERWATER_RIPPLE * mix(0.3, 1.0, smoothstep(0.0, 0.25, abs(dir_y - UW_CRIT)));
+    sl /= max(1.0, length(sl) / 0.45);
+  }
+#endif
+  return sl;
+}
+
+// Upward surface normal at the point a view ray dir hits after path blocks.
+vec3 uw_normal(vec3 dir, float path) {
+  vec2 sl = uw_slope(cameraPosition.xz + dir.xz * path, path, dir.y);
+  return normalize(vec3(-sl.x, 1.0, -sl.y));
+}
+
+// Light that the water column scatters into a ray with vertical component ry, seen from vertical depth h below the
+// surface. UNDERWATER_MIRROR 0 keeps one constant color. Otherwise it fades with depth, is brighter along flat rays and
+// darker toward the floor.
+vec3 uw_ambient(float ry, float h) {
+#if UNDERWATER_MIRROR == 0
+  return uw_scatter();
+#else
+  float up = saturate(-ry);
+  return uw_scatter() * exp(-uw_extinction().g * 1.2 * h) * mix(1.25, 0.35, up);
+#endif
+}
+
+// What the surface mirrors for a view ray dir that hits it after path blocks.
+vec3 uw_mirror(vec3 dir, vec3 nw, float path) {
+  return uw_ambient(reflect(dir, -nw).y, path * dir.y);
+}
+
+// Premultiplied color of the water surface seen from below: the mirror, weighted by the Fresnel reflectance. The
+// composite shows the refracted sky behind it, so the blend is the exact Fresnel mix of window and mirror.
+vec4 uw_surface_below_phys(vec3 dir, float dist) {
+  float d = max(dist, 0.25);
+  vec3 nw = uw_normal(dir, d);
+  float f = 1.0 - uw_transmission(max(dot(dir, nw), 0.0));
+  return vec4(uw_mirror(dir, nw, d) * f, f);
+}
+#endif
 
 #ifdef PASS_SCREEN
 // Color along dir where nothing opaque is hit while the camera is under water: the compressed sky and the sun inside
@@ -37,11 +140,95 @@ vec3 uw_view(vec3 dir) {
   return mix(deep, sky * exp(-uw_extinction() * 2.0), w);
 }
 
+#if UNDERWATER_WINDOW > 0
+// Like uw_view with the shared wave tilt, a one degree edge, a thin bright rim at the edge that rises with the Fresnel
+// reflectance, the sky map (with clouds) in the window and absorption along path, the length of the view ray from the
+// eye to the water surface in blocks. The sky map is not updated while the eye is under water, so its clouds are stale
+// until the camera surfaces.
+vec3 uw_view_window(vec3 dir, float path) {
+  vec3 deep = uw_scatter();
+  vec3 dp = uw_wave_dir(dir);
+  float c = dp.y;
+  float w = uw_window_edge(c);
+  float s_in = sqrt(max(1.0 - c * c, 0.0001));
+  float s_out = min(s_in * 1.333, 1.0);
+  float off = (degrees(acos(clamp(c, -1.0, 1.0))) - 48.1) / 1.5;
+  vec3 rim = deep * (2.0 * exp(-off * off) * pow(s_out, 8.0));
+  if (w <= 0.0) {
+    return deep + rim;
+  }
+  vec3 rd = vec3(dp.x / s_in * s_out, sqrt(max(1.0 - s_out * s_out, 0.0)), dp.z / s_in * s_out);
+  vec3 sky = sky_radiance(rd);
+#ifdef SKYMAP_ACTIVE
+  vec3 sm = skymap_sample(rd, 0.0);
+  sky = mix(sky, sm, smoothstep(0.0005, 0.002, luma(sm)));
+#endif
+  sky += sun_disk(rd);
+  return mix(deep, sky * exp(-uw_extinction() * path), w) + rim;
+}
+#endif
+
+#if UNDERWATER_WINDOW == 2
+// Whole screen wobble offset of the pixel px, shared by the whole screen and the window only modes.
+ivec2 uw_wobble_px(ivec2 px) {
+  vec2 res = vec2(viewWidth, viewHeight);
+  vec2 uv = (vec2(px) + 0.5) / res;
+  float tm = frameTimeCounter;
+  vec2 w = vec2(sin(uv.y * 23.0 + tm * 0.9) + sin(uv.y * 9.0 - tm * 0.6),
+                cos(uv.x * 19.0 + tm * 0.8) + cos(uv.x * 7.0 + tm * 0.5)) * 0.0011;
+  return clamp(ivec2((uv + w) * res), ivec2(0), ivec2(res) - 1);
+}
+
+// Soft glare of the sun seen through the surface: two Lorentzian terms around the refracted sun direction, so it follows
+// the ripples and has no ring.
+vec3 uw_glare(vec3 rd) {
+  vec3 s = sun_dir_world();
+  float xs = max(1.0 - dot(rd, s), 0.0);
+  float g = 0.5 / pow(1.0 + xs / 0.012, 1.5) + 0.06 / (1.0 + xs / 0.12);
+  vec3 c = mix(vec3(1.0, 0.50, 0.20), vec3(1.0, 0.92, 0.78), smoothstep(0.0, 0.35, s.y));
+  return c * g * smoothstep(-0.05, 0.05, s.y) * (1.0 - 0.9 * rainStrength);
+}
+
+// Sky seen through the surface along rd. The map holds sky and clouds (no sun while the camera is under water, see
+// deferred_skymap.glsl); the sun, the moon and the stars are analytic and the clouds dim them.
+vec3 uw_sky(vec3 rd) {
+#ifdef SKYMAP_ACTIVE
+  vec4 m = skymap_bspline(rd);
+  float tr = saturate((m.a - 0.6) * 2.5);
+  return m.rgb + (sun_disk(rd) + uw_glare(rd)) * tr;
+#else
+  return sky_radiance(rd) + sun_disk(rd) + uw_glare(rd);
+#endif
+}
+
+// Color behind the water surface at pixel px for a view ray dir that reaches no opaque block: the refracted sky
+// through the rippled surface, brightened by n squared and absorbed along the wet path. Where the surface is missing or
+// dir points down, the ambient color of the water.
+vec3 uw_sky_pixel(ivec2 px, vec3 dir) {
+  float d0 = texelFetch(depthtex0, px, 0).r;
+  if (d0 >= 1.0 || dir.y <= 0.0) {
+    return uw_ambient(dir.y, 2.0);
+  }
+  float path = clamp(length(view_pos_from_depth((vec2(px) + 0.5) / vec2(viewWidth, viewHeight), d0)), 0.25, 80.0);
+  vec3 nw = uw_normal(dir, path);
+  vec3 rd = refract(dir, -nw, UW_N);
+  if (dot(rd, rd) < 0.5) {
+    return vec3(0.0);
+  }
+  return uw_sky(normalize(rd)) * (UW_N * UW_N) * exp(-uw_extinction() * path);
+}
+#endif
+
 #if DIMENSION == 0 && WATER_QUALITY >= 1
 #define REFRACT_ACTIVE 1
 
 // Wave slope written by the water program: 0.5 plus the slope in both channels, 0 where there is no water.
 uniform sampler2D colortex11;
+
+// Alpha of colortex11 is the hand mask: the first person arm and held items write 1.
+bool water_hand_px(ivec2 q) {
+  return texelFetch(colortex11, q, 0).a > 0.5;
+}
 
 // Pixel of the opaque scene that is seen through the water at px. Returns px when there is no water or when
 // WATER_REFRACTION is 0. The offset is the small angle shift of a refracted ray (about a quarter of the slope times the
@@ -67,7 +254,7 @@ ivec2 water_refract_px(ivec2 px, out vec3 tint) {
   float thick = d1 >= 1.0 ? 64.0 : clamp(length(view_pos_from_depth((vec2(px) + 0.5) / res, d1)) - dist0, 0.0, 64.0);
   if (isEyeInWater == 0) {
     vec3 tr = water_transmittance(thick);
-    tint = tr / max(water_trans_scalar(tr), 0.0001);
+    tint = mix(tr / max(water_trans_scalar(tr), 0.0001), vec3(1.0), water_lod_k(dist0));
   }
   if (WATER_REFRACTION <= 0.0) {
     return px;
@@ -82,6 +269,9 @@ ivec2 water_refract_px(ivec2 px, out vec3 tint) {
     ivec2 q = clamp(px + ivec2(floor(off * res + 0.5)), ivec2(0), ivec2(res) - 1);
     float dq = texelFetch(depthtex1, q, 0).r;
     bool water_q = texelFetch(colortex11, q, 0).r >= 0.01;
+#if HAND_OPAQUE_FIX
+    water_q = water_q && !water_hand_px(q);
+#endif
     bool sky_ok = (dq >= 1.0) == (d1 >= 1.0);
     bool behind = dq >= 1.0 || length(view_pos_from_depth((vec2(q) + 0.5) / res, dq)) >= dist0 - 0.2;
     if (water_q && sky_ok && behind) {

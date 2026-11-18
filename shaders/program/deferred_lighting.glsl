@@ -67,6 +67,10 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   // distance and is never below the night value. The edge stops (alpha and luma) keep bright thin edges.
   float night = sky_night_amount();
   float rad = max(2.2 * (2.0 / CLOUD_BUF_DIV) * smoothstep(250.0, 2400.0, t0), 2.2 * (2.0 / CLOUD_BUF_DIV) * night);
+#if CLOUD_QUALITY == 1
+  // One texel covers 4 by 4 pixels and carries more march noise, so the ring is on at every distance and wider at range.
+  rad = max(max(rad, 1.0), 1.65 * smoothstep(250.0, 2400.0, t0));
+#endif
   float stop_k = 1.0 - 0.85 * night;
   if (rad < 0.7) {
     return base;
@@ -132,12 +136,50 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
 layout(rgba8) uniform image3D lightfield;
 #endif
 
+#if DEBUG_VIEW == 24
+// Rows from the top, linear values before exposure: sky ambient for an up, a side and a down normal at sky light 1,
+// light_color, light_direction as 0.5 + 0.5 * dir, block light at light 1 for an up normal, sky radiance up and level.
+vec3 ambient_debug_panel(ivec2 p) {
+  int row = int(floor((1.0 - (float(p.y) + 0.5) / viewHeight) * 8.0));
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  if (row == 0) {
+    return sky_ambient(up, 1.0);
+  } else if (row == 1) {
+    return sky_ambient(vec3(0.0, 0.0, 1.0), 1.0);
+  } else if (row == 2) {
+    return sky_ambient(-up, 1.0);
+  } else if (row == 3) {
+    return light_color();
+  } else if (row == 4) {
+    return light_direction() * 0.5 + 0.5;
+  } else if (row == 5) {
+    return block_light(1.0, up, vec3(0.0), 0);
+  } else if (row == 6) {
+    return sky_radiance(up);
+  } else {
+    return sky_radiance(vec3(0.0, 0.0, 1.0));
+  }
+}
+#endif
+
 layout(location = 0) out vec4 out_color;
+
+#if HAND_OPAQUE_FIX && DIMENSION == 0
+// The hand layer covers pixels marked in the alpha of colortex11. The arm writes no gbuffer, so these pixels are lit as
+// the opaque world behind the hand (depthtex2 has no hand), never from the data under it.
+uniform sampler2D colortex11;
+uniform sampler2D depthtex2;
+#endif
 
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec2 uv = taa_unjitter_uv((vec2(px) + 0.5) / vec2(viewWidth, viewHeight));
-  float depth = combined_depth(px);
+  float depth = lighting_depth(px, uv);
+#if HAND_OPAQUE_FIX && DIMENSION == 0
+  if (texelFetch(colortex11, px, 0).a > 0.5) {
+    depth = texelFetch(depthtex2, px, 0).r;
+  }
+#endif
   vec3 rel = view_to_world_rel(view_pos_from_depth(uv, depth));
   float dist = length(rel);
   vec3 dir = rel / max(dist, 0.0001);
@@ -158,7 +200,12 @@ void main() {
 #else
     vec4 cl = cloud_layer(dir, sky);
 #endif
+#if LIGHTNING_FLASH > 0
+    vec3 flash_g = lightning_gain(saturate(kLightning));
+    col = col * (cl.a * (1.0 + 0.5 * flash_g)) + cl.rgb * (1.0 + 1.2 * flash_g);
+#else
     col = col * cl.a + cl.rgb;
+#endif
 #endif
 #if DEBUG_VIEW == 16
     col = sky_radiance(dir);
@@ -264,8 +311,15 @@ void main() {
 #else
     col = vec3(1.0, 0.0, 1.0);
 #endif
+#elif DEBUG_VIEW == 22
+    col = vec3(lm.x, lm.y, 0.0);
+#elif DEBUG_VIEW == 25
+    col = vec3(cloud_ground_shadow(rel));
 #endif
   }
+#if DEBUG_VIEW == 24
+  col = ambient_debug_panel(px);
+#endif
   out_color = vec4(hdr_safe(col), 1.0);
 }
 

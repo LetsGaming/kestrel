@@ -91,6 +91,11 @@ vec4 ssr_trace(vec3 p0, vec3 r, float jit) {
   if (texelFetch(depthtex0, qh, 0).r < texelFetch(depthtex1, qh, 0).r - 0.00001) {
     return vec4(0.0);
   }
+#if HAND_OPAQUE_FIX
+  if (water_hand_px(qh)) {
+    return vec4(0.0);
+  }
+#endif
   ivec2 lim = ivec2(res) - 1;
   vec3 c = texelFetch(colortex0, qh, 0).rgb * 0.4;
   c += texelFetch(colortex0, clamp(qh + ivec2(2, 0), ivec2(0), lim), 0).rgb * 0.15;
@@ -102,6 +107,88 @@ vec4 ssr_trace(vec3 p0, vec3 r, float jit) {
   return vec4(c, conf);
 }
 
+#if REFLECT_EDGE_SOFT
+// Soft variant of the sky read. The binary tap test (sky or near geometry) makes a hard line where the reflected
+// direction crosses a silhouette, and the wave normals bend that line into a wavy edge. Five vertical taps, spread by spread
+// (a fraction of the screen height that grows with the wave slope and the Fresnel weight) and shifted by the noise jit, turn
+// the line into a ramp that the temporal filter smooths. The weight also fades in over the view angle where the reflected
+// direction leaves the screen plane, not at a fixed cutoff.
+vec4 ssr_sky_soft(vec3 rv, float rough, vec3 sky0, float spread, float jit) {
+  float fwd = smoothstep(0.02, 0.14, -rv.z);
+  if (fwd <= 0.0) {
+    return vec4(0.0);
+  }
+  vec4 hp = gbufferProjection * vec4(rv, 0.0);
+  vec2 s = hp.xy / hp.w * 0.5 + 0.5;
+  float edge = smoothstep(0.0, 0.12, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * fwd;
+  if (edge <= 0.0) {
+    return vec4(0.0);
+  }
+  vec2 res = vec2(viewWidth, viewHeight);
+  ivec2 lim = ivec2(res) - 1;
+  float rad = max(rough * 0.06, spread) * viewHeight * mix(0.6, 1.4, jit);
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 5; i++) {
+    float oy = (i == 0) ? 0.0 : (((i & 1) == 1) ? 1.0 : -1.0) * float((i + 1) / 2) * rad;
+    float wt = (i == 0) ? 0.3 : ((i < 3) ? 0.2 : 0.15);
+    vec2 sp = s * res + vec2(0.0, oy);
+    ivec2 q = clamp(ivec2(sp), ivec2(0), lim);
+    float d = texelFetch(depthtex1, q, 0).r;
+    float ok = 0.0;
+    if (sp.y >= 0.0 && sp.y < res.y) {
+      if (d >= 1.0) {
+        ok = 1.0;
+      } else if (texelFetch(depthtex0, q, 0).r >= d - 0.00001) {
+        ok = step(100.0, length(view_pos_from_depth((vec2(q) + 0.5) / res, d)));
+      }
+    }
+    vec3 c = water_soft_luma(texelFetch(colortex0, q, 0).rgb, SSR_HDR_CAP);
+    acc += mix(sky0, c, ok) * wt;
+  }
+  return vec4(acc, edge);
+}
+#endif
+
+#if REFLECT_SKY_FIX
+// Sky and very distant scene along the reflected view space direction rv, read from the shaded colortex0 at the screen
+// position where that direction is seen. Three taps in a vertical line, spread by the roughness, so a failed tap cannot
+// smear the image sideways. A tap on near geometry takes the sky direction map color sky0 instead of being dropped, so
+// the weights stay fixed. Taps are capped with water_soft_luma. The weight w fades over 12 percent at the screen edges,
+// the same as the march.
+vec4 ssr_sky(vec3 rv, float rough, vec3 sky0) {
+  if (rv.z > -0.02) {
+    return vec4(0.0);
+  }
+  vec4 hp = gbufferProjection * vec4(rv, 0.0);
+  vec2 s = hp.xy / hp.w * 0.5 + 0.5;
+  float edge = smoothstep(0.0, 0.12, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)));
+  if (edge <= 0.0) {
+    return vec4(0.0);
+  }
+  vec2 res = vec2(viewWidth, viewHeight);
+  ivec2 lim = ivec2(res) - 1;
+  float rad = rough * 0.12 * viewHeight;
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float oy = (i == 0) ? 0.0 : ((i == 1) ? rad : -rad);
+    float wt = (i == 0) ? 0.4 : 0.3;
+    vec2 sp = s * res + vec2(0.0, oy);
+    ivec2 q = clamp(ivec2(sp), ivec2(0), lim);
+    float d = texelFetch(depthtex1, q, 0).r;
+    float ok = 0.0;
+    if (sp.y >= 0.0 && sp.y < res.y) {
+      if (d >= 1.0) {
+        ok = 1.0;
+      } else if (texelFetch(depthtex0, q, 0).r >= d - 0.00001) {
+        ok = step(100.0, length(view_pos_from_depth((vec2(q) + 0.5) / res, d)));
+      }
+    }
+    vec3 c = water_soft_luma(texelFetch(colortex0, q, 0).rgb, SSR_HDR_CAP);
+    acc += mix(sky0, c, ok) * wt;
+  }
+  return vec4(acc, edge);
+}
+#else
 // Sky and very distant scene along the reflected view space direction rv, read from the shaded colortex0 (sky, clouds,
 // sun, horizon haze) at the screen position where that direction is seen. Three taps, spread by the roughness; taps on
 // near geometry are dropped. Returns the color in xyz and a 0 to 1 weight in w that fades over 10 percent at the edges.
@@ -137,6 +224,7 @@ vec4 ssr_sky(vec3 rv, float rough) {
   }
   return vec4(acc / max(wsum, 0.0001), wsum * edge);
 }
+#endif
 
 // Extra premultiplied color for a water pixel: the sky reflection part of the water color (weight pk.b) is moved toward
 // what the reflected ray sees. Order: geometry found by the march, then the screen read of the sky or distant scene at
@@ -164,7 +252,7 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   vec3 vp = view_pos_from_depth((vec2(px) + 0.5) / res, d0);
   float dist = length(vp);
   float fade_sky = far_fade(dist, 300.0, 700.0);
-  // The LOD water has no direction map and no screen reflection: the correction fades out with the LOD blend.
+  // The LOD water has no direction map and no screen reflection: the correction fades out with water_lod_k (full up to 70 blocks, gone at 170), the curve the water layer uses.
   float lod_w = 1.0 - water_lod_k(dist);
   if (fade_sky <= 0.001) {
     return vec3(0.0);
@@ -194,9 +282,23 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
 
   vec3 sky_r = sky0;
   if (cg < 0.999) {
+#if REFLECT_EDGE_SOFT
+#if TAA_ENABLED
+    float jit_s = blue(px, frameCounter + 7);
+#else
+    float jit_s = blue(px, 0);
+#endif
+    float soft_spread = (0.006 + 0.018 * saturate(length(sl) / 0.15)) * mix(0.7, 1.3, saturate(w));
+    vec4 sk = ssr_sky_soft(rv, rough, sky0, soft_spread, jit_s);
+    sky_r = mix(sky0, sk.rgb, sk.a * fade);
+#elif REFLECT_SKY_FIX
+    vec4 sk = ssr_sky(rv, rough, sky0);
+    sky_r = mix(sky0, sk.rgb, sk.a * fade);
+#else
     vec4 sk = ssr_sky(rv, rough);
     vec3 sc = water_soft_luma(sk.rgb, SSR_HDR_CAP);
     sky_r = mix(sky0, sc, sk.a);
+#endif
   }
   sky_r = mix(sky0, sky_r, fade_sky);
   vec3 refl = mix(sky_r, hit, cg);

@@ -30,10 +30,21 @@ vec3 light_color() {
   float h = sun_dir_world().y;
   vec3 sun_c = mix(SUN_GOLDEN_COLOR, vec3(1.0, 0.91, 0.76), smoothstep(0.0, 0.4, h));
   float sun_i = 2.5 * mix(0.45, 1.0, smoothstep(0.0, 0.35, h)) * sun_weight();
+#if LOWSUN_FILL > 0
+  float lk = lowsun_k();
+  sun_i *= 1.0 + LOWSUN_SUN_GAIN * lk;
+  sun_c *= mix(vec3(1.0), vec3(1.05, 0.96, 0.82), LOWSUN_WARM * lk);
+#endif
   float dim = 1.0 - 0.85 * rainStrength;
   return sun_c * (sun_i * LIGHT_SUN_INTENSITY * dim) + night_moon_light() * (moon_weight() * dim);
 #elif DIMENSION == 1
+#if END_KEY_LIGHT == 2
+  return vec3(0.55, 0.36, 0.90) * (0.60 * LIGHT_SUN_INTENSITY);
+#elif END_KEY_LIGHT
+  return vec3(0.60, 0.38, 0.95) * (0.85 * LIGHT_SUN_INTENSITY);
+#else
   return vec3(0.45, 0.30, 0.65) * (0.8 * LIGHT_SUN_INTENSITY);
+#endif
 #else
   return vec3(0.0);
 #endif
@@ -86,8 +97,10 @@ vec3 sky_ambient(vec3 n, float sky_lm) {
 #endif
   vec3 amb = shade_c * (scale * LIGHT_AMBIENT_INTENSITY * s * fshade);
 #if DIMENSION == 0
+#if SHADOW_BOUNCE == 0
   float bounce = 0.06 * day_factor() * (1.0 - 0.8 * rainStrength) * (1.0 - 0.6 * up);
   amb += vec3(0.40, 0.46, 0.55) * (bounce * s * LIGHT_AMBIENT_INTENSITY);
+#endif
   float shade_min = 0.05 * day_factor() * (1.0 - 0.6 * rainStrength) * s;
   amb += vec3(0.78, 0.92, 1.12) * (shade_min * LIGHT_AMBIENT_INTENSITY);
 #if LIGHT_CONTRAST > 0
@@ -100,9 +113,62 @@ vec3 sky_ambient(vec3 n, float sky_lm) {
 #endif
   amb *= mix(1.0, flat_k, day_factor() * (1.0 - 0.7 * rainStrength));
 #endif
+#if LOWSUN_FILL > 0
+  amb *= mix(vec3(1.0), (1.0 + LOWSUN_AMB_GAIN) * vec3(1.06, 0.98, 0.84), lowsun_k());
+#endif
 #endif
   amb = night_ambient(amb, sky_lm);
   return max(amb, vec3(0.004, 0.005, 0.007));
 }
+
+#if DIMENSION == -1 && NETHER_AMBIENT >= 1
+// Retints finished ambient by luma only, so face_shade and the hemisphere term inside sky_ambient are not counted twice.
+// Surfaces near block light (lava, glowstone) take a warm tone, far surfaces a darker cool one. Faces turned down lean warm.
+vec3 nether_two_tone(vec3 amb, float block_lm, float ny) {
+  float near_k = smoothstep(0.1, 0.8, block_lm);
+  vec3 warm = vec3(1.0, 0.42, 0.16);
+  vec3 cool = vec3(0.60, 0.80, 1.10);
+  warm /= luma(warm);
+  cool /= luma(cool);
+  float warm_k = saturate(near_k + 0.25 * max(-ny, 0.0));
+  vec3 tone = mix(cool, warm, warm_k);
+  float l = luma(amb);
+  vec3 tinted = tone * (l * mix(0.7, 1.0, near_k));
+  return mix(amb, tinted, 0.6);
+}
+#endif
+
+#if DIMENSION == -1 && NETHER_AMBIENT == 2
+// Two tone ambient plus lava bounce. Down and side faces near block light take a warm bounce (squared, so only real
+// undersides get much). Toward y 100 the lit ambient loses blue and green faster than red; far ceilings (no block
+// light) stay cool. wy is the world height of the surface.
+vec3 nether_ambient_v2(vec3 amb, float block_lm, vec3 n, float wy) {
+  float near_k = smoothstep(0.1, 0.8, block_lm);
+  float q = max(-n.y, 0.0) + 0.5 * sqrt(max(1.0 - n.y * n.y, 0.0));
+  float under = q * q;
+  float hf = saturate((wy - 32.0) / 68.0);
+  vec3 lit_amb = nether_two_tone(amb, block_lm, n.y) * mix(vec3(1.0), vec3(1.0, 0.82, 0.62), hf * near_k);
+  return lit_amb + vec3(1.0, 0.36, 0.10) * (0.05 * under * near_k);
+}
+#endif
+
+#if DIMENSION == -1 && NETHER_DARK_FLOOR
+// Lowest allowed lit color: a cool tint pulled halfway toward the biome fog hue, at a linear luma of 0.0022.
+vec3 nether_floor_color() {
+  vec3 f = sky_radiance(vec3(0.0, 0.0, 1.0));
+  vec3 cool = vec3(0.60, 0.80, 1.10);
+  vec3 tint = mix(cool / luma(cool), f / max(luma(f), 0.0001), 0.5);
+  return tint * 0.0022;
+}
+#endif
+
+#if DIMENSION == 1 && END_KEY_LIGHT == 2
+// Luma neutral hemisphere tint: cool teal on up faces, dark violet on down faces. Brightness stays with face_shade in sky_ambient.
+vec3 end_hemi_tint(float ny) {
+  vec3 up_c = vec3(0.80, 0.95, 1.12);
+  vec3 dn_c = vec3(1.12, 0.84, 1.10);
+  return mix(dn_c / luma(dn_c), up_c / luma(up_c), ny * 0.5 + 0.5);
+}
+#endif
 
 #endif

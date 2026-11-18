@@ -1,6 +1,21 @@
 #ifndef INCLUDE_CLOUDS
 #define INCLUDE_CLOUDS 1
 
+#if CLOUD_SHADOW_REACH > 0
+#define CS_FADE_A 1200.0
+#define CS_FADE_B 2000.0
+#else
+#define CS_FADE_A 350.0
+#define CS_FADE_B 700.0
+#endif
+#if CLOUD_SHADOW_REACH > 1
+#define CS_SUN_A 0.04
+#define CS_SUN_B 0.18
+#else
+#define CS_SUN_A 0.1
+#define CS_SUN_B 0.35
+#endif
+
 #include "/include/sky/fog.glsl"
 #include "/include/sky/cloud_wind.glsl"
 
@@ -21,8 +36,18 @@ uniform sampler3D cloud_shape3d;
 uniform sampler3D cloud_detail3d;
 #if CLOUD_QUALITY > 0
 #define CLOUD_BUFFERED 1
+#if CLOUD_QUALITY >= 3
 #define CLOUD_BUF_DIV 2.0
+#elif CLOUD_QUALITY == 2
+#define CLOUD_BUF_DIV 3.0
+#else
+#define CLOUD_BUF_DIV 4.0
 #endif
+#endif
+#endif
+
+#ifndef CLOUD_CELL_DETAIL
+#define CLOUD_CELL_DETAIL 0
 #endif
 
 #ifdef CLOUDS_ACTIVE
@@ -73,7 +98,13 @@ const float CLOUD_DECK_STREAK = 0.8;
 // resolution pixel (the detail octaves fade out by it). Crisp and soft are the width of the final contrast ramp at the top
 // and at the base of a cloud.
 const float CLOUD_SIGMA = 0.045;
+#if CLOUD_QUALITY >= 3
 const float CLOUD_PIXEL_ANGLE = 0.0045;
+#elif CLOUD_QUALITY == 2
+const float CLOUD_PIXEL_ANGLE = 0.0068;
+#else
+const float CLOUD_PIXEL_ANGLE = 0.009;
+#endif
 const float CLOUD_P_CRISP = 0.18;
 const float CLOUD_P_SOFT = 0.4;
 
@@ -93,41 +124,105 @@ const float CLOUD_P_TAP_MIN = 14.0;
 // Moon gain scales the moonlight on clouds, moon ambient adds a share of it as fill (so night clouds are not one dark grey),
 // cap is the night luma limit as a multiple of the sky luma.
 const float CLOUD_NIGHT_THIN = 0.55;
-const float CLOUD_MOON_GAIN = 12.0;
+const float CLOUD_MOON_GAIN = 8.5;
 const float CLOUD_MOON_AMBIENT = 0.6;
-const float CLOUD_NIGHT_CAP = 7.0;
-const float CLOUD_NIGHT_CAP_LIT = 16.0;
+const float CLOUD_NIGHT_CAP = 5.0;
+const float CLOUD_NIGHT_CAP_LIT = 9.0;
 
-// March. Fine min and max are the step length range of the fine pass (longer far away). Fine steps and coarse steps bound the
-// two passes, light taps and up taps are the taps toward the sun and the sky per lit sample, and MS octaves is the number of
-// multiple scattering octaves. Earth R is the radius of the sphere that bends the layer down toward the horizon.
+// March. Fine min and max are the step length range of the fine pass (longer far away, the growth ends at step far). Fine
+// steps and coarse steps bound the two passes, light taps and up taps are the taps toward the sun and the sky per lit sample,
+// light every is the number of lit samples that share one measurement, and MS octaves is the number of multiple scattering
+// octaves. Stop is the transmittance where the march ends. Range end is the largest distance of the layer, the cloud fades
+// out from fade start to range end. Earth R is the radius of the sphere that bends the layer down toward the horizon.
+const float CLOUD_EARTH_R = 24000.0;
+#if CLOUD_QUALITY >= 3
 const float CLOUD_FINE_MIN = 7.0;
 const float CLOUD_FINE_MAX = 40.0;
-const float CLOUD_EARTH_R = 24000.0;
-#if CLOUD_QUALITY >= 2
+const float CLOUD_STEP_FAR = 3000.0;
+const float CLOUD_RANGE_END = 4200.0;
+const float CLOUD_FADE_START = 3000.0;
+const float CLOUD_STOP = 0.02;
 const int CLOUD_LIGHT_TAPS = 8;
 const int CLOUD_FINE_STEPS = 160;
 const int CLOUD_COARSE_STEPS = 24;
 const int CLOUD_UP_TAPS = 3;
 const int CLOUD_MS_OCTAVES = 6;
-#elif CLOUD_QUALITY == 1
-const int CLOUD_LIGHT_TAPS = 6;
-const int CLOUD_FINE_STEPS = 112;
+const int CLOUD_LIGHT_EVERY = 2;
+const float CLOUD_CLEAR_SKIP = 2.0;
+#elif CLOUD_QUALITY == 2
+// High tier (CLOUD_QUALITY 2): one ray per 3 by 3 screen pixels, the cheap detail of the Fast tier, more steps and taps.
+const float CLOUD_FINE_MIN = 12.0;
+const float CLOUD_FINE_MAX = 44.0;
+const float CLOUD_STEP_FAR = 2700.0;
+const float CLOUD_RANGE_END = 3400.0;
+const float CLOUD_FADE_START = 2500.0;
+const float CLOUD_STOP = 0.05;
+const int CLOUD_LIGHT_TAPS = 5;
+const int CLOUD_FINE_STEPS = 90;
 const int CLOUD_COARSE_STEPS = 16;
-const int CLOUD_UP_TAPS = 3;
-const int CLOUD_MS_OCTAVES = 5;
+const int CLOUD_UP_TAPS = 2;
+const int CLOUD_MS_OCTAVES = 4;
+const int CLOUD_LIGHT_EVERY = 2;
+const float CLOUD_COV_LOD_FP = 18.0;
+const int CLOUD_SHORT_TAPS = 0;
+const float CLOUD_STEP_JITTER = 0.3;
+const float CLOUD_CLEAR_SKIP = 3.0;
+#else
+// Fast tier (CLOUD_QUALITY 1): one ray per 4 by 4 screen pixels (CLOUD_BUF_DIV above and the size of colortex9 in
+// shaders.properties). Edit this block to move along the speed and quality balance. Cov lod fp is the footprint in blocks
+// from where the view march reads the coarse weather map (no finest octave). Short taps is 1 for the three crevice taps at
+// near samples, 0 for none. The two finest bump octaves and the finest detail octave are left out in this tier.
+const float CLOUD_FINE_MIN = 24.0;
+const float CLOUD_FINE_MAX = 48.0;
+const float CLOUD_STEP_FAR = 2400.0;
+const float CLOUD_RANGE_END = 2800.0;
+const float CLOUD_FADE_START = 2000.0;
+const float CLOUD_STOP = 0.09;
+const int CLOUD_LIGHT_TAPS = 3;
+const int CLOUD_FINE_STEPS = 44;
+const int CLOUD_COARSE_STEPS = 10;
+const int CLOUD_UP_TAPS = 1;
+const int CLOUD_MS_OCTAVES = 3;
+const int CLOUD_LIGHT_EVERY = 3;
+const float CLOUD_COV_LOD_FP = 18.0;
+const int CLOUD_SHORT_TAPS = 0;
+// Step jitter is the relative spread of each fine step length (the sample positions along the ray move by a different
+// amount at every step, so one sample per step does not alias the lump edges into a fixed pattern; the history averages it).
+const float CLOUD_STEP_JITTER = 0.4;
+const float CLOUD_CLEAR_SKIP = 2.5;
 #endif
 
 // Storm. Each value scales through the storm factor (thunder inside the rain deck). Dark and sun lower the sky light and the
 // sun term on the cloud, cool shifts the shade per channel, lower and thick move the base down and thicken the deck (blocks),
 // density lifts the extinction in rain cloud and tower raises the type toward towering in the cores. 0 gives the plain rain look.
-const float CLOUD_STORM_DARK = 0.0;
-const float CLOUD_STORM_SUN = 0.0;
-const vec3 CLOUD_STORM_COOL = vec3(0.0);
-const float CLOUD_STORM_LOWER = 0.0;
-const float CLOUD_STORM_THICK = 0.0;
-const float CLOUD_STORM_DENSITY = 0.0;
-const float CLOUD_STORM_TOWER = 0.0;
+const float CLOUD_STORM_DARK = 0.2;
+const float CLOUD_STORM_SUN = 0.07;
+const vec3 CLOUD_STORM_COOL = vec3(-0.1, 0.0, -0.08);
+const float CLOUD_STORM_LOWER = 10.0;
+const float CLOUD_STORM_THICK = 60.0;
+const float CLOUD_STORM_DENSITY = 0.8;
+const float CLOUD_STORM_TOWER = 0.25;
+
+#if CLOUD_CELL_DETAIL > 0
+// Small cells: the weight is 1 where the core measure of the weather blob is low (small cells and the rims of big masses).
+// Contrast scales the Worley erosion around its mean, edge narrows the density ramp, top adds a lumpy top, base flattens
+// the foot, rim brightens the lit edge. All scale with the option level (1 moderate, 2 strong).
+const float CLOUD_CELL_S = CLOUD_CELL_DETAIL == 1 ? 0.6 : 1.0;
+const float CLOUD_CELL_CONTRAST = 1.3 * CLOUD_CELL_S;
+const float CLOUD_CELL_EDGE = 0.4 * CLOUD_CELL_S;
+const float CLOUD_CELL_TOP = 0.5 * CLOUD_CELL_S;
+const float CLOUD_CELL_BASE = 0.4 * CLOUD_CELL_S;
+const float CLOUD_CELL_RIM = 0.8 * CLOUD_CELL_S;
+float cloud_cell_w = 0.0;
+#endif
+
+// Lightning flash: kLightning (0 to 1) gives a blue white gain on the cloud and sky colour. It is applied where the cloud
+// result is read, not in the march, so the cloud history never holds the flash. The option scales the peak.
+#if LIGHTNING_FLASH > 0
+vec3 lightning_gain(float k) {
+  return vec3(0.8, 0.92, 1.0) * (k * float(LIGHTNING_FLASH));
+}
+#endif
 
 // Thin layers. Alto and cirrus are the heights of the two thin layers above the main cloud base.
 const float CLOUD_ALTO_Y = 520.0;
@@ -292,7 +387,7 @@ float cloud_alt(vec3 p) {
 }
 
 // Cloud extinction per block at world position p. hf returns the height inside the cloud, 0 at the base and 1 at its
-// top. skip returns how much longer than normal the march may step from here (2 in clear sky, 1.4 in air above a dome,
+// top. skip returns how much longer than normal the march may step from here (CLOUD_CLEAR_SKIP in clear sky, 1.4 in air above a dome,
 // 1 inside or next to cloud). lod 1 is the view march, lod 0 the light taps. The shape is a footprint rule: the core
 // measure k of the weather blob minus a ramp that grows with the height fraction u, so the base is wide and
 // flat, the top is round and the middle of a big blob is the tallest. Noises on the height vary the tops further. Worley
@@ -308,12 +403,20 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
     return 0.0;
   }
   float hs = max(h0, 0.0) * sl.y;
+#if CLOUD_QUALITY >= 3
   vec4 cw = cloud_weather_lod(p.xz + CLOUD_WIND_DIR * (0.04 * hs), t, lod > 0 ? 2 : 0);
+#else
+  vec4 cw = cloud_weather_lod(p.xz + CLOUD_WIND_DIR * (0.04 * hs), t, lod > 0 ? (fp > CLOUD_COV_LOD_FP ? 1 : 2) : 0);
+#endif
   if (cw.x <= 0.002) {
-    skip = 2.0;
+    skip = CLOUD_CLEAR_SKIP;
     return 0.0;
   }
   float rk = cw.z;
+#if CLOUD_CELL_DETAIL > 0
+  float cellw = (1.0 - smoothstep(0.05, 0.55, cw.w)) * (1.0 - rk);
+  cloud_cell_w = cellw;
+#endif
   float h = h0 - (cw.y - 0.5) * (CLOUD_BASE_SHIFT / sl.y) * (1.0 - rk);
   if (h < 0.0 || h > 1.0) {
     return 0.0;
@@ -328,8 +431,15 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
   ht *= mix(0.78, 1.22, bn);
   ht *= mix(0.65, 1.45, cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 1500.0) + vec2(9.7, 4.1)));
   float b2 = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 85.0) + vec2(8.1, 2.4));
+#if CLOUD_CELL_DETAIL > 0
+  ht *= 1.0 + CLOUD_CELL_TOP * cellw * (b2 - 0.5) * 1.6;
+#endif
   float hb = h + (bn - 0.5) * 0.16 * (1.0 - 0.5 * flat_k) + (b2 - 0.5) * 0.08;
+#if CLOUD_CELL_DETAIL > 0
+  float bot = smoothstep(0.0, mix(0.05, 0.11, flat_k) * (1.0 - CLOUD_CELL_BASE * cellw), hb);
+#else
   float bot = smoothstep(0.0, mix(0.05, 0.11, flat_k), hb);
+#endif
   float u = h / ht;
   float kk = saturate(cw.w * 1.15 + 0.05);
   vec2 wnd = cloud_wind(t);
@@ -374,21 +484,38 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
     vec3 q3 = vec3(rr.x, 0.5 * pw.y, rr.y) * (3.1 / CLOUD_DETAIL_PERIOD);
     vec4 db = textureLod(cloud_detail3d, q3, 0.0);
     float g1 = 1.0 - smoothstep(12.0, 40.0, fp);
+#if CLOUD_QUALITY >= 3
     float g2 = 1.0 - smoothstep(6.0, 20.0, fp);
     float g3 = 1.0 - smoothstep(3.0, 10.0, fp);
     float bub = 0.5 * mix(0.5, db.r, g1) + 0.3 * mix(0.5, db.g, g2) + 0.2 * mix(0.5, db.b, g3);
+#else
+    float bub = 0.7 * mix(0.5, db.r, g1) + 0.15;
+#endif
     bump = smoothstep(0.3, 0.75, bub) - 0.5;
     vec4 dt = textureLod(cloud_detail3d, vec3(rr.x, 0.5 * pw.y, rr.y) / CLOUD_DETAIL_PERIOD, 0.0);
     float f1 = 1.0 - smoothstep(16.0, 48.0, fp);
     float f2 = 1.0 - smoothstep(8.0, 24.0, fp);
+#if CLOUD_QUALITY >= 3
     float f3 = 1.0 - smoothstep(4.0, 12.0, fp);
     e2 = 0.4 * mix(0.5, 1.0 - dt.r, f1) + 0.33 * mix(0.5, 1.0 - dt.g, f2) + 0.27 * mix(0.5, 1.0 - dt.b, f3);
+#else
+    e2 = 0.55 * mix(0.5, 1.0 - dt.r, f1) + 0.45 * mix(0.5, 1.0 - dt.g, f2);
+#endif
     e2 = smoothstep(0.3, 0.7, e2);
   }
   float we = 0.6 * (1.0 - 0.3 * hf);
-  float eros = CLOUD_P_ERODE * ((1.0 - we) * e1 * e1 + we * e2 * e2) * (1.0 + 0.5 * (1.0 - d0));
+  float eterm = (1.0 - we) * e1 * e1 + we * e2 * e2;
+#if CLOUD_CELL_DETAIL > 0
+  if (lod > 0) {
+    eterm = max(0.23 + (eterm - 0.23) * (1.0 + CLOUD_CELL_CONTRAST * cellw), 0.0);
+  }
+#endif
+  float eros = CLOUD_P_ERODE * eterm * (1.0 + 0.5 * (1.0 - d0));
   float d1 = d0 - eros * (1.0 + 0.6 * rk) + 0.03 + 0.2 * rk + CLOUD_P_BUMP * bump * smoothstep(0.02, 0.25, d0) * (1.0 - 0.8 * smoothstep(0.3, 0.95, d0));
   float sw = mix(CLOUD_P_SOFT, CLOUD_P_CRISP, smoothstep(0.1, 0.7, hf)) + 0.25 * saturate((fp - 2.0) * (1.0 / 11.0));
+#if CLOUD_CELL_DETAIL > 0
+  sw *= 1.0 - CLOUD_CELL_EDGE * cellw;
+#endif
   return smoothstep(0.08, 0.08 + min(sw, 0.9), d1) * (1.0 + (1.0 - 0.6 * rk) * (1.0 - smoothstep(0.0, 0.3, hf))) * (1.0 - 0.4 * e2) * (1.0 - 0.3 * e1) * CLOUD_SIGMA * (1.0 + (0.6 + CLOUD_STORM_DENSITY * cloud_storm()) * rk);
 }
 
@@ -417,11 +544,12 @@ float cloud_reflect_alpha(vec2 xz) {
 // The point is carried along the sun direction to the mid plane of the layer and looks up the same weather map as the
 // march (low frequency only: CLOUD_SHADOWS 1 drops the 190 block octave), so shadows sit under the clouds. The edge
 // widens with the distance to the plane and the distance to the camera. max_s is the strongest shadow. No shadow above
-// the layer, at a low sun, in rain or beyond 700 blocks; it fades out from 350 blocks.
+// the layer, at a low sun or in rain. It fades out between CS_FADE_A and CS_FADE_B blocks (350 to 700, or 1200 to 2000
+// with CLOUD_SHADOW_REACH). Beyond 300 blocks the reach options read the cheap weather map.
 float cloud_shadow_at(vec3 rel, float max_s) {
   vec3 l = sun_dir_world();
   float dist = length(rel.xz);
-  float k = smoothstep(0.1, 0.35, l.y) * (1.0 - cloud_state().rain) * (1.0 - smoothstep(350.0, 700.0, dist));
+  float k = smoothstep(CS_SUN_A, CS_SUN_B, l.y) * (1.0 - cloud_state().rain) * (1.0 - smoothstep(CS_FADE_A, CS_FADE_B, dist));
   if (k <= 0.0) {
     return 1.0;
   }
@@ -434,7 +562,12 @@ float cloud_shadow_at(vec3 rel, float max_s) {
   }
   float dy = mid - p.y;
   vec2 xz = p.xz + l.xz * (dy / max(l.y, 0.1));
+#if CLOUD_SHADOW_REACH > 0
+  int wlod = dist > 300.0 ? 0 : (CLOUD_SHADOWS > 1 ? 2 : 1);
+  float c = cloud_weather_lod(xz, frameTimeCounter, wlod).x;
+#else
   float c = cloud_weather(xz, frameTimeCounter, CLOUD_SHADOWS > 1).x;
+#endif
   float soft = 0.2 + 0.25 * saturate(abs(dy) / sl.y) + 0.15 * saturate(dist / 2000.0);
   return 1.0 - max_s * smoothstep(0.03, 0.03 + soft, c) * below * k;
 }
@@ -458,13 +591,20 @@ float cloud_ign() {
 #endif
 }
 
+// Weight of the golden hour look: 1 for a sun on the horizon, 0 from a sun height of 25 degrees up, and 0 at night.
+// Rain removes it, so a dusk deck stays grey.
+float cloud_golden(float sun_y, bool is_day, float rain) {
+  return is_day ? (1.0 - smoothstep(0.15, 0.42, sun_y)) * (1.0 - rain) : 0.0;
+}
+
 // Color of the sun after its path through a clean atmosphere: the blue loses most at a long path, so the light turns
 // yellow, orange and red as the sun sinks. Largest channel is 1. CLOUD_SUN_TINT is the exponent, 0 gives white.
-vec3 cloud_sun_tint(float mu) {
+// The golden weight raises the exponent so the low sun keeps its saturation.
+vec3 cloud_sun_tint(float mu, float golden) {
   float m0 = max(mu, 0.02);
   float m = 1.0 / (m0 + 0.50572 * pow(degrees(asin(min(m0, 1.0))) + 6.07995, -1.6364));
   vec3 t = exp(-vec3(0.10, 0.17, 0.32) * m);
-  return pow(t / t.r, vec3(CLOUD_SUN_TINT));
+  return pow(t / t.r, vec3(CLOUD_SUN_TINT * (1.0 + 0.8 * golden)));
 }
 
 // Light colors shared by all tiers. Returns the sun or moon direction in ld and its color in sun_c, true if it is day.
@@ -474,9 +614,12 @@ bool cloud_light(out vec3 ld, out vec3 sun_c) {
   bool is_day = smoothstep(-0.12, 0.2, s.y) > 0.5;
   ld = is_day ? s : -s;
   if (is_day) {
-    sun_c = cloud_sun_tint(ld.y) * (2.0 * CLOUD_SUN_STRENGTH * mix(0.55, 1.0, smoothstep(0.0, 0.3, ld.y)));
+    sun_c = cloud_sun_tint(ld.y, cloud_golden(ld.y, true, cloud_state().rain)) *(2.0 * CLOUD_SUN_STRENGTH * mix(0.55, 1.0, smoothstep(0.0, 0.3, ld.y)));
     float warm = SUNSET_WARMTH * smoothstep(-0.05, 0.05, ld.y) * (1.0 - smoothstep(0.12, 0.4, ld.y));
     sun_c *= mix(vec3(1.0), vec3(1.0, 0.74, 0.48), saturate(0.45 * warm));
+#if LOWSUN_FILL > 0
+    sun_c *= 1.0 - LOWSUN_CLOUD_DIM * lowsun_k();
+#endif
   } else {
     sun_c = vec3(0.55, 0.68, 1.0) * 0.05 * CLOUD_MOON_GAIN * moon_phase_scale() * NIGHT_BRIGHTNESS;
   }
@@ -495,7 +638,13 @@ vec3 cloud_finish(vec3 rgb, float dist, vec3 dir, vec3 sky, bool is_day, float l
     float cap = mix(CLOUD_NIGHT_CAP, CLOUD_NIGHT_CAP_LIT, nk_lit) * luma(sky) + 0.004;
     rgb *= pow(1.0 + pow(luma(rgb) / cap, 3.0), -1.0 / 3.0);
   }
-  return mix(rgb, vec3(luma(rgb) * 0.8), cloud_state().rain * 0.5);
+  CloudState cst = cloud_state();
+#if RAIN_SKY_TINT > 0
+  float lag = rainStrength * (1.0 - cst.rain);
+  float tk = lag * (0.3 + 0.7 * cst.day) * (RAIN_SKY_TINT == 2 ? 0.75 : 0.5);
+  rgb = mix(rgb, vec3(luma(rgb)) * vec3(0.88, 0.95, 1.05) * 0.6, tk);
+#endif
+  return mix(rgb, vec3(luma(rgb) * 0.8), cst.rain * 0.5);
 }
 
 #if CLOUD_QUALITY == 0
@@ -606,10 +755,10 @@ bool cloud_span(vec3 dir, out float t0, out float t1) {
     }
   }
   t0 = max(t0, 0.0);
-  if (t1 <= t0 || t0 > 4200.0) {
+  if (t1 <= t0 || t0 > CLOUD_RANGE_END) {
     return false;
   }
-  t1 = min(min(t1, t0 + 1500.0), 4200.0);
+  t1 = min(min(t1, t0 + 1500.0), CLOUD_RANGE_END);
   return true;
 }
 
@@ -632,7 +781,7 @@ float cloud_phase_p(float cs) {
 // the horizon haze. A coarse pass (a few big steps, weather map only) finds the first cloud along the ray.
 // From there the fine pass steps 15 to 40 blocks (longer far away, shorter in dense cloud, longer in empty air) with the
 // full density, so lumps of 40 blocks and more are resolved, and ends at 2 percent transmittance. The start is jittered
-// per pixel and frame (cloud_ign) and the buffer history resolves it. At every second hit sample the sun optical depth
+// per pixel and frame (cloud_ign) and the buffer history resolves it. At every CLOUD_LIGHT_EVERY hit sample the sun optical depth
 // (CLOUD_LIGHT_TAPS taps with growing spacing) and the sky optical depth (CLOUD_UP_TAPS taps) are measured and reused
 // in between; the light is the octave decay sum of cloud_phase_p and cloud_phase with powder, a warm sun term and a cool
 // sky term.
@@ -688,9 +837,12 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   vec3 amb_top = amb_sky * cloud_amb_dim(cs) + 0.004;
   vec3 amb_low = amb_top;
   vec3 ground = vec3(0.0);
+  float golden = cloud_golden(ld.y, is_day, cs.rain);
+  vec3 glow = vec3(0.0);
   if (is_day) {
     vec3 side = sky_radiance(normalize(vec3(ld.x, 0.12, ld.z)));
-    amb_low = mix(amb_sky, side, 0.3 * (1.0 - smoothstep(0.1, 0.5, ld.y)) * day) * cloud_amb_dim(cs) + 0.004;
+    amb_low = mix(amb_sky, side, (0.3 * (1.0 - smoothstep(0.1, 0.5, ld.y)) + 0.35 * golden) * day) * cloud_amb_dim(cs) + 0.004;
+    glow = sun_c * (0.14 * golden * day * mix(0.6, 1.0, 0.5 + 0.5 * cosl));
     ground = vec3(0.22, 0.24, 0.20) * sun_c * (0.5 * max(ld.y, 0.1) * day * (1.0 - 0.7 * cs.rain));
   }
   float powder_k = 1.0 - smoothstep(0.6, 0.95, cosl);
@@ -702,6 +854,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   }
   const vec3 EXT = vec3(0.96, 1.0, 1.06);
   vec3 cool = mix(CLOUD_P_COOL, vec3(0.62, 0.80, 1.2), 1.0 - smoothstep(0.1, 0.5, ld.y));
+  cool = mix(cool, vec3(0.86, 0.72, 1.12), 0.6 * golden);
 
   float trans = 1.0;
   float od_view = 0.0;
@@ -713,23 +866,29 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   int n_lit = 0;
   vec3 acc = vec3(0.0);
   float hit_t = 0.0;
-  float tt = t_start + jit * mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, 3000.0, t_start));
+  float tt = t_start + jit * mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, CLOUD_STEP_FAR, t_start));
   for (int i = 0; i < CLOUD_FINE_STEPS; i++) {
     if (tt >= t1) {
       break;
     }
-    float ds = mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, 3000.0, tt));
+    float ds = mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, CLOUD_STEP_FAR, tt));
+#if CLOUD_QUALITY < 3
+    ds *= 1.0 + CLOUD_STEP_JITTER * (fract(jit + 0.7548776662 * float(i + 1)) - 0.5);
+#endif
     vec3 p = org + dir * tt;
     float fp = max(tt * CLOUD_PIXEL_ANGLE, 0.35 * ds);
     float hf;
     float skip;
     float d = cloud_density(p, time, fp, 1, hf, skip);
+#if CLOUD_CELL_DETAIL > 0
+    float cell_w = cloud_cell_w;
+#endif
     if (inside) {
       d *= smoothstep(0.0, 24.0, tt);
     }
     dmax = max(dmax, d);
     if (d <= 0.0003) {
-      tt += ds * min(skip, 2.0);
+      tt += ds * min(skip, CLOUD_CLEAR_SKIP);
       continue;
     }
     float dtl = ds * mix(1.0, 0.7, saturate(d / (0.6 * CLOUD_SIGMA)));
@@ -739,7 +898,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     float tr = exp(-ext);
 
     if (ext > 0.01) {
-      if ((n_lit & 1) == 0) {
+      if (n_lit % CLOUD_LIGHT_EVERY == 0) {
         if (sun_vis > 0.01) {
           od_light = 0.0;
           float s_prev = 0.0;
@@ -771,7 +930,11 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     // every hit sample near the camera, so the gaps between bumps go grey and the bump tops stay bright.
     float od_short = 0.0;
     float od_ao = 0.0;
+#if CLOUD_QUALITY >= 3
     if (fp < 10.0) {
+#else
+    if (CLOUD_SHORT_TAPS > 0 && fp < 10.0) {
+#endif
       float sh_hf;
       float sh_skip;
       if (sun_vis > 0.01) {
@@ -798,10 +961,13 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     ls *= base_k * (1.0 + 0.3 * smoothstep(0.4, 1.0, hf));
     vec3 rim_c = mix(sun_c, vec3(luma(sun_c)), 0.35 * nk_lit);
     vec3 rim = rim_c * ((1.4 * CLOUD_RIM * min(phv[0], 8.0) + (1.0 - day) * (6.0 - 4.5 * nkn + 3.0 * nk_lit * min(phv[0], 8.0))) * thin * exp(-0.3 * odl));
+#if CLOUD_CELL_DETAIL > 0
+    rim *= 1.0 + CLOUD_CELL_RIM * cell_w;
+#endif
     vec3 deep = sun_c * (0.05 * exp(-0.1 * odl));
     float sky_occ = mix(0.3, 1.0, exp(-0.3 * (od_up + 2.5 * od_ao)));
     vec3 amb = mix(amb_low, amb_top, pow(hf, 0.8)) * mix(cool, vec3(1.0), sky_occ * sky_occ) * (sky_occ * CLOUD_AMBIENT * 1.1 * base_k) +
-               ground * ((1.0 - hf) * 0.6 * exp(-0.12 * od_up));
+               ground * ((1.0 - hf) * 0.6 * exp(-0.12 * od_up)) + glow * pow(1.0 - hf, 1.5);
     if (!is_day) {
       amb = max(amb, vec3(0.62, 0.74, 1.0) * ((luma(sky) + 0.004) * mix(0.15, 0.45, hf) * (1.0 - 0.45 * nkn)));
       amb += sun_c * (1.0 - nkn * mix(0.9, 0.5, cs.rain)) * (CLOUD_MOON_AMBIENT * sky_occ + 0.6 * smoothstep(0.35, 1.0, hf) * sky_occ);
@@ -818,7 +984,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     }
     od_view += ext;
     trans *= tr;
-    if (trans < 0.02) {
+    if (trans < CLOUD_STOP) {
       acc += trans * l;
       trans = 0.0;
       break;
@@ -839,12 +1005,15 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
 #endif
   vec3 rgb0 = acc / a;
   // Soft shoulder: above a luma of 1 the cloud colour is compressed, so lit tops keep a gradation instead of clipping to white.
-  float lm0 = luma(rgb0);
+  // The golden weight measures the largest channel instead of the luma, so a warm colour is compressed as a whole and
+  // does not clip its red channel to white.
+  float lm0 = mix(luma(rgb0), max(rgb0.r, max(rgb0.g, rgb0.b)), golden);
   rgb0 *= lm0 > 1.0 ? (1.0 + 0.9 * (1.0 - exp(-(lm0 - 1.0) / 0.9))) / lm0 : 1.0;
   float core = saturate(luma(rgb0) / (3.0 * luma(sky) + 0.02));
   vec3 rgb = cloud_finish(rgb0, (hit_t > 0.0 ? hit_t : t0) * mix(0.55, 0.3, core), dir, sky, is_day, 1.0);
   rgb *= 1.0 + 0.5 * cs.rain_k * (1.0 - smoothstep(0.02, 0.3, dir.y));
-  float fade = smoothstep(-0.02, 0.02, dir.y) * (1.0 - smoothstep(3000.0, 4200.0, hit_t));
+  float fade_k = is_day ? 0.0 : nkn;
+  float fade = smoothstep(-0.02, mix(0.02, 0.1, fade_k), dir.y) * (1.0 - smoothstep(mix(CLOUD_FADE_START, 0.55 * CLOUD_RANGE_END, fade_k), CLOUD_RANGE_END, hit_t));
   return vec4(rgb * a * fade, 1.0 - a * fade);
 }
 
