@@ -34,7 +34,13 @@ void main() {
     return;
   }
   float k = 0.0;
-  if (h.a > 0.5) {
+#if UNDERWATER_WINDOW == 2
+  bool h_uw = h.a < 0.97;
+  bool hist_ok = h_uw == (isEyeInWater == 1);
+#else
+  const bool hist_ok = true;
+#endif
+  if (h.a > 0.5 && hist_ok) {
     k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
   }
 #if SKYMAP_AMORTIZE == 1
@@ -59,7 +65,7 @@ void main() {
   vec3 sky = fog_sky_air(sky_radiance(dir), dir);
 #if UNDERWATER_WINDOW == 2
   // Under water the window adds the sun and the moon analytically (the zenith texels of this map span about 9 degrees), so
-  // the map holds the sky and the clouds only, and its alpha holds the cloud transmittance as 0.6 + 0.4 * T.
+  // the map holds the sky and the clouds only, and its alpha holds the cloud transmittance as 0.55 + 0.4 * T (below 0.97, so a history texel from the other side of the surface is told apart and dropped).
   bool uw = isEyeInWater == 1;
 #else
   const bool uw = false;
@@ -72,7 +78,7 @@ void main() {
   col = col * cl.a + cl.rgb;
   tr = cl.a;
 #endif
-  float a_new = uw ? 0.6 + 0.4 * saturate(tr) : 1.0;
+  float a_new = uw ? 0.55 + 0.4 * saturate(tr) : 1.0;
   out_map = vec4(hdr_safe(mix(hdr_safe(col), hdr_safe(h.rgb), k)), mix(a_new, h.a, k));
 #else
   out_map = vec4(0.0);

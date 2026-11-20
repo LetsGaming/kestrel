@@ -77,7 +77,7 @@ void main() {
     float emit_d = t_end;
     dimvol_lava_tap(px, res, lava_k, emit_d, y_ref);
     for (int i = 0; i < DIMVOL_GATHER; i++) {
-      float a = (float(i) + jit) * 2.39996323;
+      float a = (float(i) + jit * DIMVOL_GATHER_JIT) * 2.39996323;
       float rn = (float(i % 4) + 1.0) * 0.25;
       ivec2 q = clamp(px + ivec2(vec2(cos(a), sin(a)) * rn * DIMVOL_GATHER_RADIUS), ivec2(0), ivec2(res) - 1);
       float k;

@@ -4,6 +4,9 @@
 #include "/include/math.glsl"
 #include "/include/gbuffer.glsl"
 #include "/include/entity.glsl"
+#if defined(GBUF_TERRAIN) && LITEMATICA_FIX && defined(STAGE_FRAGMENT)
+#include "/include/atlas_nearest.glsl"
+#endif
 #if defined(GBUF_TERRAIN) && EMITTER_GLOW > 0
 #define GBUF_EMITTER 1
 #include "/include/emitter.glsl"
@@ -146,6 +149,20 @@ in vec3 v_rel;
 flat in float v_emit_id;
 #endif
 
+#if defined(GBUF_BASIC) && LITEMATICA_FIX
+#include "/include/color.glsl"
+// Overlay boxes and lines (Litematica, malilib, block outline) are drawn as forward, unlit colour with the vertex alpha.
+// Alpha is doubled and clamped because the vertex alpha of vanilla style overlays is low for the HDR scene.
+layout(location = 0) out vec4 out_c3;
+
+void main() {
+  float a = clamp(v_color.a * 2.0, 0.0, 1.0);
+  if (a < 0.004) {
+    discard;
+  }
+  out_c3 = vec4(hdr_safe(srgb_to_linear(v_color.rgb) * a), a);
+}
+#else
 #ifdef GBUF_HAND_LIT
 // The hand is lit here and also written to colortex3 with alpha 1. colortex11 gets the hand mask in alpha, so the
 // composite pass skips the water layer under it. colortex1 and colortex2 also get the real gbuffer data, so
@@ -171,6 +188,8 @@ layout(location = 2) out vec4 out_c3;
 void main() {
 #ifdef GBUF_NOTEX
   vec4 tex = vec4(1.0);
+#elif defined(GBUF_TERRAIN) && LITEMATICA_FIX
+  vec4 tex = atlas_sample_nearest(gtexture, v_uv);
 #else
   vec4 tex = texture(gtexture, v_uv);
 #endif
@@ -350,5 +369,6 @@ void main() {
 #endif
 #endif
 }
+#endif
 
 #endif

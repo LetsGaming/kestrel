@@ -9,7 +9,7 @@
 #define LIGHT_CONTRAST 2 //[0 1 2]
 #define SHADE_TINT 1 //[0 1 2]
 #define SHADOW_BOUNCE 1 //[0 1]
-#define LOWSUN_FILL 1 //[0 1 2]
+#define LOWSUN_FILL 2 //[0 1 2]
 #if LOWSUN_FILL == 2
 #define LOWSUN_SUN_GAIN 0.65
 #define LOWSUN_AMB_GAIN 1.0
@@ -34,11 +34,15 @@
 #define CLOUDS_LIFT_TALL 0 //[0 1]
 #define CLOUD_SHADOWS 1 //[0 1 2]
 #define CLOUD_SHADOW_REACH 0 //[0 1 2]
+#define CLOUD_SHADOW_MAP 1 //[0 1 2]
+#define CLOUD_SHADOW_STRENGTH 0.6 //[0.3 0.45 0.6 0.75 0.9]
 #define CLOUDS_AMOUNT 2 //[0 1 2 3]
 #define CLOUD_OCTAVES 3 //[2 3 4]
 #define CLOUD_QUALITY 1 //[0 1 2 3]
 #define CLOUD_DENOISE 1 //[0 1]
 #define CLOUD_CELL_DETAIL 1 //[0 1 2]
+#define CLOUD_TWILIGHT_BLEND 1 //[0 1]
+#define CLOUD_NIGHT_LOOK 1 //[0 1 2]
 #define SKYMAP_AMORTIZE 1 //[0 1]
 #define CLOUD_SUN_TINT 0.6 //[0.0 0.4 0.6 0.8 1.0 1.2 1.6 2.0 2.5]
 #define CLOUD_SUN_STRENGTH 0.8 //[0.4 0.6 0.8 1.0 1.4 2.0]
@@ -63,11 +67,14 @@
 #define WATER_SWIRL_CALM 1 //[0 1]
 #define WATER_SAT_NEAR 0.15 //[0.0 0.15 0.3]
 #define UNDERWATER_DISTORT 2 //[0 1 2]
-#define UNDERWATER_WINDOW 1 //[0 1 2]
+#define UNDERWATER_WINDOW 2 //[0 1 2]
 #define UNDERWATER_RIPPLE 1.0 //[0.0 0.5 1.0 1.5]
-#define UNDERWATER_MIRROR 1 //[0 1 2]
+#define UNDERWATER_MIRROR 1 //[0 1 2 3]
+#define UNDERWATER_CAUSTICS 1 //[0 1]
+#define UNDERWATER_VIS 1 //[0 1 2]
 #define WATER_FOAM 1 //[0 1]
 #define WATER_FAR_TEXTURE 1 //[0 1]
+#define WATER_FAR_SWELL_CHUNK 0 //[0 1]
 #define WATER_SEAM_FIX 0 //[0 1]
 #define LODW_STABLE 0 //[0 1]
 #define WATER_GLINT_STABLE 1 //[0 1]
@@ -121,7 +128,7 @@
 #define COMPAT_SHADOW_MANUAL_COMPARE 0 //[0 1]
 #define NOISE_BLUE_TEXTURE 1 //[0 1]
 #define PROFILE_ID 2 //[0 1 2 3 4]
-#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 29 30]
+#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 29 30 31 32 33 34 35]
 #define GOLEM_EYE_PROBE 0 //[0 1]
 #define EYES_FIX 0 //[0 1 2 3]
 #define EYES_ARM 0 //[0 1 2 3 4]
@@ -129,6 +136,7 @@
 #define EYES_GLOW_GAIN 1.50 //[0.25 0.35 0.50 0.75 1.00 1.50 2.00]
 #define HAND_DEBUG 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13]
 #define HAND_OPAQUE_FIX 1 //[0 1]
+#define LITEMATICA_FIX 1 //[0 1]
 
 // Profile ladder stubs. PROFILE_ID is 0 Low, 1 Lean, 2 Balanced, 3 High, 4 Ultra. No option has a measured cost
 // yet, so the presets only set PROFILE_ID. Defines that a preset changes get their guards here.
@@ -159,6 +167,7 @@
 #define NETHER_PLUME 0 //[0 1 2 3]
 #define NETHER_STEAM 0 //[0 1]
 #define END_AIR 0 //[0 1 2 3]
+#define DIMVOL_SMOOTH 1 //[0 1 2]
 
 // Post: anti-aliasing, exposure and grade candidates
 #define TAA_ENABLED 0 //[0 1]

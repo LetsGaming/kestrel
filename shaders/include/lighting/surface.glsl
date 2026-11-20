@@ -5,6 +5,7 @@
 #include "/include/lighting/ambient.glsl"
 #include "/include/lighting/blocklight.glsl"
 #include "/include/lighting/shadow.glsl"
+#include "/include/lighting/caustics.glsl"
 #include "/include/lighting/ao.glsl"
 #include "/include/sky/clouds.glsl"
 #ifdef SCREEN_SUN_ACTIVE
@@ -67,6 +68,11 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
   }
 #else
   vec3 direct = mix(light_color(), sky_amb, side) * (ndl * sun_vis);
+#endif
+#ifdef UW_CAUSTICS_ACTIVE
+  if (isEyeInWater == 1) {
+    direct *= uw_caustic_gain(cameraPosition.xz + rel.xz, lm.y);
+  }
 #endif
   vec3 amb = sky_amb * ao_sky_term(ssao, ao, lm.y);
 #if DIMENSION == 1 && END_KEY_LIGHT == 2

@@ -5,4 +5,6 @@
 /* const bool colortex1Clear = false; */
 /* const bool colortex2Clear = false; */
 /* const bool colortex5Clear = false; */
+/* const bool colortex14Clear = false; */
+/* const bool colortex15Clear = false; */
 /* const vec4 colortex3ClearColor = vec4(0.0, 0.0, 0.0, 0.0); */

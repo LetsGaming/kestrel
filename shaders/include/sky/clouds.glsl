@@ -8,7 +8,7 @@
 #define CS_FADE_A 350.0
 #define CS_FADE_B 700.0
 #endif
-#if CLOUD_SHADOW_REACH > 1
+#if CLOUD_SHADOW_MAP > 0 || CLOUD_SHADOW_REACH > 1
 #define CS_SUN_A 0.04
 #define CS_SUN_B 0.18
 #else
@@ -30,6 +30,9 @@
 
 #if DIMENSION == 0 && CLOUDS_AMOUNT > 0 && !defined(LOD_PATH)
 #define CLOUDS_ACTIVE 1
+#if CLOUD_SHADOWS > 0 && CLOUD_SHADOW_MAP > 0
+#define CS_MAP_ON 1
+#endif
 uniform float cloudHeight;
 // 3D noise (shaders/textures/cloud_shape.bin 64 cubed, cloud_detail.bin 32 cubed; declared in shaders.properties). Only the volume reads them.
 uniform sampler3D cloud_shape3d;
@@ -128,6 +131,26 @@ const float CLOUD_MOON_GAIN = 8.5;
 const float CLOUD_MOON_AMBIENT = 0.6;
 const float CLOUD_NIGHT_CAP = 5.0;
 const float CLOUD_NIGHT_CAP_LIT = 9.0;
+
+// Night look (CLOUD_NIGHT_LOOK 1 and 2). Tint pulls the cloud colour toward the hue of the night sky zenith, floor is the
+// lowest body luma as a multiple of the night sky luma, cut is the share of the moon fill removed in deep night (0.9 before),
+// edge is the largest lit edge luma as a multiple of the body luma, cap lit is the knee of the night luma limit, twilight is
+// the share of the orange twilight light removed from the haze and the luma reference.
+#if CLOUD_NIGHT_LOOK == 2
+const float CN_TINT = 0.8;
+const float CN_FLOOR = 0.9;
+const float CN_CUT = 0.88;
+const float CN_EDGE = 2.5;
+const float CN_CAP_LIT = 4.5;
+const float CN_TWILIGHT = 1.0;
+#else
+const float CN_TINT = 0.5;
+const float CN_FLOOR = 0.6;
+const float CN_CUT = 0.9;
+const float CN_EDGE = 3.0;
+const float CN_CAP_LIT = 6.0;
+const float CN_TWILIGHT = 0.85;
+#endif
 
 // March. Fine min and max are the step length range of the fine pass (longer far away, the growth ends at step far). Fine
 // steps and coarse steps bound the two passes, light taps and up taps are the taps toward the sun and the sky per lit sample,
@@ -540,6 +563,104 @@ float cloud_reflect_alpha(vec2 xz) {
 }
 
 #if CLOUD_SHADOWS > 0
+#ifdef CS_MAP_ON
+// Cloud shadow map. A square of CSM_SIZE texels over CSM_WIDTH blocks in the cloud plane (world xz), centred on the camera
+// and snapped to the texel grid, so a texel always stays at the same world position and the shadows cannot swim. It is
+// written once per frame by the prepare pass (program/prepare_cloudmap.glsl) into colortex13. r is the vertical optical
+// depth of the real cloud density (CLOUD_SHADOW_MAP 2), g is the visible coverage the sky multiplies into the density.
+// Wind and time are the sky's, so the shadows move with the clouds.
+const float CSM_SIZE = 256.0;
+const float CSM_WIDTH = 3072.0;
+const float CSM_TEXEL = CSM_WIDTH / CSM_SIZE;
+const float CSM_PLANE = 0.3;
+const int CSM_STEPS = 6;
+
+vec2 cloud_shadow_map_origin() {
+  return floor(cameraPosition.xz / CSM_TEXEL) * CSM_TEXEL;
+}
+
+#ifdef CS_MAP_WRITE
+vec4 cloud_shadow_map_texel(ivec2 px) {
+  vec2 xz = cloud_shadow_map_origin() + (vec2(px) + 0.5 - 0.5 * CSM_SIZE) * CSM_TEXEL;
+  vec2 sl = cloud_slab();
+  vec2 wxz = xz + CLOUD_WIND_DIR * (0.04 * CSM_PLANE * sl.y);
+  float cov = smoothstep(0.02, 0.5, cloud_weather_lod(wxz, frameTimeCounter, 1).x);
+  float tau = 0.0;
+#if CLOUD_SHADOW_MAP > 1
+  if (cov > 0.002) {
+    vec2 d = xz - cameraPosition.xz;
+    float drop = dot(d, d) * (0.5 / CLOUD_EARTH_R);
+    float jit = cloud_hash2(floor(xz / CSM_TEXEL) + 17.0) - 0.5;
+    float dy = sl.y / float(CSM_STEPS);
+    for (int i = 0; i < CSM_STEPS; i++) {
+      float a = sl.x + (float(i) + 0.5 + 0.7 * jit) * dy;
+      float hf;
+      float skip;
+      tau += cloud_density(vec3(xz.x, a - drop, xz.y), frameTimeCounter, 48.0, 1, hf, skip) * dy;
+    }
+  }
+#endif
+  return vec4(tau, cov, 0.0, 0.0);
+}
+#else
+uniform sampler2D colortex13;
+
+// Map value under a camera relative position rel, 0 (no cloud) to 1 (full shadow before the strength). It carries the
+// edge fade of the map and the gate for points above the cloud plane, but no sun or rain gate. The point is carried
+// along the sun to the cloud plane, with the curved layer taken into account in two steps.
+float cloud_shadow_opacity(vec3 rel) {
+  vec3 l = sun_dir_world();
+  vec3 p = cameraPosition + rel;
+  vec2 sl = cloud_slab();
+  float plane = sl.x + CSM_PLANE * sl.y;
+  float below = 1.0 - smoothstep(plane, sl.x + sl.y, p.y);
+  if (below <= 0.0) {
+    return 0.0;
+  }
+  float mu = max(l.y, 0.05);
+  vec2 xz = p.xz;
+  vec2 d = p.xz - cameraPosition.xz;
+  for (int i = 0; i < 2; i++) {
+    xz = p.xz + l.xz * ((plane - dot(d, d) * (0.5 / CLOUD_EARTH_R) - p.y) / mu);
+    d = xz - cameraPosition.xz;
+  }
+  vec2 f = (xz - cloud_shadow_map_origin()) * (1.0 / CSM_TEXEL) + 0.5 * CSM_SIZE - 0.5;
+  vec2 e = abs(f + 0.5 - 0.5 * CSM_SIZE) * (1.0 / CSM_SIZE);
+  float edge = 1.0 - smoothstep(0.38, 0.5, max(e.x, e.y));
+  if (edge <= 0.0) {
+    return 0.0;
+  }
+  ivec2 i0 = ivec2(floor(f));
+  vec2 w = f - vec2(i0);
+  ivec2 hi = ivec2(int(CSM_SIZE) - 1);
+  vec2 a = texelFetch(colortex13, clamp(i0, ivec2(0), hi), 0).rg;
+  vec2 b = texelFetch(colortex13, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0).rg;
+  vec2 c = texelFetch(colortex13, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).rg;
+  vec2 g = texelFetch(colortex13, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).rg;
+  vec2 m = mix(mix(a, b, w.x), mix(c, g, w.x), w.y);
+#if CLOUD_SHADOW_MAP > 1
+  float op = 1.0 - exp(-m.x / max(l.y, 0.2));
+#else
+  float op = m.y;
+#endif
+  return op * below * edge;
+}
+
+// Share of the sun that passes the cloud layer above the point at camera relative position rel (1 means no shadow).
+// max_s is the strongest shadow. No shadow at a low sun or in rain.
+float cloud_shadow_at(vec3 rel, float max_s) {
+  float k = smoothstep(CS_SUN_A, CS_SUN_B, sun_dir_world().y) * (1.0 - cloud_state().rain);
+  if (k <= 0.0) {
+    return 1.0;
+  }
+  return 1.0 - max_s * k * cloud_shadow_opacity(rel);
+}
+
+float cloud_ground_shadow(vec3 rel) {
+  return cloud_shadow_at(rel, CLOUD_SHADOW_STRENGTH);
+}
+#endif
+#else
 // Share of the sun that passes the cloud layer above the point at camera relative position rel (1 means no shadow).
 // The point is carried along the sun direction to the mid plane of the layer and looks up the same weather map as the
 // march (low frequency only: CLOUD_SHADOWS 1 drops the 190 block octave), so shadows sit under the clouds. The edge
@@ -577,6 +698,7 @@ float cloud_ground_shadow(vec3 rel) {
   return cloud_shadow_at(rel, 0.6);
 }
 #endif
+#endif
 
 float cloud_ign() {
 #ifdef STAGE_FRAGMENT
@@ -593,8 +715,13 @@ float cloud_ign() {
 
 // Weight of the golden hour look: 1 for a sun on the horizon, 0 from a sun height of 25 degrees up, and 0 at night.
 // Rain removes it, so a dusk deck stays grey.
-float cloud_golden(float sun_y, bool is_day, float rain) {
-  return is_day ? (1.0 - smoothstep(0.15, 0.42, sun_y)) * (1.0 - rain) : 0.0;
+// dw is the day weight from cloud_light: 1 by day, 0 at night, fading over the twilight with CLOUD_TWILIGHT_BLEND.
+float cloud_golden(float sun_y, float dw, float rain) {
+  return (1.0 - smoothstep(0.15, 0.42, sun_y)) * (1.0 - rain) * dw;
+}
+
+vec3 cloud_moon_color() {
+  return vec3(0.55, 0.68, 1.0) * 0.05 * CLOUD_MOON_GAIN * moon_phase_scale() * NIGHT_BRIGHTNESS;
 }
 
 // Color of the sun after its path through a clean atmosphere: the blue loses most at a long path, so the light turns
@@ -607,36 +734,83 @@ vec3 cloud_sun_tint(float mu, float golden) {
   return pow(t / t.r, vec3(CLOUD_SUN_TINT * (1.0 + 0.8 * golden)));
 }
 
-// Light colors shared by all tiers. Returns the sun or moon direction in ld and its color in sun_c, true if it is day.
-// SUNSET_WARMTH adds a golden pull for a low sun on top of the physical tint.
-bool cloud_light(out vec3 ld, out vec3 sun_c) {
+// Light colors shared by all tiers. Returns the day weight dw (1 by day, 0 at night) and the dominant light direction in ld
+// with its color in sun_c. SUNSET_WARMTH adds a golden pull for a low sun on top of the physical tint.
+// CLOUD_TWILIGHT_BLEND 1 fades the sun out and the moon in over sun heights -0.10 to 0.14. The light of the weaker body is
+// added to the color, the direction is the one of the stronger body. The swap happens where the sun is nearly dark.
+float cloud_light(out vec3 ld, out vec3 sun_c) {
   vec3 s = sun_dir_world();
+#if CLOUD_TWILIGHT_BLEND == 1
+  float dw = smoothstep(-0.10, 0.14, s.y);
+  vec3 day_c = vec3(0.0);
+  if (dw > 0.0) {
+    day_c = cloud_sun_tint(s.y, cloud_golden(s.y, 1.0, cloud_state().rain)) * (2.0 * CLOUD_SUN_STRENGTH * mix(0.55, 1.0, smoothstep(0.0, 0.3, s.y)));
+    float warm = SUNSET_WARMTH * smoothstep(-0.10, 0.14, s.y) * (1.0 - smoothstep(0.12, 0.4, s.y));
+    day_c *= mix(vec3(1.0), vec3(1.0, 0.74, 0.48), saturate(0.45 * warm));
+#if LOWSUN_FILL > 0
+    day_c *= 1.0 - LOWSUN_CLOUD_DIM * lowsun_k();
+#endif
+  }
+  vec3 eff_day = day_c * dw;
+  vec3 eff_moon = cloud_moon_color() * (1.0 - dw);
+  ld = luma(eff_day) > luma(eff_moon) ? s : -s;
+  sun_c = eff_day + eff_moon;
+  return dw;
+#else
   bool is_day = smoothstep(-0.12, 0.2, s.y) > 0.5;
   ld = is_day ? s : -s;
   if (is_day) {
-    sun_c = cloud_sun_tint(ld.y, cloud_golden(ld.y, true, cloud_state().rain)) *(2.0 * CLOUD_SUN_STRENGTH * mix(0.55, 1.0, smoothstep(0.0, 0.3, ld.y)));
+    sun_c = cloud_sun_tint(ld.y, cloud_golden(ld.y, 1.0, cloud_state().rain)) *(2.0 * CLOUD_SUN_STRENGTH * mix(0.55, 1.0, smoothstep(0.0, 0.3, ld.y)));
     float warm = SUNSET_WARMTH * smoothstep(-0.05, 0.05, ld.y) * (1.0 - smoothstep(0.12, 0.4, ld.y));
     sun_c *= mix(vec3(1.0), vec3(1.0, 0.74, 0.48), saturate(0.45 * warm));
 #if LOWSUN_FILL > 0
     sun_c *= 1.0 - LOWSUN_CLOUD_DIM * lowsun_k();
 #endif
   } else {
-    sun_c = vec3(0.55, 0.68, 1.0) * 0.05 * CLOUD_MOON_GAIN * moon_phase_scale() * NIGHT_BRIGHTNESS;
+    sun_c = cloud_moon_color();
   }
-  return is_day;
+  return is_day ? 1.0 : 0.0;
+#endif
 }
 
+#if CLOUD_NIGHT_LOOK > 0
+// Night sky luma without the twilight glow and the zenith hue of the night sky. twk is 1 for a sun height below -0.06 and 0
+// from 0.02 up, so day is untouched. The glow only adds to the sky luma, so the reference is the smaller of the two.
+float cloud_night_ref(vec3 dir, vec3 sky, vec3 sky_up, out vec3 hue, out float twk) {
+  twk = (1.0 - smoothstep(-0.06, 0.02, sun_dir_world().y)) * CN_TWILIGHT;
+  float lu = max(luma(sky_up), 0.0001);
+  hue = sky_up / lu;
+  float lnight = lu * mix(1.0, 2.6, exp(-3.4 * clamp(dir.y, 0.0, 1.0)));
+  return mix(luma(sky), min(luma(sky), 1.5 * lnight), twk);
+}
+#endif
+
 // Final grading shared by all tiers: haze for distant clouds, the night luma cap, rain desaturation.
-vec3 cloud_finish(vec3 rgb, float dist, vec3 dir, vec3 sky, bool is_day, float lit_cap) {
+vec3 cloud_finish(vec3 rgb, float dist, vec3 dir, vec3 sky, float dw, float lit_cap) {
   vec3 lin;
-  vec3 t = fog_scatter(dist, dir, fog_color_at(dir), lin);
+  vec3 fc = fog_color_at(dir);
+  float lref = luma(sky);
+#if CLOUD_NIGHT_LOOK > 0
+  if (dw < 1.0) {
+    vec3 nhue;
+    float twk;
+    lref = cloud_night_ref(dir, sky, sky_radiance(vec3(0.0, 1.0, 0.0)), nhue, twk);
+    float lf = luma(fc);
+    fc = mix(fc, nhue * min(lf, 1.5 * lref), twk);
+  }
+#endif
+  vec3 t = fog_scatter(dist, dir, fc, lin);
   rgb = rgb * t + lin;
-  if (!is_day) {
+  if (dw < 1.0) {
     // Soft knee instead of a hard min: a hard cap makes thick cloud a flat plateau with a step at its edge.
     CloudState cs = cloud_state();
     float nk_lit = lit_cap * (1.0 - smoothstep(0.0, 0.45, cs.day)) * (1.0 - cs.rain);
+#if CLOUD_NIGHT_LOOK > 0
+    float cap = mix(CLOUD_NIGHT_CAP, mix(CLOUD_NIGHT_CAP_LIT, CN_CAP_LIT, saturate(1.0 - smoothstep(0.0, 0.45, cs.day))), nk_lit) * lref + 0.004;
+#else
     float cap = mix(CLOUD_NIGHT_CAP, CLOUD_NIGHT_CAP_LIT, nk_lit) * luma(sky) + 0.004;
-    rgb *= pow(1.0 + pow(luma(rgb) / cap, 3.0), -1.0 / 3.0);
+#endif
+    rgb *= mix(1.0, pow(1.0 + pow(luma(rgb) / cap, 3.0), -1.0 / 3.0), 1.0 - dw);
   }
   CloudState cst = cloud_state();
 #if RAIN_SKY_TINT > 0
@@ -672,7 +846,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
 
   vec3 ld;
   vec3 sun_c;
-  bool is_day = cloud_light(ld, sun_c);
+  float dw = cloud_light(ld, sun_c);
   vec2 lxz = ld.xz * inversesqrt(max(dot(ld.xz, ld.xz), 0.0001));
   float cosl = dot(dir, ld);
   CloudState cs = cloud_state();
@@ -688,7 +862,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   vec3 amb_top = (mix(vec3(lu), sky_up, 0.9) * cloud_amb_dim(cs) + 0.004);
   vec3 amb = amb_top * mix(0.3, 1.0, pow(saturate(1.0 - thick), 1.3) * 0.7 + 0.3 * (1.0 - thick));
   vec3 rgb = amb + sun_c * (ls * ph * 0.5 * powder + lining) * sun_vis;
-  rgb = cloud_finish(rgb, t, dir, sky, is_day, 0.0);
+  rgb = cloud_finish(rgb, t, dir, sky, dw, 0.0);
   return vec4(rgb * a * fade, 1.0 - a * fade);
 }
 
@@ -823,7 +997,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
 
   vec3 ld;
   vec3 sun_c;
-  bool is_day = cloud_light(ld, sun_c);
+  float dw = cloud_light(ld, sun_c);
   CloudState cs = cloud_state();
   float day = cs.day;
   float nm = mix(CLOUD_NIGHT_THIN, 1.0, day);
@@ -837,13 +1011,20 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   vec3 amb_top = amb_sky * cloud_amb_dim(cs) + 0.004;
   vec3 amb_low = amb_top;
   vec3 ground = vec3(0.0);
-  float golden = cloud_golden(ld.y, is_day, cs.rain);
+  float golden = cloud_golden(ld.y, dw, cs.rain);
+  vec3 moon_c = cloud_moon_color();
+#if CLOUD_NIGHT_LOOK > 0
+  vec3 n_hue = vec3(1.0);
+  float n_tw;
+  float n_ref = cloud_night_ref(dir, sky, sky_up, n_hue, n_tw);
+#endif
   vec3 glow = vec3(0.0);
-  if (is_day) {
+  if (dw > 0.0) {
     vec3 side = sky_radiance(normalize(vec3(ld.x, 0.12, ld.z)));
-    amb_low = mix(amb_sky, side, (0.3 * (1.0 - smoothstep(0.1, 0.5, ld.y)) + 0.35 * golden) * day) * cloud_amb_dim(cs) + 0.004;
+    vec3 amb_low_day = mix(amb_sky, side, (0.3 * (1.0 - smoothstep(0.1, 0.5, ld.y)) + 0.35 * golden) * day) * cloud_amb_dim(cs) + 0.004;
+    amb_low = mix(amb_low, amb_low_day, dw);
     glow = sun_c * (0.14 * golden * day * mix(0.6, 1.0, 0.5 + 0.5 * cosl));
-    ground = vec3(0.22, 0.24, 0.20) * sun_c * (0.5 * max(ld.y, 0.1) * day * (1.0 - 0.7 * cs.rain));
+    ground = vec3(0.22, 0.24, 0.20) * sun_c * (0.5 * max(ld.y, 0.1) * day * (1.0 - 0.7 * cs.rain)) * dw;
   }
   float powder_k = 1.0 - smoothstep(0.6, 0.95, cosl);
   float lp_len = clamp(sl.y / max(ld.y, 0.15), 100.0, 520.0);
@@ -968,14 +1149,33 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     float sky_occ = mix(0.3, 1.0, exp(-0.3 * (od_up + 2.5 * od_ao)));
     vec3 amb = mix(amb_low, amb_top, pow(hf, 0.8)) * mix(cool, vec3(1.0), sky_occ * sky_occ) * (sky_occ * CLOUD_AMBIENT * 1.1 * base_k) +
                ground * ((1.0 - hf) * 0.6 * exp(-0.12 * od_up)) + glow * pow(1.0 - hf, 1.5);
-    if (!is_day) {
-      amb = max(amb, vec3(0.62, 0.74, 1.0) * ((luma(sky) + 0.004) * mix(0.15, 0.45, hf) * (1.0 - 0.45 * nkn)));
-      amb += sun_c * (1.0 - nkn * mix(0.9, 0.5, cs.rain)) * (CLOUD_MOON_AMBIENT * sky_occ + 0.6 * smoothstep(0.35, 1.0, hf) * sky_occ);
+    if (dw < 1.0) {
+#if CLOUD_NIGHT_LOOK > 0
+      float fl_k = mix(0.15, 0.45, hf) * (1.0 - 0.45 * nkn);
+      fl_k = mix(fl_k, max(fl_k, CN_FLOOR * mix(0.6, 1.0, hf) / 0.733), nkn * (1.0 - cs.rain));
+      vec3 fl_hue = mix(vec3(0.62, 0.74, 1.0), n_hue * 0.733, nkn * CN_TINT * (1.0 - 0.5 * cs.rain));
+      vec3 amb_n = max(amb, fl_hue * ((n_ref + 0.004) * fl_k));
+      amb_n += moon_c * (1.0 - nkn * mix(CN_CUT, 0.5, cs.rain)) * (CLOUD_MOON_AMBIENT * sky_occ + 0.6 * smoothstep(0.35, 1.0, hf) * sky_occ);
+#else
+      vec3 amb_n = max(amb, vec3(0.62, 0.74, 1.0) * ((luma(sky) + 0.004) * mix(0.15, 0.45, hf) * (1.0 - 0.45 * nkn)));
+      amb_n += moon_c * (1.0 - nkn * mix(0.9, 0.5, cs.rain)) * (CLOUD_MOON_AMBIENT * sky_occ + 0.6 * smoothstep(0.35, 1.0, hf) * sky_occ);
+#endif
+      amb = mix(amb_n, amb, dw);
     }
     amb *= mix(0.7, 1.5, thin) * (1.0 - 0.3 * cs.rain * (1.0 - hf)) * mix(mix(vec3(1.0), vec3(0.86, 0.94, 1.1), thin), vec3(1.0), smoothstep(0.0, 0.4, hf));
     amb *= 1.0 + CLOUD_STORM_COOL * cs.storm;
+#if CLOUD_NIGHT_LOOK > 0
+    float cn_k = nkn * (1.0 - dw) * (1.0 - cs.rain);
+    float rim_l = luma(rim);
+    rim *= cn_k > 0.0 ? mix(1.0, pow(1.0 + pow(rim_l / ((CN_EDGE - 1.0) * luma(amb) + 0.001), 2.0), -0.5), cn_k) : 1.0;
+#endif
     vec3 l = amb + sun_vis * (sun_c * ls * (CLOUD_LIGHT_GAIN * (1.0 + 0.8 * nk_lit)) + rim + deep);
+#if CLOUD_NIGHT_LOOK > 0
+    l = mix(l, vec3(luma(l) * 0.85), CLOUD_THICK_GREY * (1.0 - 0.7 * nkn * (1.0 - dw)) * saturate(d / CLOUD_SIGMA) * saturate(odl * 0.25));
+    l = mix(l, n_hue * luma(l), nkn * (1.0 - dw) * CN_TINT * (1.0 - cs.rain));
+#else
     l = mix(l, vec3(luma(l) * 0.85), CLOUD_THICK_GREY * saturate(d / CLOUD_SIGMA) * saturate(odl * 0.25));
+#endif
     acc += trans * (1.0 - tr) * l;
     if (hit_t == 0.0) {
       hit_t = t_here;
@@ -1010,9 +1210,9 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   float lm0 = mix(luma(rgb0), max(rgb0.r, max(rgb0.g, rgb0.b)), golden);
   rgb0 *= lm0 > 1.0 ? (1.0 + 0.9 * (1.0 - exp(-(lm0 - 1.0) / 0.9))) / lm0 : 1.0;
   float core = saturate(luma(rgb0) / (3.0 * luma(sky) + 0.02));
-  vec3 rgb = cloud_finish(rgb0, (hit_t > 0.0 ? hit_t : t0) * mix(0.55, 0.3, core), dir, sky, is_day, 1.0);
+  vec3 rgb = cloud_finish(rgb0, (hit_t > 0.0 ? hit_t : t0) * mix(0.55, 0.3, core), dir, sky, dw, 1.0);
   rgb *= 1.0 + 0.5 * cs.rain_k * (1.0 - smoothstep(0.02, 0.3, dir.y));
-  float fade_k = is_day ? 0.0 : nkn;
+  float fade_k = nkn * (1.0 - dw);
   float fade = smoothstep(-0.02, mix(0.02, 0.1, fade_k), dir.y) * (1.0 - smoothstep(mix(CLOUD_FADE_START, 0.55 * CLOUD_RANGE_END, fade_k), CLOUD_RANGE_END, hit_t));
   return vec4(rgb * a * fade, 1.0 - a * fade);
 }
@@ -1063,13 +1263,13 @@ vec4 cloud_cirrus(vec3 dir, vec3 sky) {
   }
   vec3 ld;
   vec3 sun_c;
-  bool is_day = cloud_light(ld, sun_c);
+  float dw = cloud_light(ld, sun_c);
   float sun_vis = smoothstep(-0.05, 0.18, ld.y);
   vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
   vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.85) * 0.9 + 0.004;
   float ph = 0.5 + 0.3 * min(fog_hg(dot(dir, ld), 0.4), 5.0);
   vec3 rgb = amb + sun_c * (sun_vis * ph * 0.55);
-  rgb = cloud_finish(rgb, min(t, 2500.0), dir, sky, is_day, 0.0);
+  rgb = cloud_finish(rgb, min(t, 2500.0), dir, sky, dw, 0.0);
   return vec4(rgb * a, 1.0 - a);
 }
 
@@ -1099,13 +1299,13 @@ vec4 cloud_alto(vec3 dir, vec3 sky) {
   }
   vec3 ld;
   vec3 sun_c;
-  bool is_day = cloud_light(ld, sun_c);
+  float dw = cloud_light(ld, sun_c);
   float sun_vis = smoothstep(-0.05, 0.18, ld.y);
   vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
   vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.9) * CLOUD_P_COOL * mix(0.95, 0.55, dd) + 0.004;
   float ph = 0.45 + 0.3 * min(fog_hg(dot(dir, ld), 0.5), 6.0);
   vec3 rgb = amb + sun_c * (sun_vis * ph * mix(0.7, 0.25, dd));
-  rgb = cloud_finish(rgb, min(t, 3000.0), dir, sky, is_day, 0.0);
+  rgb = cloud_finish(rgb, min(t, 3000.0), dir, sky, dw, 0.0);
   return vec4(rgb * a, 1.0 - a);
 }
 
@@ -1129,6 +1329,10 @@ vec4 cloud_layer(vec3 dir, vec3 sky) {
 #if !defined(CLOUDS_ACTIVE) || CLOUD_SHADOWS == 0
 float cloud_shadow_at(vec3 rel, float max_s) {
   return 1.0;
+}
+
+float cloud_shadow_opacity(vec3 rel) {
+  return 0.0;
 }
 
 float cloud_ground_shadow(vec3 rel) {

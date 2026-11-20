@@ -51,6 +51,16 @@
 
 #define DIMVOL_SOFT_CAP 0.6
 
+// Share of the blue noise offset applied to the emitter gather angles. Neighbouring texels then find the same emitters,
+// so a missed emitter is not a one texel dark dot that the upsample cannot average away.
+#if DIMVOL_SMOOTH == 2
+#define DIMVOL_GATHER_JIT 0.3
+#elif DIMVOL_SMOOTH == 1
+#define DIMVOL_GATHER_JIT 0.5
+#else
+#define DIMVOL_GATHER_JIT 1.0
+#endif
+
 float dimvol_depth_key(float view_z) {
   return min(view_z, DIMVOL_MAX_DIST);
 }
@@ -160,6 +170,31 @@ vec3 dimvol_upsample(ivec2 px) {
     return vec3(0.0);
   }
   ivec2 hs = textureSize(colortex10, 0);
+#if DIMVOL_SMOOTH > 0
+#if DIMVOL_SMOOTH == 2
+  const int TN = 4;
+  const float inv2s2 = 1.0 / (2.0 * 1.1 * 1.1);
+#else
+  const int TN = 3;
+  const float inv2s2 = 1.0 / (2.0 * 0.8 * 0.8);
+#endif
+  vec2 p = (vec2(px) + 0.5) / res * vec2(hs) - 0.5;
+  ivec2 i0 = TN == 3 ? ivec2(floor(p + 0.5)) - 1 : ivec2(floor(p)) - 1;
+  vec3 sum = vec3(0.0);
+  float wsum = 0.0;
+  for (int k = 0; k < TN * TN; k++) {
+    ivec2 o = ivec2(k % TN, k / TN);
+    vec2 dv = vec2(i0 + o) - p;
+    vec4 s = texelFetch(colortex10, clamp(i0 + o, ivec2(0), hs - 1), 0);
+    float bw = exp(-dot(dv, dv) * inv2s2);
+    float rel = min(abs(s.a - zf) / (0.03 * zf + 0.1), 8.0);
+    float w = bw * exp2(-rel * 3.0) + 0.002 * exp2(-rel);
+    float deep = min(zf / max(s.a, 1.0), 1.0);
+    sum += s.rgb * (w * deep * deep);
+    wsum += w;
+  }
+  return sum / wsum;
+#else
   vec2 jit = vec2(blue(px, frameCounter), blue(px + ivec2(113, 71), frameCounter)) - 0.5;
   vec2 p = (vec2(px) + 0.5) / res * vec2(hs) - 0.5 + jit * 0.9;
   ivec2 i0 = ivec2(floor(p));
@@ -177,6 +212,7 @@ vec3 dimvol_upsample(ivec2 px) {
     wsum += w;
   }
   return sum / wsum;
+#endif
 }
 
 #endif

@@ -12,6 +12,7 @@
 #if UNDERWATER_WINDOW == 2 && !defined(LOD_PATH)
 #include "/include/water_slope.glsl"
 #endif
+#include "/include/uw_map.glsl"
 
 // 1 inside the cone where light leaves the water (cos of the angle to the surface normal above about 0.66), 0 where
 // the surface mirrors the inside of the water.
@@ -84,7 +85,7 @@ vec2 uw_slope(vec2 wxz, float path, float dir_y) {
     float fp = water_footprint(path, dir_y);
     sl = water_slope_range(wxz, frameTimeCounter, fp, path, 2, 7);
     sl += water_ripple_slope(wxz, path, fp);
-    sl *= UNDERWATER_RIPPLE * mix(0.3, 1.0, smoothstep(0.0, 0.25, abs(dir_y - UW_CRIT)));
+    sl *= UNDERWATER_RIPPLE * mix(0.12, 1.0, smoothstep(0.0, 0.35, abs(dir_y - UW_CRIT)));
     sl /= max(1.0, length(sl) / 0.45);
   }
 #endif
@@ -189,12 +190,33 @@ vec3 uw_glare(vec3 rd) {
   return c * g * smoothstep(-0.05, 0.05, s.y) * (1.0 - 0.9 * rainStrength);
 }
 
+// Sky map sample for the window. The window compresses the sky radially near its rim (f is the sky angle in radians that
+// one pixel spans, along the elevation) and the map is a polar grid whose texels span up to 10 degrees at the zenith, so a
+// plain sample shows streaks along the elevation and a fan of spokes around the zenith. The B-spline center is averaged
+// with two bilinear taps along the elevation (spread by f) and two along the azimuth (spread by the local texel size).
+#ifdef SKYMAP_ACTIVE
+vec4 uw_map_sample(vec3 rd, float f) {
+  float hl = length(rd.xz);
+  vec2 h = hl > 0.0001 ? rd.xz / hl : vec2(1.0, 0.0);
+  vec3 te = vec3(rd.y * h.x, -hl, rd.y * h.y);
+  vec3 ta = vec3(-h.y, 0.0, h.x);
+  float hs = float(textureSize(colortex12, 0).x);
+  float tex = min(2.0 / (hs * 0.6 * max(hl, 0.02) * pow(max(rd.y, 0.02), -0.4)), 0.2);
+  float tau = min(0.5 * tex, 0.1);
+  float rad = max(min(f, 0.25) * 0.45, 0.6 * tau);
+  vec4 c = skymap_bspline(rd) * 0.3;
+  c += 0.2 * (skymap_bilinear4(skymap_uv(normalize(rd + te * rad))) + skymap_bilinear4(skymap_uv(normalize(rd - te * rad))));
+  c += 0.15 * (skymap_bilinear4(skymap_uv(normalize(rd + ta * tau))) + skymap_bilinear4(skymap_uv(normalize(rd - ta * tau))));
+  return c;
+}
+#endif
+
 // Sky seen through the surface along rd. The map holds sky and clouds (no sun while the camera is under water, see
 // deferred_skymap.glsl); the sun, the moon and the stars are analytic and the clouds dim them.
-vec3 uw_sky(vec3 rd) {
+vec3 uw_sky(vec3 rd, float f) {
 #ifdef SKYMAP_ACTIVE
-  vec4 m = skymap_bspline(rd);
-  float tr = saturate((m.a - 0.6) * 2.5);
+  vec4 m = uw_map_sample(rd, f);
+  float tr = saturate((m.a - 0.55) * 2.5);
   return m.rgb + (sun_disk(rd) + uw_glare(rd)) * tr;
 #else
   return sky_radiance(rd) + sun_disk(rd) + uw_glare(rd);
@@ -215,8 +237,97 @@ vec3 uw_sky_pixel(ivec2 px, vec3 dir) {
   if (dot(rd, rd) < 0.5) {
     return vec3(0.0);
   }
-  return uw_sky(normalize(rd)) * (UW_N * UW_N) * exp(-uw_extinction() * path);
+  vec3 rn = normalize(rd);
+  float pix = 2.0 / (gbufferProjection[1][1] * viewHeight);
+  float f = pix * UW_N * max(dot(dir, nw), 0.0) / max(dot(rn, nw), 0.04);
+  return uw_sky(rn, f) * (UW_N * UW_N) * exp(-uw_extinction() * path);
 }
+
+#ifdef UWMAP_ACTIVE
+#include "/include/noise.glsl"
+
+// What the mirror shows where no map data exists: the veil of the water column along the path eye to surface to a floor
+// guessed eight blocks below the surface, brighter along flat rays, plus a dark floor term that fades with the path. ry
+// is the downward component of the reflected ray.
+vec3 uw_mirror_analytic(float ry, float path) {
+  float s = min(8.0 / max(ry, 0.05), 120.0);
+  vec3 tx = exp(-uw_extinction() * (path + s));
+  vec3 sc = uw_scatter();
+  return sc * mix(1.25, 0.35, ry) * (1.0 - tx.g) + 0.9 * sc * tx;
+}
+
+#if DEBUG_VIEW == 34
+float uw_dbg_w = -1.0;
+vec3 uw_dbg_m = vec3(0.0);
+#endif
+
+// Mirror color of the water surface for a view ray dw (world, pointing up) that hits it after path blocks, from the
+// direction map. The reflected ray uses a calmed normal (35 percent of the ripple tilt); the full tilt only sets the blur
+// radius. One fixed point step moves the lookup to the direction under which the eye sees the floor point that the
+// reflected ray reaches (flat floor at the depth stored for the plain mirror direction). The color is absorbed over the
+// extra water path and blended with the analytic color by the map confidence, so there is no hard switch. Where the map has
+// no data at the stepped direction (it is near the horizon, which a camera that looked down never saw), the lookup moves to
+// the plain reflected direction.
+// It depends only on the reflected ray and the confidence, so it has no edge at the critical angle.
+vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
+  float h = path * dw.y;
+  vec3 nc = normalize(mix(vec3(0.0, 1.0, 0.0), nw, 0.35));
+  vec3 r = reflect(dw, -nc);
+  float ry = max(-r.y, 0.05);
+  vec3 ana = uw_mirror_analytic(ry, path);
+  if (wt <= 0.0) {
+    return ana;
+  }
+  vec2 uvr = uw_map_uv(r);
+  ivec2 hs = textureSize(colortex14, 0);
+  ivec2 p0 = ivec2(min(int(uvr.x * float(hs.x)), hs.x - 1), min(int(uvr.y * float(hs.y)), hs.y - 1));
+  float c0 = texelFetch(colortex14, p0, 0).a;
+  float fb = clamp(mix(6.0, texelFetch(colortex15, p0, 0).r, smoothstep(0.05, 0.4, c0)), 0.5, 64.0);
+  float fl = h + fb;
+  vec2 hz = dw.xz * path + r.xz * (fl / ry);
+  vec3 dd = vec3(hz.x, -fb, hz.y);
+  float len = length(dd);
+  vec2 uvd = uw_map_uv(dd / len);
+  ivec2 pd = ivec2(min(int(uvd.x * float(hs.x)), hs.x - 1), min(int(uvd.y * float(hs.y)), hs.y - 1));
+  float tp = smoothstep(0.05, 0.4, texelFetch(colortex14, pd, 0).a);
+  float dux = uvd.x - uvr.x;
+  vec2 uv0 = vec2(uvr.x + (dux - floor(dux + 0.5)) * tp, mix(uvr.y, uvd.y, tp));
+  len = mix(fb / ry, len, tp);
+
+  float slope = length(nw.xz) / max(nw.y, 0.2);
+  float rad = clamp(0.8 * slope, 0.05, 0.2);
+#if TAA_ENABLED
+  float phi = 6.2831853 * blue(px, frameCounter);
+  const int TAPS = 2;
+  const float TAP_STEP = 3.1415927;
+#else
+  float phi = 6.2831853 * blue(px, 0);
+  const int TAPS = 4;
+  const float TAP_STEP = 1.5707963;
+#endif
+  float cel = cos(mix(UW_MAP_EL0, UW_MAP_EL1, uv0.y));
+  float du = rad / (max(cel, 0.2) * 6.2831853);
+  float dv = 0.7 * rad / (UW_MAP_EL1 - UW_MAP_EL0);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < TAPS; i++) {
+    float a = phi + TAP_STEP * float(i);
+    acc += uw_map_bilinear(uv0 + vec2(-cos(a) * du, sin(a) * dv));
+  }
+  acc /= float(TAPS);
+  float conf = acc.a;
+  vec3 col = acc.rgb / max(acc.a, 0.0001);
+  float extra = max(path + fl / ry - len, 0.0);
+  vec3 sc = uw_scatter();
+  col = mix(sc, water_soft_luma(col, 0.7), exp(-water_extinction() * extra));
+  float w = smoothstep(0.02, 0.8, conf) * smoothstep(0.0, 0.04, uv0.y);
+  vec3 res = mix(ana, col, w);
+#if DEBUG_VIEW == 34
+  uw_dbg_w = w;
+  uw_dbg_m = res;
+#endif
+  return mix(ana, res, wt);
+}
+#endif
 #endif
 
 #if DIMENSION == 0 && WATER_QUALITY >= 1

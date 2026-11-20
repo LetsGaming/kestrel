@@ -66,6 +66,9 @@ uniform sampler2D depthtex1;
 #endif
 
 uniform sampler2D gtexture;
+#if defined(TRANS_REFLECT) && LITEMATICA_FIX
+#include "/include/atlas_nearest.glsl"
+#endif
 
 in vec2 v_uv;
 in vec2 v_lm;
@@ -101,7 +104,11 @@ void main() {
 #ifdef TRANS_SLOPE
   out_slope = vec4(0.0);
 #endif
+#if defined(TRANS_REFLECT) && LITEMATICA_FIX
+  vec4 tex4 = atlas_sample_nearest(gtexture, v_uv);
+#else
   vec4 tex4 = texture(gtexture, v_uv);
+#endif
   vec4 col = tex4 * v_color;
 #if HAND_DEBUG == 7 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
   col.a = 1.0;
@@ -213,11 +220,16 @@ void main() {
 #if WATER_FAR_TEXTURE
       float stat_k = water_static_fade(dist, dir.y);
       if (stat_k > 0.001) {
+#if WATER_FAR_SWELL_CHUNK
         sl += water_static_slope(wxz, fp, far_lost) * stat_k
 #if WATER_GLINT_STABLE
               * water_swell_keep(dist)
 #endif
               ;
+#else
+        // Only the lost energy is used, so the glint roughness stays as with the swell and the noise is dropped by the compiler.
+        water_static_slope(wxz, fp, far_lost);
+#endif
         far_lost *= stat_k;
       }
 #endif

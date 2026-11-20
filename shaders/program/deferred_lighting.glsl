@@ -315,6 +315,8 @@ void main() {
     col = vec3(lm.x, lm.y, 0.0);
 #elif DEBUG_VIEW == 25
     col = vec3(cloud_ground_shadow(rel));
+#elif DEBUG_VIEW == 31
+    col = vec3(1.0 - cloud_shadow_opacity(rel));
 #endif
   }
 #if DEBUG_VIEW == 24

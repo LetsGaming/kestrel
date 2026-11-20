@@ -116,9 +116,19 @@ vec3 exposure_floor(vec3 c) {
 #endif
 }
 
+// Fixed gain while the camera is under water. It is binary, so it steps once on entering the water. The step is small
+// (0.15 EV or 0.35 EV) and lands with the fog change of the same frame.
+float uw_exposure_lift() {
+#if UNDERWATER_VIS == 0
+  return 1.0;
+#else
+  return isEyeInWater == 1 ? exp2(UNDERWATER_VIS == 1 ? 0.15 : 0.35) : 1.0;
+#endif
+}
+
 // Scalar gain of the adaptive arm, or the fixed gain when the state is missing.
 float exposure_gain() {
-  float gain = GRADE_EXPOSURE * exp2(EXPOSURE_BIAS);
+  float gain = GRADE_EXPOSURE * exp2(EXPOSURE_BIAS) * uw_exposure_lift();
 #if EXPOSURE_MODE == 1
   vec4 s = exposure_state_read();
   if (s.a > 0.5) {
@@ -170,7 +180,7 @@ vec3 exposure_canary_view(ivec2 px) {
 #endif
 
 vec3 exposure_apply(vec3 c) {
-  float gain = GRADE_EXPOSURE * exp2(EXPOSURE_BIAS);
+  float gain = GRADE_EXPOSURE * exp2(EXPOSURE_BIAS) * uw_exposure_lift();
 #if EXPOSURE_MODE == 1
   vec4 s = exposure_state_read();
   if (s.a > 0.5) {

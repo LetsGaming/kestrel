@@ -71,6 +71,17 @@ float water_static_fade(float dist, float dir_y) {
   return (1.0 - water_far_k(dist)) * mix(0.35, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
 }
 
+// Weight of the swell on the Voxy water. With WATER_FAR_SWELL_CHUNK 0 the loaded chunk water has no swell, so the Voxy swell
+// fades in from 120 to 260 blocks and no step shows where the Voxy water begins (the chunk range is not known in the Voxy
+// pass).
+float water_lod_swell_in(float dist) {
+#if WATER_FAR_SWELL_CHUNK
+  return 1.0;
+#else
+  return smoothstep(120.0, 260.0, dist);
+#endif
+}
+
 #if WATER_GLINT_STABLE
 // Share of the swell tilt that stays at a distance: the swell tilt moves the sun glint lobe across the pixels, so beyond 110
 // blocks only half of it stays at 220. Both water passes use it, so the handover matches.

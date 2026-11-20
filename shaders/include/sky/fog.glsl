@@ -10,8 +10,30 @@ vec3 water_extinction() {
   return vec3(0.30, 0.09, 0.05) * WATER_CLARITY;
 }
 
+// Camera under water only. The surface seen from above keeps water_extinction().
+#if UNDERWATER_VIS == 1
+#define UW_EXT_SCALE 0.5
+#define UW_EXT_FIXED 0.5
+#define UW_NIGHT_FLOOR 0.22
+#define UW_NIGHT_SPAN 0.78
+#elif UNDERWATER_VIS == 2
+#define UW_EXT_SCALE 0.33
+#define UW_EXT_FIXED 0.0
+#define UW_NIGHT_FLOOR 0.30
+#define UW_NIGHT_SPAN 0.70
+#else
+#define UW_EXT_SCALE 1.0
+#define UW_EXT_FIXED 2.0
+#define UW_NIGHT_FLOOR 0.15
+#define UW_NIGHT_SPAN 0.85
+#endif
+
 vec3 uw_extinction() {
+#if UNDERWATER_VIS == 0
   return water_extinction();
+#else
+  return water_extinction() * UW_EXT_SCALE;
+#endif
 }
 
 vec3 water_transmittance(float path) {
@@ -30,7 +52,7 @@ float water_trans_scalar(vec3 t) {
 // Blue-green light that water scatters into the view.
 
 vec3 uw_scatter() {
-  return vec3(0.015, 0.085, 0.115) * (0.15 + 0.85 * day_factor());
+  return vec3(0.015, 0.085, 0.115) * (UW_NIGHT_FLOOR + UW_NIGHT_SPAN * day_factor());
 }
 
 vec3 fog_color_at(vec3 dir) {
@@ -122,7 +144,7 @@ vec3 fog_apply(vec3 color, vec3 pos, vec3 dir) {
   if (isEyeInWater == 1) {
     vec3 ext = uw_extinction();
     vec3 t = exp(-ext * dist);
-    return color * t * exp(-ext * 2.0) + uw_scatter() * (1.0 - t.g);
+    return color * t * exp(-ext * UW_EXT_FIXED) + uw_scatter() * (1.0 - t.g);
   }
 #if DIMENSION == -1 && NETHER_FOG_RANGE > 0
   float fog_end = float(NETHER_FOG_RANGE);
