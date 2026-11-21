@@ -11,6 +11,7 @@
 #include "/include/post/vl.glsl"
 #endif
 #include "/include/post/dimvol.glsl"
+#include "/include/post/nether.glsl"
 #include "/include/water_view.glsl"
 #include "/include/ssr.glsl"
 
@@ -74,12 +75,16 @@ vec3 uw_map_mirror_px(ivec2 px, vec4 t) {
   float wt = smoothstep(0.04, 0.1, t.a);
   vec3 m = wt > 0.0 ? uw_map_mirror(px, dw, uw_normal(dw, pc), pc, wt) : uw_mirror_analytic(max(dw.y, 0.05), pc);
   float off = (degrees(acos(clamp(dw.y, -1.0, 1.0))) - 48.6) / 4.0;
+#if UNDERWATER_WINDOW_FILTER
+  m += uw_scatter() * (3.0 * uw_rim(dw.y));
+#else
   m += uw_scatter() * (3.0 * exp(-off * off) * step(0.0, off));
+#endif
   return m * t.a;
 }
 #endif
 
-#if UNDERWATER_WINDOW == 2 && UNDERWATER_MIRROR == 2 && defined(SSR_ACTIVE)
+#if UNDERWATER_WINDOW == 2 && (UNDERWATER_MIRROR == 2 || UNDERWATER_MIRROR == 4) && defined(SSR_ACTIVE)
 // Water surface seen from below at px with layer color t: the mirror color in t is replaced by the screen space
 // reflection of the lake bed and walls where the march hits. The reflected light also crossed the wet path to the
 // surface, approximated by the eye to surface path; the scene color already holds the absorption from the eye. The hit
@@ -150,6 +155,9 @@ void main() {
     spx = water_refract_px(px, scene_tint);
   }
 #endif
+#ifdef NETHER_SHIMMER_ACTIVE
+  spx = nether_shimmer_px(spx);
+#endif
   vec3 scene = texelFetch(colortex0, spx, 0).rgb * scene_tint;
 #if DIMENSION == 0
   if (isEyeInWater == 1 && texelFetch(depthtex1, spx, 0).r >= 1.0) {
@@ -205,7 +213,7 @@ void main() {
   }
 #endif
 #endif
-#if UNDERWATER_WINDOW == 2 && UNDERWATER_MIRROR == 2 && defined(SSR_ACTIVE)
+#if UNDERWATER_WINDOW == 2 && (UNDERWATER_MIRROR == 2 || UNDERWATER_MIRROR == 4) && defined(SSR_ACTIVE)
   if (isEyeInWater == 1 && t.a > 0.02) {
     t.rgb = uw_ssr_mirror(spx, t);
   }
@@ -220,10 +228,29 @@ void main() {
     scene += dimvol_upsample(px);
   }
 #endif
+#ifdef NETHERVOL_ACTIVE
+  scene = nethervol_apply(scene, px);
+#endif
+#ifdef NETHER_EMBERS_ACTIVE
+  if (isEyeInWater == 0) {
+    vec2 res_e = vec2(viewWidth, viewHeight);
+    float d_e = texelFetch(depthtex1, px, 0).r;
+    vec3 rel_e = view_to_world_rel(view_pos_from_depth((vec2(px) + 0.5) / res_e, d_e >= 1.0 ? 1.0 : d_e));
+    scene += nether_embers(normalize(rel_e), d_e >= 1.0 ? 1.0e4 : length(rel_e));
+  }
+#endif
 #if defined(DIMVOL_ACTIVE) && (DEBUG_VIEW == 29 || DEBUG_VIEW == 30)
   scene = dimvol_upsample(px) * (DEBUG_VIEW == 29 ? 8.0 : 1.0);
   t.a = 0.0;
   t.rgb = vec3(0.0);
+#endif
+#if defined(NETHERVOL_ACTIVE) && (DEBUG_VIEW == 29 || DEBUG_VIEW == 30)
+  {
+    vec4 nv = nethervol_fetch(px);
+    scene = DEBUG_VIEW == 29 ? nv.rgb * 8.0 : vec3(nv.a);
+    t.a = 0.0;
+    t.rgb = vec3(0.0);
+  }
 #endif
   out_color = vec4(hdr_safe(scene * (1.0 - t.a) + t.rgb), 1.0);
 }

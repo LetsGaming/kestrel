@@ -137,7 +137,7 @@ void main() {
   c = texelFetch(depthtex1, px, 0).r >= 1.0 ? vec3(0.0, 0.0, 1.0) : texelFetch(colortex0, px, 0).rgb;
 #elif DEBUG_VIEW == 23
   c = flash_state_view(px);
-#elif DEBUG_VIEW == 24 || DEBUG_VIEW == 25 || DEBUG_VIEW == 29 || DEBUG_VIEW == 30 || DEBUG_VIEW == 31 || DEBUG_VIEW == 32 || DEBUG_VIEW == 33 || DEBUG_VIEW == 34 || DEBUG_VIEW == 35
+#elif DEBUG_VIEW == 24 || DEBUG_VIEW == 25 || DEBUG_VIEW == 29 || DEBUG_VIEW == 30 || DEBUG_VIEW == 31 || DEBUG_VIEW == 32 || DEBUG_VIEW == 33 || DEBUG_VIEW == 34 || DEBUG_VIEW == 35 || DEBUG_VIEW == 36 || DEBUG_VIEW == 37
   c = linear_to_display(saturate(texelFetch(colortex0, px, 0).rgb));
 #endif
   out_ldr = vec4(saturate(c), flags);

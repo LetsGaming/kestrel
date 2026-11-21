@@ -189,6 +189,10 @@ void main() {
 #if DIMENSION == 0
     sky = fog_sky(sky, dir);
 #endif
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
+    // Void and unloaded pixels take the haze of a far surface, so they match the terrain fogged next to them.
+    sky = nether_fog(sky, 256.0, dir);
+#endif
     col = sky + sun_disk(dir);
 #if DEBUG_VIEW == 15
     col = sun_disk(dir);
@@ -252,6 +256,9 @@ void main() {
     if ((flags & GB_FLAG_HAND) != 0) {
       rel = vec3(0.0);
     }
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
+    nether_heat = (flags & GB_FLAG_EMISSIVE) != 0 ? 1.0 : smoothstep(0.35, 0.95, lm.x);
+#endif
     col = fog_apply(col, rel, dir);
 #if DEBUG_VIEW == 1
     col = srgb_to_linear(albedo);
@@ -317,10 +324,15 @@ void main() {
     col = vec3(cloud_ground_shadow(rel));
 #elif DEBUG_VIEW == 31
     col = vec3(1.0 - cloud_shadow_opacity(rel));
+#elif DEBUG_VIEW == 37
+    col = vec3(0.8 * (1.0 - CLOUD_SHADOW_STRENGTH * cloud_shadow_opacity(rel)));
 #endif
   }
 #if DEBUG_VIEW == 24
   col = ambient_debug_panel(px);
+#endif
+#if DEBUG_VIEW == 36 && defined(CS_MAP_ON)
+  col = cloud_shadow_debug_map(uv);
 #endif
   out_color = vec4(hdr_safe(col), 1.0);
 }

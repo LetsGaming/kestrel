@@ -121,38 +121,24 @@ vec3 sky_ambient(vec3 n, float sky_lm) {
   return max(amb, vec3(0.004, 0.005, 0.007));
 }
 
-#if DIMENSION == -1 && NETHER_AMBIENT >= 1
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
 // Retints finished ambient by luma only, so face_shade and the hemisphere term inside sky_ambient are not counted twice.
-// Surfaces near block light (lava, glowstone) take a warm tone, far surfaces a darker cool one. Faces turned down lean warm.
-vec3 nether_two_tone(vec3 amb, float block_lm, float ny) {
+// Surfaces near block light (lava, glowstone) take a warm tone, far surfaces a darker cool one. Undersides and sides near
+// light get a warm bounce (squared, so only real undersides get much). wy is the world height of the surface.
+vec3 nether_ambient(vec3 amb, float block_lm, vec3 n, float wy) {
   float near_k = smoothstep(0.1, 0.8, block_lm);
   vec3 warm = vec3(1.0, 0.42, 0.16);
   vec3 cool = vec3(0.60, 0.80, 1.10);
   warm /= luma(warm);
   cool /= luma(cool);
-  float warm_k = saturate(near_k + 0.25 * max(-ny, 0.0));
-  vec3 tone = mix(cool, warm, warm_k);
-  float l = luma(amb);
-  vec3 tinted = tone * (l * mix(0.7, 1.0, near_k));
-  return mix(amb, tinted, 0.6);
-}
-#endif
-
-#if DIMENSION == -1 && NETHER_AMBIENT == 2
-// Two tone ambient plus lava bounce. Down and side faces near block light take a warm bounce (squared, so only real
-// undersides get much). Toward y 100 the lit ambient loses blue and green faster than red; far ceilings (no block
-// light) stay cool. wy is the world height of the surface.
-vec3 nether_ambient_v2(vec3 amb, float block_lm, vec3 n, float wy) {
-  float near_k = smoothstep(0.1, 0.8, block_lm);
+  vec3 tone = mix(cool, warm, saturate(near_k + 0.25 * max(-n.y, 0.0)));
+  vec3 res = mix(amb, tone * (luma(amb) * mix(0.7, 1.0, near_k)), 0.6);
   float q = max(-n.y, 0.0) + 0.5 * sqrt(max(1.0 - n.y * n.y, 0.0));
-  float under = q * q;
   float hf = saturate((wy - 32.0) / 68.0);
-  vec3 lit_amb = nether_two_tone(amb, block_lm, n.y) * mix(vec3(1.0), vec3(1.0, 0.82, 0.62), hf * near_k);
-  return lit_amb + vec3(1.0, 0.36, 0.10) * (0.05 * under * near_k);
+  res *= mix(vec3(1.0), vec3(1.0, 0.82, 0.62), hf * near_k);
+  return res + vec3(1.0, 0.36, 0.10) * (0.05 * q * q * near_k);
 }
-#endif
 
-#if DIMENSION == -1 && NETHER_DARK_FLOOR
 // Lowest allowed lit color: a cool tint pulled halfway toward the biome fog hue, at a linear luma of 0.0022.
 vec3 nether_floor_color() {
   vec3 f = sky_radiance(vec3(0.0, 0.0, 1.0));

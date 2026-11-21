@@ -68,7 +68,11 @@ vec2 water_static_slope(vec2 wp, float fp, out float lost) {
 // Weight of the fixed swell: 0 up to 40 blocks, 1 from 110 (the animated waves fade out over the same range), lower at
 // grazing angles where the slope would only sparkle.
 float water_static_fade(float dist, float dir_y) {
+#if WATER_GRAZING_FIX >= 2
+  return (1.0 - water_far_k(dist)) * mix(0.15, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
+#else
   return (1.0 - water_far_k(dist)) * mix(0.35, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
+#endif
 }
 
 // Weight of the swell on the Voxy water. With WATER_FAR_SWELL_CHUNK 0 the loaded chunk water has no swell, so the Voxy swell
@@ -77,6 +81,10 @@ float water_static_fade(float dist, float dir_y) {
 float water_lod_swell_in(float dist) {
 #if WATER_FAR_SWELL_CHUNK
   return 1.0;
+#elif WATER_HANDOVER_FIX >= 2
+  return 0.0;
+#elif WATER_HANDOVER_FIX == 1
+  return smoothstep(260.0, 700.0, dist);
 #else
   return smoothstep(120.0, 260.0, dist);
 #endif
@@ -129,7 +137,11 @@ float water_lod_k_eff(float dist) {
 // Wave strength factor from the view: waves fade to flat with the distance and, down to 45 percent, at grazing
 // angles, where the sharp crests would only sparkle.
 float water_wave_fade(float dist, float dir_y) {
+#if WATER_GRAZING_FIX >= 2
+  return water_far_k(dist) * mix(0.2, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
+#else
   return water_far_k(dist) * mix(0.45, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
+#endif
 }
 
 #endif
@@ -191,7 +203,11 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
                  float rough_floor, out float alpha, out float sky_w) {
   float ndv = max(dot(n, -dir), 0.02);
   // Fresnel from a cosine half way to the flat normal: at grazing angles the wave normal would make it flicker.
+#if WATER_GRAZING_FIX >= 1
+  float ndv_f = mix(max(dot(n_geo, -dir), 0.02), ndv, 0.5 * smoothstep(0.02, 0.12, abs(dir.y)));
+#else
   float ndv_f = mix(max(dot(n_geo, -dir), 0.02), ndv, 0.5);
+#endif
   float fres = max(water_schlick(ndv_f), 0.02 + 0.12 * rainStrength) * shore;
 
   vec3 trans = water_transmittance(thick);
@@ -271,8 +287,13 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
     float dd_ref = nh_ref * nh_ref * (a2_ref - 1.0) + 1.0;
     float ndv_ref = max(dot(n_geo, -dir), 0.1);
     float spec_ref = water_soft_cap(a2_ref / (3.14159265 * dd_ref * dd_ref) * fh / (4.0 * ndv_ref), 3.0);
+#if WATER_GRAZING_FIX >= 2
+    float cap_k = smoothstep(40.0, 100.0, length(rel));
+    spec = mix(spec, water_soft_cap(spec, 1.15 * spec_ref + 0.01), cap_k);
+#else
     float cap_k = smoothstep(80.0, 140.0, length(rel));
     spec = mix(spec, water_soft_cap(spec, 1.5 * spec_ref + 0.01), cap_k);
+#endif
   }
 #endif
 #if defined(LOD_PATH) && LODW_STABLE
@@ -287,7 +308,11 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   if (glint_k > 0.004) {
     sun_vis = shadow_visibility(rel, n_geo, l, lm.y, flags);
     if (sun_vis > 0.02 && rainStrength < 1.0 && sun_dir_world().y > CS_SUN_A) {
+#if WATER_HANDOVER_FIX
+      sun_vis *= mix(cloud_ground_shadow(rel), 1.0, water_lod_k_eff(length(rel)));
+#else
       sun_vis *= cloud_ground_shadow(rel);
+#endif
     }
   }
 #endif

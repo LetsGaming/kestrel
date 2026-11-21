@@ -26,7 +26,7 @@ float uw_caustic_pattern(vec2 p, float t) {
 float uw_caustic_gain(vec2 wxz, float sky_lm) {
   float depth = (1.0 - sky_lm) * 15.0;
   vec3 s = sun_dir_world();
-  float k = 0.55 * smoothstep(0.4, 1.5, depth) * (1.0 - smoothstep(8.0, 13.0, depth)) * smoothstep(0.1, 0.35, s.y) * (1.0 - rainStrength);
+  float k = 0.55 * UNDERWATER_CAUSTIC_GAIN * smoothstep(0.4, 1.5, depth) * (1.0 - smoothstep(8.0, 13.0, depth)) * smoothstep(0.1, 0.35, s.y) * (1.0 - rainStrength);
   if (k <= 0.0) {
     return 1.0;
   }

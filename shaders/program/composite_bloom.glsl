@@ -20,7 +20,7 @@ uniform sampler2D colortex11;
 // BLOOM_PASS 1: colortex0 to colortex6. 2: colortex6 to colortex7. 3: colortex7 to colortex8 (quality 2 only).
 void main() {
   out_level = vec4(0.0);
-  if (BLOOM_INTENSITY <= 0.0) {
+  if (BLOOM_I <= 0.0) {
     discard;
   }
 #if BLOOM_PASS == 1
@@ -32,7 +32,7 @@ void main() {
     bloom_water_k += step(0.01, texelFetch(colortex11, ivec2(wq + vec2(i & 1, i >> 1) * 2.0 * float(BLOOM_RATIO_1) - float(BLOOM_RATIO_1)), 0).r) * 0.25;
   }
 #endif
-#if DIMENSION == -1 && NETHER_BLOOM_MOLTEN == 2
+#ifdef NETHER_HAZE_BLOOM
   bloom_set_distance(gl_FragCoord.xy, float(BLOOM_RATIO_1));
 #endif
   out_level = vec4(hdr_safe(bloom_down(colortex0,gl_FragCoord.xy, BLOOM_RATIO_1, gain)), 1.0);

@@ -94,10 +94,8 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
     amb += bounce * ((1.0 - 0.8 * rainStrength) * day_factor());
   }
 #endif
-#if DIMENSION == -1 && NETHER_AMBIENT == 1
-  amb = nether_two_tone(amb, lm.x, n_world.y);
-#elif DIMENSION == -1 && NETHER_AMBIENT == 2
-  amb = nether_ambient_v2(amb, lm.x, n_world, cameraPosition.y + rel.y);
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
+  amb = nether_ambient(amb, lm.x, n_world, cameraPosition.y + rel.y);
 #endif
 #if SHADE_TINT > 0 && DIMENSION == 0
   // Cool, luma neutral tint on ambient light where the sun does not reach, only under open sky and by day.
@@ -106,11 +104,14 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
 #endif
   vec3 blk = block_light(lm.x, n_world, rel, flags) * ao_block_term(ssao);
   vec3 lit = albedo * (direct + amb + blk);
-#if DIMENSION == -1 && NETHER_DARK_FLOOR
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
   lit = max(lit, nether_floor_color());
 #endif
   if ((flags & GB_FLAG_EMISSIVE) != 0) {
     lit += albedo;
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
+    lit += albedo * albedo * 1.6;
+#endif
 #if EMITTER_GLOW > 0
     if ((flags & GB_FLAG_EMITTER) != 0) {
       lit += albedo * EMITTER_GAIN;

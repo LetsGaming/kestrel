@@ -646,6 +646,15 @@ float cloud_shadow_opacity(vec3 rel) {
   return op * below * edge;
 }
 
+#if DEBUG_VIEW == 36
+// The whole map over the screen with the lookup's texel convention (u to the first index, v to the second). Red is
+// 1 - exp(-tau), green is the coverage, blue is 1 where the texel is exactly zero in both channels.
+vec3 cloud_shadow_debug_map(vec2 uv) {
+  vec2 m = texelFetch(colortex13, clamp(ivec2(uv * CSM_SIZE), ivec2(0), ivec2(int(CSM_SIZE) - 1)), 0).rg;
+  return vec3(1.0 - exp(-m.x), m.y, (m.x == 0.0 && m.y == 0.0) ? 1.0 : 0.0);
+}
+#endif
+
 // Share of the sun that passes the cloud layer above the point at camera relative position rel (1 means no shadow).
 // max_s is the strongest shadow. No shadow at a low sun or in rain.
 float cloud_shadow_at(vec3 rel, float max_s) {

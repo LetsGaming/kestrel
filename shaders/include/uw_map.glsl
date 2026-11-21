@@ -6,10 +6,10 @@
 // Underwater direction map (UNDERWATER_MIRROR 3). The mirror zone around the sky window shows the water column in
 // directions below the horizon, which are off screen when the camera looks up. The pass deferred5 keeps a map of the
 // shaded scene by world direction, so what the camera saw a moment ago can still be mirrored.
-// Layout (size.buffer.colortex14 and colortex15, fixed 256 by 64): u is the azimuth of the direction, v the elevation from
+// Layout (size.buffer.colortex14 and colortex15, 256 by 64, or 512 by 128 with UNDERWATER_MAP_RES 512): u is the azimuth of the direction, v the elevation from
 // UW_MAP_EL0 to UW_MAP_EL1. colortex14 holds the scene color (rgb, fog from the eye included) and the confidence (a).
 // colortex15 holds the hit depth below the eye in blocks (r).
-#if UNDERWATER_WINDOW == 2 && UNDERWATER_MIRROR == 3 && DIMENSION == 0 && !defined(LOD_PATH)
+#if UNDERWATER_WINDOW == 2 && UNDERWATER_MIRROR >= 3 && DIMENSION == 0 && !defined(LOD_PATH)
 #define UWMAP_ACTIVE 1
 
 const float UW_MAP_EL0 = -1.0471976;
@@ -45,7 +45,9 @@ vec4 uw_map_bilinear(vec2 uv) {
   vec2 pf = uv * vec2(hs) - 0.5;
   ivec2 b0 = ivec2(floor(pf));
   vec2 f = pf - vec2(b0);
+#if !UNDERWATER_MAP_SMOOTH
   f = f * f * (3.0 - 2.0 * f);
+#endif
   int x0 = (b0.x % hs.x + hs.x) % hs.x;
   int x1 = (x0 + 1) % hs.x;
   int y0 = clamp(b0.y, 0, hs.y - 1);
@@ -59,6 +61,27 @@ vec4 uw_map_bilinear(vec2 uv) {
   c.rgb *= c.a;
   d.rgb *= d.a;
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Bilinear hit depth (x) and confidence (y) at uv. The depth is averaged with the confidence as the weight, so texels
+// without data do not pull it. A nearest read of the depth jumps at every texel border and the mirror lookup direction
+// follows it.
+vec2 uw_map_dc(vec2 uv) {
+  ivec2 hs = textureSize(colortex14, 0);
+  vec2 pf = uv * vec2(hs) - 0.5;
+  ivec2 b0 = ivec2(floor(pf));
+  vec2 f = pf - vec2(b0);
+  int x0 = (b0.x % hs.x + hs.x) % hs.x;
+  int x1 = (x0 + 1) % hs.x;
+  int y0 = clamp(b0.y, 0, hs.y - 1);
+  int y1 = clamp(b0.y + 1, 0, hs.y - 1);
+  vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+  vec4 cf = vec4(texelFetch(colortex14, ivec2(x0, y0), 0).a, texelFetch(colortex14, ivec2(x1, y0), 0).a,
+                 texelFetch(colortex14, ivec2(x0, y1), 0).a, texelFetch(colortex14, ivec2(x1, y1), 0).a);
+  vec4 dp = vec4(texelFetch(colortex15, ivec2(x0, y0), 0).r, texelFetch(colortex15, ivec2(x1, y0), 0).r,
+                 texelFetch(colortex15, ivec2(x0, y1), 0).r, texelFetch(colortex15, ivec2(x1, y1), 0).r);
+  vec4 wc = w * cf;
+  return vec2(dot(wc, dp) / max(wc.x + wc.y + wc.z + wc.w, 0.0001), dot(w, cf));
 }
 #endif
 #endif

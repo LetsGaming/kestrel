@@ -5,6 +5,6 @@
 /* RENDERTARGETS: 13 */
 /*
 const int colortex13Format = RG16F;
+const bool colortex13Clear = false;
 */
-/* const bool colortex13Clear = false; */
 #include "/program/prepare_cloudmap.glsl"

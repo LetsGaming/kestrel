@@ -19,6 +19,8 @@ uniform float rainStrength;
 uniform float wetness;
 uniform float thunderStrength;
 uniform float kLightning;
+uniform float uwSky;
+uniform float uwExit;
 uniform float near;
 uniform float far;
 uniform float viewWidth;

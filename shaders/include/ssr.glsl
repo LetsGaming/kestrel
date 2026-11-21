@@ -268,6 +268,9 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   float cg = 0.0;
   vec3 hit = vec3(0.0);
   float fade = far_fade(dist, 90.0, 220.0) * lod_w;
+#if WATER_GRAZING_FIX >= 2
+  fade *= smoothstep(0.01, 0.04, abs(dw.y));
+#endif
   float rk = 1.0 - smoothstep(0.2, 0.5, rough);
   if (fade > 0.001 && rk > 0.001) {
 #if TAA_ENABLED

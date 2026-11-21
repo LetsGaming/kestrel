@@ -2,4 +2,4 @@
 #define DIMENSION -1
 #define STAGE_VERTEX
 #define PASS_SCREEN
-#include "/program/deferred_dimvol.glsl"
+#include "/program/deferred_nethervol.glsl"

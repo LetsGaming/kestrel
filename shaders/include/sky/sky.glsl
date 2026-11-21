@@ -73,38 +73,52 @@ float moon_phase_scale() {
   return mix(0.6, 1.0, moon_illumination());
 }
 
-#if DIMENSION == -1 && NETHER_FOG_COLOR == 1
-#define NETHER_FOG_LUMA_FLOOR 0.015
-
-// fogColor arrives display encoded. Dark biomes (basalt, soul sand) are lifted to a luma floor with their hue kept.
-vec3 nether_fog_linear() {
+#if DIMENSION == -1
+// fogColor arrives display encoded. Tier 0 keeps the biome color and lifts dark biomes to a luma floor.
+vec3 nether_fog_flat() {
   vec3 c = srgb_to_linear(fogColor);
-  float gain = min(NETHER_FOG_LUMA_FLOOR / max(luma(c), 0.0001), 8.0);
+  float gain = min(0.015 / max(luma(c), 0.0001), 8.0);
   return c * max(gain, 1.0);
 }
-#endif
 
-#if DIMENSION == -1 && NETHER_FOG_COLOR == 2
-// fogColor arrives display encoded. Keeps 70 percent of the saturation, maps luma by an affine curve that lifts every
-// biome (0.03 + 1.6 luma, so a bright biome stays near the old brightness), and pulls the haze toward a luma matched
-// orange below y 90, up to 35 percent at y 30.
-vec3 nether_fog_linear() {
+#if NETHER_ATMOSPHERE >= 1
+// Biome palette for the haze. fogColor already blends the biomes, so no biome uniform is needed (and Voxy has none).
+// Keeps 70 percent of the saturation and maps luma by a compressing curve: wastes about 0.04, soul sand valley 0.07,
+// basalt deltas 0.12. Biomes whose fog is not red-led (soul sand, basalt, warped) are tilted 30 percent toward the
+// ember hue at equal luma, so the haze has no teal or purple cast.
+vec3 nether_palette() {
   vec3 c = srgb_to_linear(fogColor);
   float l = max(luma(c), 0.0001);
   c = mix(vec3(l), c, 0.70);
-  float target_l = 0.03 + 1.6 * l;
-  c *= target_l / l;
-  float warm = 0.35 * smoothstep(90.0, 30.0, cameraPosition.y);
-  return mix(c, vec3(1.508, 0.905, 0.452) * target_l, warm);
+  float cold = 1.0 - saturate((c.r / max(max(c.g, c.b), 0.0001) - 1.0) * 2.0);
+  c = mix(c, vec3(1.508, 0.905, 0.452) * luma(c), 0.3 * cold);
+  return c * ((0.028 + 1.2 * l / (1.0 + 5.0 * l)) / l);
 }
+
+// Luma matched orange of the lava lit air.
+vec3 nether_warm() {
+  return vec3(1.508, 0.905, 0.452) * luma(nether_palette()) * 1.25;
+}
+
+// Mean height of a ray of length dist, clamped to the Nether column. Sky pixels use dist 192.
+float nether_ray_y(float dy, float dist) {
+  return clamp(cameraPosition.y + dy * min(dist, 96.0) * 0.5, 0.0, 128.0);
+}
+
+// Air colour of the far field along dir: cool palette high up, warm toward the lava level.
+vec3 nether_air_color(vec3 dir, float dist) {
+  float ym = nether_ray_y(dir.y, dist);
+  return mix(nether_palette(), nether_warm(), 0.45 * smoothstep(95.0, 28.0, ym));
+}
+#endif
 #endif
 
 vec3 sky_radiance(vec3 d) {
 #if DIMENSION == -1
-#if NETHER_FOG_COLOR >= 1
-  return nether_fog_linear();
+#if NETHER_ATMOSPHERE >= 1
+  return nether_air_color(d, 192.0);
 #else
-  return fogColor * 0.6;
+  return nether_fog_flat();
 #endif
 #elif DIMENSION == 1
   float e = clamp(d.y, 0.0, 1.0);

@@ -23,9 +23,14 @@ float uw_window(float c) {
 #if UNDERWATER_WINDOW > 0
 const float UW_CRIT = 0.6612;
 
-// Weight of the window: 0.5 at the critical angle, about one degree wide.
+// Weight of the window: 0.5 at the critical angle, about one degree wide (about three with UNDERWATER_WINDOW_FILTER).
+#if UNDERWATER_WINDOW_FILTER
+#define UW_EDGE_HALF 0.02
+#else
+#define UW_EDGE_HALF 0.007
+#endif
 float uw_window_edge(float c) {
-  return smoothstep(UW_CRIT - 0.007, UW_CRIT + 0.007, c);
+  return smoothstep(UW_CRIT - UW_EDGE_HALF, UW_CRIT + UW_EDGE_HALF, c);
 }
 
 // The view direction tilted by a small analytic wave slope that depends only on the direction and the time. The sky
@@ -110,6 +115,15 @@ vec3 uw_ambient(float ry, float h) {
 #endif
 }
 
+#if UNDERWATER_WINDOW_FILTER
+// Bright band of the water surface seen from below around the critical angle, where the reflectance reaches 1 and the
+// surface shows the lit water column at grazing incidence. cy is the view direction y (the cosine to the surface normal).
+float uw_rim(float cy) {
+  float off = (degrees(acos(clamp(cy, -1.0, 1.0))) - 48.4) / 3.5;
+  return exp(-off * off);
+}
+#endif
+
 // What the surface mirrors for a view ray dir that hits it after path blocks.
 vec3 uw_mirror(vec3 dir, vec3 nw, float path) {
   return uw_ambient(reflect(dir, -nw).y, path * dir.y);
@@ -121,7 +135,12 @@ vec4 uw_surface_below_phys(vec3 dir, float dist) {
   float d = max(dist, 0.25);
   vec3 nw = uw_normal(dir, d);
   float f = 1.0 - uw_transmission(max(dot(dir, nw), 0.0));
+#if UNDERWATER_WINDOW_FILTER
+  vec3 m = uw_mirror(dir, nw, d) + uw_scatter() * (3.0 * uw_rim(dir.y));
+  return vec4(m * f, f);
+#else
   return vec4(uw_mirror(dir, nw, d) * f, f);
+#endif
 }
 #endif
 
@@ -207,6 +226,10 @@ vec4 uw_map_sample(vec3 rd, float f) {
   vec4 c = skymap_bspline(rd) * 0.3;
   c += 0.2 * (skymap_bilinear4(skymap_uv(normalize(rd + te * rad))) + skymap_bilinear4(skymap_uv(normalize(rd - te * rad))));
   c += 0.15 * (skymap_bilinear4(skymap_uv(normalize(rd + ta * tau))) + skymap_bilinear4(skymap_uv(normalize(rd - ta * tau))));
+#if UNDERWATER_WINDOW_FILTER
+  c = c * 0.5 + 0.125 * (skymap_bilinear4(skymap_uv(normalize(rd + te * (0.5 * rad)))) + skymap_bilinear4(skymap_uv(normalize(rd - te * (0.5 * rad))))
+                       + skymap_bilinear4(skymap_uv(normalize(rd + ta * (0.5 * tau)))) + skymap_bilinear4(skymap_uv(normalize(rd - ta * (0.5 * tau)))));
+#endif
   return c;
 }
 #endif
@@ -235,7 +258,11 @@ vec3 uw_sky_pixel(ivec2 px, vec3 dir) {
   vec3 nw = uw_normal(dir, path);
   vec3 rd = refract(dir, -nw, UW_N);
   if (dot(rd, rd) < 0.5) {
+#if UNDERWATER_WINDOW_FILTER
+    return uw_ambient(dir.y, 2.0);
+#else
     return vec3(0.0);
+#endif
   }
   vec3 rn = normalize(rd);
   float pix = 2.0 / (gbufferProjection[1][1] * viewHeight);
@@ -280,22 +307,35 @@ vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
   }
   vec2 uvr = uw_map_uv(r);
   ivec2 hs = textureSize(colortex14, 0);
+#if UNDERWATER_WINDOW_FILTER
+  vec2 dc0 = uw_map_dc(uvr);
+  float c0 = dc0.y;
+  float fb = clamp(mix(6.0, dc0.x, smoothstep(0.05, 0.4, c0)), 0.5, 64.0);
+#else
   ivec2 p0 = ivec2(min(int(uvr.x * float(hs.x)), hs.x - 1), min(int(uvr.y * float(hs.y)), hs.y - 1));
   float c0 = texelFetch(colortex14, p0, 0).a;
   float fb = clamp(mix(6.0, texelFetch(colortex15, p0, 0).r, smoothstep(0.05, 0.4, c0)), 0.5, 64.0);
+#endif
   float fl = h + fb;
   vec2 hz = dw.xz * path + r.xz * (fl / ry);
   vec3 dd = vec3(hz.x, -fb, hz.y);
   float len = length(dd);
   vec2 uvd = uw_map_uv(dd / len);
+#if UNDERWATER_WINDOW_FILTER
+  float tp = smoothstep(0.05, 0.4, uw_map_dc(uvd).y);
+#else
   ivec2 pd = ivec2(min(int(uvd.x * float(hs.x)), hs.x - 1), min(int(uvd.y * float(hs.y)), hs.y - 1));
   float tp = smoothstep(0.05, 0.4, texelFetch(colortex14, pd, 0).a);
+#endif
   float dux = uvd.x - uvr.x;
   vec2 uv0 = vec2(uvr.x + (dux - floor(dux + 0.5)) * tp, mix(uvr.y, uvd.y, tp));
   len = mix(fb / ry, len, tp);
 
   float slope = length(nw.xz) / max(nw.y, 0.2);
   float rad = clamp(0.8 * slope, 0.05, 0.2);
+#if UNDERWATER_MAP_SMOOTH
+  rad = max(rad, 0.16 * 4.0 * c0 * (1.0 - c0));
+#endif
 #if TAA_ENABLED
   float phi = 6.2831853 * blue(px, frameCounter);
   const int TAPS = 2;
@@ -316,9 +356,24 @@ vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
   acc /= float(TAPS);
   float conf = acc.a;
   vec3 col = acc.rgb / max(acc.a, 0.0001);
+#if UNDERWATER_MAP_SMOOTH
+  {
+    float du2 = 0.3 / (max(cel, 0.2) * 6.2831853);
+    float dv2 = 0.7 * 0.3 / (UW_MAP_EL1 - UW_MAP_EL0);
+    vec4 co = vec4(0.0);
+    for (int i = 0; i < 3; i++) {
+      float a = phi + 2.0943951 * float(i);
+      co += uw_map_bilinear(uv0 + vec2(-cos(a) * du2, sin(a) * dv2));
+    }
+    co /= 3.0;
+    vec3 ccol = co.rgb / max(co.a, 0.0001);
+    col = mix(ccol, col, smoothstep(0.05, 0.5, conf));
+    conf = max(conf, co.a * 0.7);
+  }
+#endif
   float extra = max(path + fl / ry - len, 0.0);
   vec3 sc = uw_scatter();
-  col = mix(sc, water_soft_luma(col, 0.7), exp(-water_extinction() * extra));
+  col = mix(sc, water_soft_luma(col, 0.7), exp(-uw_path_extinction() * extra));
   float w = smoothstep(0.02, 0.8, conf) * smoothstep(0.0, 0.04, uv0.y);
   vec3 res = mix(ana, col, w);
 #if DEBUG_VIEW == 34

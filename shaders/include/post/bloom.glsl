@@ -25,12 +25,30 @@ uniform sampler2D colortex8;
 #define BLOOM_W2 0.0
 #endif
 
-// Soft knee in exposed units: only light above about 1.0 glows, so ordinary sunlit surfaces never bloom.
-#if DIMENSION == -1
-#define BLOOM_KNEE_START NETHER_BLOOM_KNEE
+// Nether tier 2: bloom as haze. Wider mips carry more of the weight, the gain grows with distance, and the effective
+// intensity has a floor so LOW and LEAN (bloom off) still get the lava glow in the air.
+#if DIMENSION == -1 && NETHER_ATMOSPHERE >= 2
+#define NETHER_HAZE_BLOOM 1
+#undef BLOOM_W0
+#undef BLOOM_W1
+#undef BLOOM_W2
+#if BLOOM_LEVELS == 3
+#define BLOOM_W0 0.20
+#define BLOOM_W1 0.40
+#define BLOOM_W2 0.40
 #else
-#define BLOOM_KNEE_START 1.0
+#define BLOOM_W0 0.35
+#define BLOOM_W1 0.65
+#define BLOOM_W2 0.0
 #endif
+#define BLOOM_I (max(BLOOM_INTENSITY, 0.45) * 2.2 * NETHER_INTENSITY)
+#define BLOOM_TINT vec3(1.0, 0.74, 0.48)
+#else
+#define BLOOM_I BLOOM_INTENSITY
+#endif
+
+// Soft knee in exposed units: only light above about 1.0 glows, so ordinary sunlit surfaces never bloom.
+#define BLOOM_KNEE_START 1.0
 #define BLOOM_KNEE_WIDTH 0.5
 #define BLOOM_FIREFLY_CAP 24.0
 #if EMITTER_GLOW == 2
@@ -52,10 +70,10 @@ uniform sampler2D colortex8;
 float bloom_water_k = 0.0;
 #define BLOOM_WATER_CAP 2.0
 
-// Nether, NETHER_BLOOM_MOLTEN 2: 0 near, 1 beyond about 160 blocks, and 0 on void pixels. Set once per output texel by the first pass.
+// Nether tier 2: 0 near, 1 beyond about 160 blocks, and 0 on void pixels. Set once per output texel by the first pass.
 float bloom_dist_k = 0.0;
 
-#if defined(PASS_SCREEN) && DIMENSION == -1 && NETHER_BLOOM_MOLTEN == 2
+#if defined(PASS_SCREEN) && defined(NETHER_HAZE_BLOOM)
 void bloom_set_distance(vec2 frag, float ratio) {
   vec2 uv = (frag * ratio) / vec2(viewWidth, viewHeight);
   float d = texture(depthtex0, uv).r;
@@ -78,11 +96,17 @@ vec3 bloom_prefilter(vec3 c) {
     c *= BLOOM_FIREFLY_CAP / br;
     br = BLOOM_FIREFLY_CAP;
   }
-#if DIMENSION == -1 && NETHER_BLOOM_MOLTEN > 0
+#ifdef NETHER_HAZE_BLOOM
+  // Far peaks are capped: animated lava flickers most where it is small and far, and the cap keeps that out of the halo.
+  float peak_cap = mix(BLOOM_FIREFLY_CAP, 5.0, bloom_dist_k);
+  if (br > peak_cap) {
+    c *= peak_cap / br;
+    br = peak_cap;
+  }
   // Molten hue (red over green over blue) starts to glow at 70 percent of the knee, so lava glows and lava lit rock does not.
   float gr = c.g + 0.02;
   float molten = smoothstep(1.1, 1.6, c.r / gr) * (1.0 - smoothstep(0.85, 1.0, c.b / gr));
-  float knee = BLOOM_KNEE_START * mix(1.0, 0.7, molten);
+  float knee = BLOOM_KNEE_START * mix(1.0, 0.55, molten);
 #else
   float knee = BLOOM_KNEE_START;
 #endif
@@ -90,8 +114,8 @@ vec3 bloom_prefilter(vec3 c) {
   soft = soft * soft / (4.0 * BLOOM_KNEE_WIDTH);
   float k = max(soft, br - knee) / max(br, 1e-4);
   k *= 1.0 + BLOOM_EMISSIVE_BOOST * smoothstep(BLOOM_BOOST_LO, BLOOM_BOOST_HI, br) * (1.0 - bloom_water_k);
-#if DIMENSION == -1 && NETHER_BLOOM_MOLTEN == 2
-  k *= 1.0 + 0.9 * bloom_dist_k;
+#ifdef NETHER_HAZE_BLOOM
+  k *= 1.0 + 1.2 * bloom_dist_k;
 #endif
   return c * k;
 }
@@ -157,10 +181,15 @@ vec3 bloom_gather(vec2 uv) {
 
 // c is exposed linear color. The level weights sum to 1, and only light above the knee feeds the pyramid.
 vec3 bloom_apply(vec3 c, vec2 uv) {
-  if (BLOOM_INTENSITY <= 0.0) {
+  if (BLOOM_I <= 0.0) {
     return c;
   }
-  return c + bloom_gather(uv) * BLOOM_INTENSITY;
+#ifdef NETHER_HAZE_BLOOM
+  vec3 g = bloom_gather(uv) * (BLOOM_I * BLOOM_TINT);
+  return c + g / (1.0 + 0.4 * luma(g));
+#else
+  return c + bloom_gather(uv) * BLOOM_I;
+#endif
 }
 
 #endif

@@ -5,5 +5,6 @@
 /* RENDERTARGETS: 10 */
 /*
 const int colortex10Format = RGBA16F;
+const bool colortex10Clear = false;
 */
-#include "/program/deferred_dimvol.glsl"
+#include "/program/deferred_nethervol.glsl"
