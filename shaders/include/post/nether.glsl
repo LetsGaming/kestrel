@@ -49,7 +49,7 @@ float nethervol_density(vec3 p, float tm) {
   float n = textureLod(cloud_shape3d, vec3(q.x, 2.0 * q.y, q.z) * (14.0 / 2400.0), 0.0).g;
   float bank = smoothstep(0.15, 0.85, n);
   float h = p.y;
-  return bank * NETHER_INTENSITY * (0.030 * smoothstep(55.0, 95.0, h) + 0.018 * smoothstep(75.0, 35.0, h));
+  return bank * NETHER_INTENSITY * (0.030 * smoothstep(55.0, 95.0, h) + 0.018 * (1.0 - smoothstep(35.0, 75.0, h)));
 }
 
 // In-scatter colour at height h: lava lit orange low (the underside of the ash), dark palette ash high. glow is 0 to 1

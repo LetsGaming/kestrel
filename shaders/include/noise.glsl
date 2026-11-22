@@ -27,11 +27,7 @@ float ign(ivec2 px, int frame) {
 
 #ifdef STAGE_FRAGMENT
 float blue(ivec2 px, int frame) {
-#if NOISE_BLUE_TEXTURE
   float b = texelFetch(noisetex, px & ivec2(255), 0).r;
-#else
-  float b = hash12(px & ivec2(255));
-#endif
   return fract(b + 0.61803398875 * float(frame % 1024));
 }
 

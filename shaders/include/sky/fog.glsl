@@ -19,8 +19,13 @@ vec3 water_extinction() {
 #elif UNDERWATER_VIS == 2
 #define UW_EXT_SCALE 0.33
 #define UW_EXT_FIXED 0.0
+#if UW_NAT
+#define UW_NIGHT_FLOOR 0.22
+#define UW_NIGHT_SPAN 0.78
+#else
 #define UW_NIGHT_FLOOR 0.30
 #define UW_NIGHT_SPAN 0.70
+#endif
 #else
 #define UW_EXT_SCALE 1.0
 #define UW_EXT_FIXED 2.0
@@ -191,7 +196,7 @@ vec3 nether_fog(vec3 color, float dist, vec3 dir) {
   vec3 warm = nether_warm();
   float heat = nether_heat * nether_heat;
   vec3 warm_heat = warm * max(1.0, 0.075 / luma(warm));
-  vec3 c_air = mix(mix(nether_palette(), warm, 0.45 * smoothstep(95.0, 28.0, ym)), warm_heat, 0.7 * nether_heat);
+  vec3 c_air = mix(mix(nether_palette(), warm, 0.45 * (1.0 - smoothstep(28.0, 95.0, ym))), warm_heat, 0.7 * nether_heat);
   vec3 c_pool = mix(warm, vec3(0.90, 0.80, 0.25) * luma(warm), 0.3) * 1.3;
   vec3 c_sulfur = vec3(0.95, 0.78, 0.22) * luma(warm) * (1.0 + 2.0 * nether_heat) * k_i;
   float t_air = exp(-(od_air + od_wall));
@@ -201,7 +206,7 @@ vec3 nether_fog(vec3 color, float dist, vec3 dir) {
   float t_pool = exp(-od_pool);
   res = res * t_pool + c_pool * (1.0 - t_pool);
   float t_glow = t_air * t_sulfur * t_pool;
-  vec3 c_glow = vec3(1.0, 0.48, 0.14) * (0.22 * k_i * (0.35 + 0.65 * smoothstep(125.0, 55.0, ym)));
+  vec3 c_glow = vec3(1.0, 0.48, 0.14) * (0.22 * k_i * (0.35 + 0.65 * (1.0 - smoothstep(55.0, 125.0, ym))));
   res += c_glow * (heat * (0.2 + 0.8 * (1.0 - t_glow)));
   float t_ash = exp(-od_ash);
   float band = smoothstep(52.0, 78.0, ym) * (1.0 - smoothstep(88.0, 112.0, ym));

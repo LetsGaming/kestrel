@@ -116,10 +116,6 @@ void main() {
   if (col.a < 0.004) {
     discard;
   }
-#if GOLEM_EYE_PROBE && defined(GBUF_ENTITY) && defined(GBUF_ENTITY_ID)
-  out_c3 = vec4(0.0, 1.0, 1.0, 1.0);
-  return;
-#endif
   vec3 n = dot(v_normal, v_normal) > 0.01 ? normalize(v_normal) : vec3(0.0, 1.0, 0.0);
 #if HAND_DEBUG > 0 && HAND_DEBUG != 8 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
   // Diagnostic output, see docs/DECISION_LOG.md L140. Yellow: hand translucent program. Orange: translucent entity program.
@@ -197,7 +193,7 @@ void main() {
       sl_u = water_slope(v_rel.xz + cameraPosition.xz, frameTimeCounter, water_footprint(dist, dir.y), dist) * wave_u;
     }
 #endif
-#if UNDERWATER_WINDOW == 2
+#if UW_PHYS
     out_c3 = uw_surface_below_phys(dir, dist);
 #else
     out_c3 = uw_surface_below(dir, normalize(vec3(-sl_u.x, 1.0, -sl_u.y)), v_lm.y);
@@ -306,7 +302,7 @@ void main() {
     lit = srgb_to_linear(col.rgb) * (0.3 + 0.7 * lit_lm.y);
   }
   float alpha = col.a;
-#if (GBUF_FLAGS & 2) && HAND_OPAQUE_FIX
+#if (GBUF_FLAGS & 2)
   // Held items keep their texture alpha, so glass stays translucent.
 #else
   if (fp_hand) {
@@ -337,7 +333,7 @@ void main() {
   return;
 #endif
   out_c3 = vec4(hdr_safe(lit * alpha), alpha);
-#if defined(GBUF_HAND_CLEAR) && HAND_OPAQUE_FIX
+#if defined(GBUF_HAND_CLEAR)
   if (fp_hand) {
     out_c11 = vec4(0.0, 0.0, 0.0, alpha > 0.5 ? 1.0 : 0.0);
   }

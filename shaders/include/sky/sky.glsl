@@ -47,7 +47,7 @@ float day_factor() {
 // Weight of the low sun ground fill: 0 below a sun height of -0.04, 1 from 0.06 to 0.22, 0 from 0.5 up. Zero in rain and
 // outside the Overworld, so noon, night and rain keep exactly their old light.
 float lowsun_k() {
-#if DIMENSION == 0 && LOWSUN_FILL > 0
+#if DIMENSION == 0
   float h = sun_dir_world().y;
   return smoothstep(-0.04, 0.06, h) * (1.0 - smoothstep(0.22, 0.5, h)) * (1.0 - rainStrength);
 #else
@@ -108,7 +108,7 @@ float nether_ray_y(float dy, float dist) {
 // Air colour of the far field along dir: cool palette high up, warm toward the lava level.
 vec3 nether_air_color(vec3 dir, float dist) {
   float ym = nether_ray_y(dir.y, dist);
-  return mix(nether_palette(), nether_warm(), 0.45 * smoothstep(95.0, 28.0, ym));
+  return mix(nether_palette(), nether_warm(), 0.45 * (1.0 - smoothstep(28.0, 95.0, ym)));
 }
 #endif
 #endif
@@ -142,7 +142,7 @@ vec3 sky_radiance(vec3 d) {
   }
 #endif
 #if END_FOG > 0
-  float vt = smoothstep(36.0, 0.0, cameraPosition.y);
+  float vt = (1.0 - smoothstep(0.0, 36.0, cameraPosition.y));
   c *= mix(vec3(1.0), vec3(0.60, 0.58, 1.05), 0.7 * vt);
 #endif
   return c;
@@ -406,11 +406,21 @@ vec3 sun_disk(vec3 d) {
     gp = dot(gp, gp) > 0.0004 ? normalize(gp) : vec2(1.0, 0.0);
     float ph = float(moonPhase) * 0.78539816;
     vec3 ldir = vec3(gp * sin(ph), cos(ph));
+#if MOON_SHADING == 1
+    float ndl = dot(vec3(q, zq), ldir) / (ldir.z < 0.0 ? max(sqrt(1.0 - ldir.z * ldir.z), 0.5) : 1.0);
+    float lit = smoothstep(-0.10, 0.35, ndl);
+    float shade = lit * (0.85 + 0.15 * saturate(ndl)) * mix(mix(1.0, 0.45, saturate(ldir.z)), 1.0, pow(zq, 0.7));
+    float shine = 0.02 + 0.06 * (1.0 - illum);
+    float alb_r = clamp(0.62 + (alb - 0.62) * 1.25, 0.04, 1.0);
+    vec3 warm = vec3(1.0, 0.96, 0.89);
+    moon_surface = disc * alb_r * (warm * shade + vec3(0.85, 0.92, 1.0) * (shine * (1.0 - lit) * mix(0.8, 1.0, zq)));
+#else
     float lit = smoothstep(-0.05, 0.12, dot(vec3(q, zq), ldir));
     // Earthshine on the unlit part, strongest at the new moon.
     float shine = 0.012 + 0.045 * (1.0 - illum);
     vec3 warm = vec3(1.0, 0.96, 0.89);
     moon_surface = disc * alb * (warm * (lit * (0.95 + 0.14 * (1.0 - zq) * (1.0 - zq))) + vec3(0.85, 0.92, 1.0) * (shine * (1.0 - lit)));
+#endif
   }
   float vis_m = smoothstep(-0.05, 0.05, m.y);
   vec3 moon_out = moon_surface * (MOON_DISC_GAIN * vis_m)

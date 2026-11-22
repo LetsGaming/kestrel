@@ -87,6 +87,12 @@ const float shadowIntervalSize = 2.0;
 // radius). The rim radius stays the same at every softness, so the shadow never visibly stops: SHADOW_SOFTNESS only
 // changes how tight the near field is. 4 taps cannot cover a wide kernel without grain, so they grow less.
 // Softness 2 is the previous kernel (1.5, rim 3.9 with 6 taps and 2.7 with 4 taps).
+// The tap count follows Shadow Detail: the 1024 map takes 4 taps, the larger maps take 6.
+#if SHADOW_QUALITY >= 1536
+#define SHADOW_FILTER_TAPS 6
+#else
+#define SHADOW_FILTER_TAPS 4
+#endif
 #if SHADOW_FILTER_TAPS >= 6
 #if SHADOW_SOFTNESS == 0
 #define SHADOW_KERNEL_TEXELS 0.9
@@ -226,9 +232,6 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   float rot = blue(ivec2(gl_FragCoord.xy), frameCounter) * 6.2831853;
   float radius_uv = kernel / float(SHADOW_QUALITY);
   float sum = 0.0;
-#if SHADOW_FILTER == 1
-  float wsum = 0.0;
-#endif
   for (int i = 0; i < SHADOW_FILTER_TAPS; i++) {
     float a = float(i) * 2.39996323 + rot;
     float rr = sqrt((float(i) + 0.5) / float(SHADOW_FILTER_TAPS));
@@ -240,19 +243,9 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
 #else
     float zt = z;
 #endif
-#if SHADOW_FILTER == 1
-    float wt = 1.0 - 0.8 * rr;
-    sum += wt * shadow_tap(uv + dir * (rr * radius_uv), zt);
-    wsum += wt;
-#else
     sum += shadow_tap(uv + dir * (rr * radius_uv), zt);
-#endif
   }
-#if SHADOW_FILTER == 1
-  float vis = sum / wsum;
-#else
   float vis = sum / float(SHADOW_FILTER_TAPS);
-#endif
   float gate = smoothstep(0.05, 0.25, sky_lm);
   return mix(vis * gate, fb_prior, fade);
 }

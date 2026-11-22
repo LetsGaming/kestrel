@@ -13,7 +13,7 @@
 
 layout(location = 0) out vec4 out_screen;
 
-#if UNDERWATER_WETLENS
+#if UW_WETLENS_EFF
 uniform float frameTimeCounter;
 
 float wl_hash(vec2 p) {
@@ -63,13 +63,13 @@ void main() {
 #if TAA_ENABLED || AA_FXAA
   vec3 shown = texelFetch(colortex3, px, 0).rgb;
   shown = saturate(shown);
-#if UNDERWATER_WETLENS
+#if UW_WETLENS_EFF
   shown = wet_lens(px, shown);
 #endif
   out_screen = vec4(shown, 1.0);
 #else
   vec3 shown = texelFetch(colortex2, px, 0).rgb;
-#if UNDERWATER_WETLENS
+#if UW_WETLENS_EFF
   shown = wet_lens(px, shown);
 #endif
   out_screen = vec4(shown, 1.0);

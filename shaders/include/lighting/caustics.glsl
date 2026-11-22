@@ -26,14 +26,14 @@ float uw_caustic_pattern(vec2 p, float t) {
 float uw_caustic_gain(vec2 wxz, float sky_lm) {
   float depth = (1.0 - sky_lm) * 15.0;
   vec3 s = sun_dir_world();
-  float k = 0.55 * UNDERWATER_CAUSTIC_GAIN * smoothstep(0.4, 1.5, depth) * (1.0 - smoothstep(8.0, 13.0, depth)) * smoothstep(0.1, 0.35, s.y) * (1.0 - rainStrength);
+  float k = 0.55 * UW_CAUSTIC_GAIN_EFF * smoothstep(0.4, 1.5, depth) * (1.0 - smoothstep(8.0, 13.0, depth)) * smoothstep(0.1, 0.35, s.y) * (1.0 - rainStrength);
   if (k <= 0.0) {
     return 1.0;
   }
   float sin_t = sqrt(max(1.0 - s.y * s.y, 0.0)) / 1.333;
   float tan_t = sin_t / sqrt(max(1.0 - sin_t * sin_t, 0.01));
   vec2 hs = s.xz / max(length(s.xz), 0.0001);
-  float c = min(uw_caustic_pattern(wxz + hs * (tan_t * depth), frameTimeCounter) * 5.4, 4.0);
+  float c = min(uw_caustic_pattern(wxz + hs * (tan_t * depth), UW_CAUSTIC_T(frameTimeCounter)) * 5.4, 4.0);
   return 1.0 + k * (c - 1.0);
 }
 #endif

@@ -30,9 +30,7 @@ float water_far_k(float dist) {
 
 // Weight of the LOD water model (constant body depth, no shore, no clouds in the reflection): 0 up to 70 blocks, 1 from 170 (60 and 150 with WATER_SEAM_FIX or WATER_HANDOVER_SOFT).
 float water_lod_k(float dist) {
-#if WATER_HANDOVER_FIX >= 2
-  return 1.0 - far_fade(dist, 40.0, 110.0);
-#elif WATER_SEAM_FIX || WATER_HANDOVER_SOFT
+#if WATER_SEAM_FIX || WATER_HANDOVER_SOFT
   return 1.0 - far_fade(dist, 60.0, 150.0);
 #else
   return 1.0 - far_fade(dist, 70.0, 170.0);
@@ -46,15 +44,9 @@ float water_footprint(float dist, float dir_y) {
 
 // Pixel size on the water used by the wave and swell fades. The footprint above stops growing at a view slope of 0.06 (3.4 degrees):
 // a walking eye (1.62 blocks up) sees water beyond 27 blocks under that slope, where a pixel really spans 10 times more, so the
-// waves and the swell stay on while they alias. WATER_GRAZING_FIX 1 clamps at 0.02, 2 at 0.006.
+// waves and the swell stay on while they alias.
 float water_footprint_aa(float dist, float dir_y) {
-#if WATER_GRAZING_FIX >= 2
-  return dist * (1.6 / viewHeight) / max(abs(dir_y), 0.006);
-#elif WATER_GRAZING_FIX == 1
-  return dist * (1.6 / viewHeight) / max(abs(dir_y), 0.02);
-#else
   return water_footprint(dist, dir_y);
-#endif
 }
 
 // 0 while the waves are resolved, 1 once a pixel spans most of a mid wave. Feeds the glint roughness floor.

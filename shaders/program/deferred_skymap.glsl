@@ -28,13 +28,14 @@ void main() {
 #ifdef SKYMAP_ACTIVE
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec4 h = texelFetch(colortex12, px, 0);
-  // UNDERWATER_WINDOW 2 reads this map through the water surface, so it keeps updating under water, with the haze of the air.
+  // UNDERWATER_WINDOW 2 and 3 read this map through the water surface, so it keeps updating under water, with the haze of the air.
   if (isEyeInWater == 1 && UNDERWATER_WINDOW < 2) {
-    out_map = h;
+    // Alpha 0.5 marks the frozen history: the first frame after the dive fails h.a > 0.5 and redraws the whole map.
+    out_map = vec4(h.rgb, min(h.a, 0.5));
     return;
   }
   float k = 0.0;
-#if UNDERWATER_WINDOW == 2
+#if UW_PHYS
   bool h_uw = h.a < 0.97;
   bool hist_ok = h_uw == (isEyeInWater == 1);
 #else
@@ -43,9 +44,8 @@ void main() {
   if (h.a > 0.5 && hist_ok) {
     k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
   }
-#if SKYMAP_AMORTIZE == 1
   // Spread: bands of 8 rows, one band in four per frame while the camera is still. The updated texels use a lower history
-  // weight, so the averaged cloud jitter and the lag stay near the half rate of the Standard path.
+  // weight, so the averaged cloud jitter and the lag stay near a half rate update. Measured saving: 0.07 to 0.10 ms.
   if (k > 0.4) {
     if ((((px.y >> 3) + frameCounter) & 3) != 0) {
       out_map = h;
@@ -53,17 +53,9 @@ void main() {
     }
     k *= 0.75;
   }
-#elif REFLECTIONS < 2
-  // Standard: bands of 8 rows update on alternating frames, the other texels keep their history. Skipped while the camera
-  // moves fast, where the history weight is low anyway.
-  if (k > 0.4 && (((px.y >> 3) + frameCounter) & 1) != 0) {
-    out_map = h;
-    return;
-  }
-#endif
   vec3 dir = skymap_dir((vec2(px) + 0.5) / vec2(textureSize(colortex12, 0)));
   vec3 sky = fog_sky_air(sky_radiance(dir), dir);
-#if UNDERWATER_WINDOW == 2
+#if UW_PHYS
   // Under water the window adds the sun and the moon analytically (the zenith texels of this map span about 9 degrees), so
   // the map holds the sky and the clouds only, and its alpha holds the cloud transmittance as 0.55 + 0.4 * T (below 0.97, so a history texel from the other side of the surface is told apart and dropped).
   bool uw = isEyeInWater == 1;

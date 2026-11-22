@@ -86,7 +86,7 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
     amb *= canopy * 1.15;
   }
 #endif
-#if SHADOW_BOUNCE > 0 && DIMENSION == 0
+#if DIMENSION == 0
   {
     float lit_k = saturate(ndl * sun_vis * 2.0);
     float sky_k = smoothstep(0.2, 0.95, lm.y);
@@ -97,10 +97,10 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
 #if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
   amb = nether_ambient(amb, lm.x, n_world, cameraPosition.y + rel.y);
 #endif
-#if SHADE_TINT > 0 && DIMENSION == 0
+#if DIMENSION == 0
   // Cool, luma neutral tint on ambient light where the sun does not reach, only under open sky and by day.
   float shaded = (1.0 - saturate(ndl * sun_vis * 2.0)) * day_factor() * (1.0 - rainStrength) * smoothstep(0.3, 0.9, lm.y);
-  amb *= mix(vec3(1.0), SHADE_TINT_COLOR, shaded * (SHADE_TINT == 2 ? 1.0 : 0.6));
+  amb *= mix(vec3(1.0), SHADE_TINT_COLOR, shaded * 0.6);
 #endif
   vec3 blk = block_light(lm.x, n_world, rel, flags) * ao_block_term(ssao);
   vec3 lit = albedo * (direct + amb + blk);

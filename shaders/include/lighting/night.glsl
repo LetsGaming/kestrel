@@ -9,13 +9,7 @@ const vec3 NIGHT_TINT = vec3(0.775, 1.025, 1.40);
 // Lowest share of the night floor that reaches a surface without sky light.
 const float NIGHT_CAVE_GATE = 0.3;
 
-#if NIGHT_MOON_LIGHT == 0
-#define NIGHT_MOON_STRENGTH 0.12
-#elif NIGHT_MOON_LIGHT == 2
 #define NIGHT_MOON_STRENGTH 0.26
-#else
-#define NIGHT_MOON_STRENGTH 0.18
-#endif
 
 vec3 night_moon_light() {
   return vec3(0.28, 0.38, 0.60) * (NIGHT_MOON_STRENGTH * NIGHT_BRIGHTNESS * moon_phase_scale());

@@ -164,7 +164,7 @@ vec3 ambient_debug_panel(ivec2 p) {
 
 layout(location = 0) out vec4 out_color;
 
-#if HAND_OPAQUE_FIX && DIMENSION == 0
+#if DIMENSION == 0
 // The hand layer covers pixels marked in the alpha of colortex11. The arm writes no gbuffer, so these pixels are lit as
 // the opaque world behind the hand (depthtex2 has no hand), never from the data under it.
 uniform sampler2D colortex11;
@@ -175,7 +175,7 @@ void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec2 uv = taa_unjitter_uv((vec2(px) + 0.5) / vec2(viewWidth, viewHeight));
   float depth = lighting_depth(px, uv);
-#if HAND_OPAQUE_FIX && DIMENSION == 0
+#if DIMENSION == 0
   if (texelFetch(colortex11, px, 0).a > 0.5) {
     depth = texelFetch(depthtex2, px, 0).r;
   }
@@ -326,6 +326,14 @@ void main() {
     col = vec3(1.0 - cloud_shadow_opacity(rel));
 #elif DEBUG_VIEW == 37
     col = vec3(0.8 * (1.0 - CLOUD_SHADOW_STRENGTH * cloud_shadow_opacity(rel)));
+#elif DEBUG_VIEW == 38
+#if defined(CS_MAP_ON)
+    col = cloud_shadow_debug_lookup(rel);
+#elif defined(CS_DIRECT_ON)
+    col = vec3(1.0 - cloud_shadow_opacity(rel), 1.0, 0.0);
+#else
+    col = vec3(1.0, 0.0, 1.0);
+#endif
 #endif
   }
 #if DEBUG_VIEW == 24

@@ -32,11 +32,10 @@
 // Temporal frequency is 1.2 sqrt(k) / (1 + 0.15 k): the long waves keep a calm swell (a 10 block wave takes 7 s per
 // period) and the short ripples, which only ride on the long waves, move at most about half as fast as before. The same
 // factor slows the downstream drift of each octave. Short waves at the old sqrt(k) speed read as nervous next to a river.
-// WATER_SWIRL_CALM tunes the field toward a calm ripple. The domain warp is weaker (it bends every octave by the same
+// The field is tuned toward a calm ripple. The domain warp is weaker (it bends every octave by the same
 // distance, which is many wavelengths for the short ones and shows as marbled swirls), the octaves after the third lose
 // amplitude with their wavelength (a flat slope spectrum reads as noise), and the short ones fade out nearer to the
-// camera. The slope is a little lower overall. 0 keeps the previous field.
-#if WATER_SWIRL_CALM
+// camera. The slope is a little lower overall.
 #define WATER_WARP 0.4
 #define WATER_TILT 0.84
 #define WATER_FADE_NEAR 1.5
@@ -44,15 +43,6 @@
 #define WATER_FADE_FAR 6.0
 #define WATER_FADE_FAR_BASE 14.0
 #define WATER_SLOPE_SCALE 0.85
-#else
-#define WATER_WARP 1.3
-#define WATER_TILT 1.0
-#define WATER_FADE_NEAR 2.5
-#define WATER_FADE_NEAR_BASE 15.0
-#define WATER_FADE_FAR 9.0
-#define WATER_FADE_FAR_BASE 20.0
-#define WATER_SLOPE_SCALE 1.0
-#endif
 
 // Octaves i0 up to i1 (exclusive) of the field; water_slope below takes all of them.
 vec2 water_slope_range(vec2 wp, float t, float fp, float dist, int i0, int i1) {

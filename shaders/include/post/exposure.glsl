@@ -7,6 +7,8 @@
 #define EXPOSURE_TARGET 0.205
 #define EXPOSURE_MIN_GAIN 0.80
 #define EXPOSURE_DAY_GAIN 1.35
+#define EXPOSURE_NIGHT_GAIN 3.2
+#define EXPOSURE_FLOOR 0.0025
 #define EXPOSURE_ENCLOSED_GAIN 1.60
 #define EXPOSURE_HIGHLIGHT_CLAMP 4.0
 #define EXPOSURE_LOG_RANGE 4.0
@@ -72,7 +74,7 @@ float exposure_step(float prev_log2, bool prev_valid) {
   float target_gain = clamp(EXPOSURE_TARGET / max(avg, 0.0001), EXPOSURE_MIN_GAIN, max_gain);
   float target_log2 = log2(target_gain);
   float dt = clamp(frameTime, 0.0, 0.25);
-  float k = prev_valid ? 1.0 - exp(-dt / max(EXPOSURE_ADAPT_TIME, 0.05)) : 1.0;
+  float k = prev_valid ? 1.0 - exp(-dt / max(UW_ADAPT_TIME, 0.05)) : 1.0;
   return mix(prev_log2, target_log2, k);
 }
 
@@ -128,7 +130,7 @@ float uw_exposure_lift() {
 
 // Scalar gain of the adaptive arm, or the fixed gain when the state is missing.
 float exposure_gain() {
-  float gain = GRADE_EXPOSURE * exp2(EXPOSURE_BIAS) * uw_exposure_lift();
+  float gain = GRADE_EXPOSURE * uw_exposure_lift();
 #if EXPOSURE_MODE == 1
   vec4 s = exposure_state_read();
   if (s.a > 0.5) {
@@ -180,7 +182,7 @@ vec3 exposure_canary_view(ivec2 px) {
 #endif
 
 vec3 exposure_apply(vec3 c) {
-  float gain = GRADE_EXPOSURE * exp2(EXPOSURE_BIAS) * uw_exposure_lift();
+  float gain = GRADE_EXPOSURE * uw_exposure_lift();
 #if EXPOSURE_MODE == 1
   vec4 s = exposure_state_read();
   if (s.a > 0.5) {

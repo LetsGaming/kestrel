@@ -46,7 +46,7 @@ vec3 wet_ripples(vec2 wp, float t, float rain) {
 #else
   float spl = step(hash12(qc + ivec2(tick * 37, tick * 11)), 0.05 * rain) * (1.0 - fract(ph));
 #endif
-  crest += spl * smoothstep(0.22, 0.0, length(q - qi - 0.5)) * 0.5;
+  crest += spl * (1.0 - smoothstep(0.0, 0.22, length(q - qi - 0.5))) * 0.5;
 #if RAIN_RING_SOFT == 1
   return vec3(s * 0.55, crest);
 #else

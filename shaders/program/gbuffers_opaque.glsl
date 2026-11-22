@@ -71,13 +71,7 @@ void main() {
 #if (GBUF_FLAGS & 4)
   // Eye layers sit on the body surface and are drawn by another program, so the depth test must not depend on
   // bit identical depth between the two.
-#if EYES_FIX == 1
-  gl_Position.z -= gl_Position.w * 1.0e-4;
-#elif EYES_FIX == 3
-  gl_Position.z += gl_Position.w * 1.0e-4;
-#else
   gl_Position.z -= gl_Position.w * 1.0e-5;
-#endif
 #endif
   v_uv = vaUV0;
   v_lm = clamp(vec2(vaUV2) / 240.0, 0.0, 1.0);
@@ -120,10 +114,7 @@ void main() {
 #endif
 
 uniform sampler2D gtexture;
-#if defined(GBUF_ENTITY) && (GBUF_FLAGS & 4) && EYES_ARM > 0
-#define EYES_ARM_ON 1
-#endif
-#if defined(GBUF_ENTITY) && (GBUF_FLAGS & 4) && EYES_ARM == 0 && EYES_GLOW == 1
+#if defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
 #define EYES_GLOW_ON 1
 #endif
 
@@ -180,7 +171,7 @@ layout(location = 3) out vec4 out_c11;
 #else
 layout(location = 0) out vec4 out_c1;
 layout(location = 1) out vec4 out_c2;
-#if (defined(EYES_ARM_ON) && EYES_ARM == 2) || defined(EYES_GLOW_ON)
+#ifdef EYES_GLOW_ON
 layout(location = 2) out vec4 out_c3;
 #endif
 #endif
@@ -217,41 +208,28 @@ void main() {
   float ao = 1.0;
 #ifdef GBUF_TERRAIN
   ao = v_color.a;
-#elif EYES_FIX == 2 && (GBUF_FLAGS & 4)
 #else
   alpha *= v_color.a;
-#endif
-#if GOLEM_EYE_PROBE && defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
-  tex_rgb = vec3(1.0, 0.0, 1.0);
-  alpha = 1.0;
 #endif
 #if HAND_DEBUG == 7 && defined(PROBE_RGB)
   alpha = 1.0;
 #endif
-#if !(defined(EYES_ARM_ON) && (EYES_ARM == 1 || EYES_ARM == 2 || EYES_ARM == 3))
   if (alpha < 0.1) {
     discard;
   }
-#endif
-#if defined(GBUF_HAND_LIT) && HAND_OPAQUE_FIX
+#if defined(GBUF_HAND_LIT)
   // Translucent items are left to the hand_water program, which uses the texture alpha.
   if (tex.a < 0.99) {
     discard;
   }
 #endif
-#if (GBUF_FLAGS & 4) && !(GOLEM_EYE_PROBE && defined(GBUF_ENTITY)) && !(defined(EYES_ARM_ON) && (EYES_ARM == 1 || EYES_ARM == 2 || EYES_ARM == 3))
+#if (GBUF_FLAGS & 4)
   // Eye layers are additive in vanilla: black texels add nothing and must not replace the body.
   if (max(tex.r, max(tex.g, tex.b)) < 0.03) {
     discard;
   }
 #endif
-#if GOLEM_EYE_PROBE && defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
-  vec3 albedo = tex_rgb;
-#elif EYES_FIX == 2 && (GBUF_FLAGS & 4)
-  vec3 albedo = tex_rgb;
-#else
   vec3 albedo = tex_rgb * v_color.rgb;
-#endif
   vec3 n = v_normal;
   int material = 0;
   int flags = GBUF_FLAGS;
@@ -322,46 +300,24 @@ void main() {
 #endif
   out_c1 = c1;
   out_c2 = c2;
-#if HAND_OPAQUE_FIX
   out_c3 = vec4(hdr_safe(lit), 1.0);
   out_c11 = vec4(0.0, 0.0, 0.0, 1.0);
-#else
-  out_c3 = vec4(0.0);
-  out_c11 = vec4(0.0);
-#endif
 #else
   vec4 c1;
   vec4 c2;
   vec2 lm = v_lm;
 #ifdef GBUF_ENTITY
   lm = entity_light_fallback(lm, length(v_rel));
-#if defined(EYES_ARM_ON) && EYES_ARM == 3
-  lm = vec2(1.0);
-#endif
-#if EYES_FIX == 2 && (GBUF_FLAGS & 4)
-  // colortex1 alpha holds sky light; a zero value can fail the alpha test Iris adds on the first draw buffer.
-  lm.y = max(lm.y, 1.0 / 63.0);
-#endif
 #endif
 #ifdef HAND_DBG_ON
   albedo = dbg;
   flags |= GB_FLAG_EMISSIVE;
 #endif
-#if defined(EYES_ARM_ON) && (EYES_ARM == 1 || EYES_ARM == 2)
-  albedo = vec3(1.0, 0.85, 0.4);
-  flags |= GB_FLAG_EMISSIVE;
-#endif
   encode_gbuffer(n, lm, albedo, ao, material, flags, c1, c2);
   out_c1 = c1;
   out_c2 = c2;
-#if defined(EYES_ARM_ON) && EYES_ARM == 2
-  out_c3 = vec4(2.0, 1.7, 0.8, 0.0);
-#endif
 #ifdef EYES_GLOW_ON
   out_c3 = vec4(albedo * EYES_GLOW_GAIN, 0.0);
-#endif
-#if defined(EYES_ARM_ON) && EYES_ARM == 4
-  gl_FragDepth = 0.0;
 #endif
 #ifdef GBUF_ENTITY_CLEAR_WATER
   out_c3 = vec4(0.0);

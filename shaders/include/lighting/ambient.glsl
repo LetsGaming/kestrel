@@ -28,13 +28,11 @@ vec3 light_direction() {
 vec3 light_color() {
 #if DIMENSION == 0
   float h = sun_dir_world().y;
-  vec3 sun_c = mix(SUN_GOLDEN_COLOR, vec3(1.0, 0.91, 0.76), smoothstep(0.0, 0.4, h));
+  vec3 sun_c = mix(vec3(1.0, 0.6, 0.32), vec3(1.0, 0.91, 0.76), smoothstep(0.0, 0.4, h));
   float sun_i = 2.5 * mix(0.45, 1.0, smoothstep(0.0, 0.35, h)) * sun_weight();
-#if LOWSUN_FILL > 0
   float lk = lowsun_k();
-  sun_i *= 1.0 + LOWSUN_SUN_GAIN * lk;
-  sun_c *= mix(vec3(1.0), vec3(1.05, 0.96, 0.82), LOWSUN_WARM * lk);
-#endif
+  sun_i *= 1.0 + 0.65 * lk;
+  sun_c *= mix(vec3(1.0), vec3(1.05, 0.96, 0.82), 1.0 * lk);
   float dim = 1.0 - 0.85 * rainStrength;
   return sun_c * (sun_i * LIGHT_SUN_INTENSITY * dim) + night_moon_light() * (moon_weight() * dim);
 #elif DIMENSION == 1
@@ -56,7 +54,7 @@ float face_shade(vec3 n) {
   return mix(ny2 * 0.45, ny2, step(0.0, n.y)) + 0.82 * n.z * n.z + 0.70 * n.x * n.x;
 }
 
-// LIGHT_CONTRAST 1 and 2: hemispheric faces. The top keeps the full sky, sides get 0.6 and lose more of it where the
+// Hemispheric faces. The top keeps the full sky, sides get 0.6 and lose more of it where the
 // sky is hidden, bottoms get a quarter of the downward share.
 float face_shade_hemi(vec3 n, float sky_vis) {
   float up = max(n.y, 0.0);
@@ -90,32 +88,20 @@ vec3 sky_ambient(vec3 n, float sky_lm) {
   vec3 shade_c = sky_c;
   float scale = 2.2;
 #endif
-#if DIMENSION == 0 && LIGHT_CONTRAST > 0
+#if DIMENSION == 0
   float fshade = face_shade_hemi(n, saturate(sky_lm));
 #else
   float fshade = face_shade(n);
 #endif
   vec3 amb = shade_c * (scale * LIGHT_AMBIENT_INTENSITY * s * fshade);
 #if DIMENSION == 0
-#if SHADOW_BOUNCE == 0
-  float bounce = 0.06 * day_factor() * (1.0 - 0.8 * rainStrength) * (1.0 - 0.6 * up);
-  amb += vec3(0.40, 0.46, 0.55) * (bounce * s * LIGHT_AMBIENT_INTENSITY);
-#endif
   float shade_min = 0.05 * day_factor() * (1.0 - 0.6 * rainStrength) * s;
   amb += vec3(0.78, 0.92, 1.12) * (shade_min * LIGHT_AMBIENT_INTENSITY);
-#if LIGHT_CONTRAST > 0
   // Flat share of the ambient. Direct light keeps its strength, so the sun to shade ratio on an upward face rises.
   // Rain and night keep the old level: overcast light has no contrast to restore.
-#if LIGHT_CONTRAST == 2
   float flat_k = 0.38;
-#else
-  float flat_k = 0.54;
-#endif
   amb *= mix(1.0, flat_k, day_factor() * (1.0 - 0.7 * rainStrength));
-#endif
-#if LOWSUN_FILL > 0
-  amb *= mix(vec3(1.0), (1.0 + LOWSUN_AMB_GAIN) * vec3(1.06, 0.98, 0.84), lowsun_k());
-#endif
+  amb *= mix(vec3(1.0), 2.0 * vec3(1.06, 0.98, 0.84), lowsun_k());
 #endif
   amb = night_ambient(amb, sky_lm);
   return max(amb, vec3(0.004, 0.005, 0.007));

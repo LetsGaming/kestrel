@@ -54,7 +54,7 @@ void main() {
 #else
     h = texelFetch(colortex14, q, 0);
 #endif
-#if UNDERWATER_WINDOW_FILTER && UNDERWATER_MAP_SMOOTH
+#if UW_FILT && UNDERWATER_MAP_SMOOTH
     hd = uw_map_dc(uw_map_uv(dn)).x;
 #else
     hd = texelFetch(colortex15, q, 0).r;

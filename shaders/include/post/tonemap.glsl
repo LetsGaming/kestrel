@@ -49,30 +49,11 @@ vec3 tonemap_film_candidate(vec3 c) {
 }
 
 vec3 tonemap_apply(vec3 c) {
-#if GRADE_FILM
 #if GRADE_CURVE == 1
   return saturate(tonemap_film_candidate(c));
 #else
   return tonemap_film(c);
 #endif
-#else
-  return saturate(c);
-#endif
-}
-
-// Cool, slightly darker pull for dim pixels by day. Warm dim pixels (torch light) are exempt.
-vec3 grade_shade(vec3 c, float day_w) {
-  if (GRADE_SHADE <= 0.0) {
-    return c;
-  }
-  float l = luma(c);
-  float lit = smoothstep(0.02, 0.30, l);
-  float warm = clamp((c.r - c.b) / (l + 0.01), 0.0, 1.0);
-  float w = (1.0 - lit) * (1.0 - smoothstep(0.25, 0.80, warm)) * day_w * GRADE_SHADE;
-  vec3 cool = vec3(0.90, 0.98, 1.12);
-  cool /= luma(cool);
-  c = mix(c, cool * l, w);
-  return c * (1.0 - 0.10 * w);
 }
 
 // Soft cap on the chroma of bright, strongly saturated colors (cherry leaves). Works on tonemapped linear color and

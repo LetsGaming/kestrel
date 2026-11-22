@@ -5,6 +5,6 @@
 /* RENDERTARGETS: 12 */
 /*
 const int colortex12Format = RGBA16F;
+const bool colortex12Clear = false;
 */
-/* const bool colortex12Clear = false; */
 #include "/program/deferred_skymap.glsl"

@@ -3,13 +3,13 @@
 
 #include "/include/math.glsl"
 
-// Underwater direction map (UNDERWATER_MIRROR 3). The mirror zone around the sky window shows the water column in
+// Underwater direction map (UNDERWATER_MIRROR 3 or 4). The mirror zone around the sky window shows the water column in
 // directions below the horizon, which are off screen when the camera looks up. The pass deferred5 keeps a map of the
 // shaded scene by world direction, so what the camera saw a moment ago can still be mirrored.
 // Layout (size.buffer.colortex14 and colortex15, 256 by 64, or 512 by 128 with UNDERWATER_MAP_RES 512): u is the azimuth of the direction, v the elevation from
 // UW_MAP_EL0 to UW_MAP_EL1. colortex14 holds the scene color (rgb, fog from the eye included) and the confidence (a).
 // colortex15 holds the hit depth below the eye in blocks (r).
-#if UNDERWATER_WINDOW == 2 && UNDERWATER_MIRROR >= 3 && DIMENSION == 0 && !defined(LOD_PATH)
+#if UW_PHYS && UNDERWATER_MIRROR >= 3 && DIMENSION == 0 && !defined(LOD_PATH)
 #define UWMAP_ACTIVE 1
 
 const float UW_MAP_EL0 = -1.0471976;

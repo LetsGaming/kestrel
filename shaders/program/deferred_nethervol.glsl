@@ -61,6 +61,9 @@ void main() {
     }
     float motion = length((uvp - (vec2(px) + 0.5) / res) * res);
     alpha = mix(0.10, 0.40, smoothstep(2.0, 24.0, motion));
+    if (frameCounter == 0 || length(cameraPosition - previousCameraPosition) > 24.0) {
+      alpha = 1.0;
+    }
   }
   vec4 blended = max(mix(hist, cur, alpha), vec4(0.0));
   res_out = vec4(hdr_safe(blended.rgb), blended.a);

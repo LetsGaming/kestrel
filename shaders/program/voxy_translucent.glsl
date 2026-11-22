@@ -40,7 +40,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     if (abs(n.y) < 0.9 || dir.y < 0.0) {
       discard;
     }
-#if UNDERWATER_WINDOW == 2
+#if UW_PHYS
     out_c3 = uw_surface_below_phys(dir, dist);
 #else
     out_c3 = uw_surface_below(dir, vec3(0.0, 1.0, 0.0), lm.y);
