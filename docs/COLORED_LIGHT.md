@@ -6,7 +6,7 @@ This file describes the voxel light field that tints block light. It covers the 
 
 | File | Role |
 |---|---|
-| `shaders/block.properties` | Emitter ids 1 to 34 (the table index). Ids 35 to 99 are reserved. Ids from 100 are free. |
+| `shaders/block.properties` | Emitter ids 1 to 42 (the table index). Ids 43 to 99 are reserved. Ids from 100 are free. |
 | `shaders/item.properties` | The same ids for held items, so `heldItemId` indexes the table directly. |
 | `shaders/include/lighting/lightfield.glsl` | Window constants, voxel codes, the color and level table, `lf_emitter` and `lf_item_color`. |
 | `shaders/include/lighting/blocklight.glsl` | Block light curve, hue field sampling, handheld term and the `block_light` overloads. |
@@ -22,16 +22,16 @@ This file describes the voxel light field that tints block light. It covers the 
 Each vertex of the shadow pass computes its block center. It writes one byte into `lightvoxel`. This image is R8UI, 128 x 64 x 128. The `clear` flag of the image line clears it every frame.
 
 - **Block center.** `at_midBlock.xyz / 64` is an offset between the vertex and the block center. The sign of the offset is unknown in this Iris. The shader finds the sign from the geometry. The vertex of an outward facing face lies on the outer side of the block center. So `dot(offset, vaNormal) > 0` means that the offset is `vertex - center`. This also works for torches and other partial blocks.
-- **Codes.** When `mc_Entity.x` is 1 to 34, the vertex writes the table index. Only `shadow_solid` also writes 255 (opaque). It does this when the vertex is on a face that is at least 0.45 blocks from the block center along its normal. That means full cube faces, not fence posts or flowers. `shadow_cutout` and the fallback `shadow` write emitters only. Leaves, glass panes and plants never block light.
+- **Codes.** When `mc_Entity.x` is 1 to `LF_VOXEL_MAX`, the vertex writes the table index. `LF_VOXEL_MAX` is 42, or 40 when `COLORED_LIGHT_REDSTONE_WIRE` is off (ids 41 and 42 are the powered redstone wire). Only `shadow_solid` also writes 255 (opaque). It does this when the vertex is on a face that is at least 0.45 blocks from the block center along its normal. That means full cube faces, not fence posts or flowers. `shadow_cutout` and the fallback `shadow` write emitters only. Leaves, glass panes and plants never block light.
 - **Generic emitters.** `LF_GENERIC_EMITTERS` is off by default. When on, it uses `at_midBlock.w` as a vanilla light level for blocks that are not in the table.
 - **Range guard.** The shader writes only cells inside the window. The window reaches 64 blocks around the player horizontally and 32 blocks vertically. The window radius equals the smallest shadow distance (Low, 64). So no preset has a shadow range shorter than the volume. The shader does not inject lights outside the shadow frustum or beyond `maxShadowRenderDistance`.
 
 ### Hue field (compute)
 
-`lightfield` is RGBA8. The rgb value is the hue of the light, normalized by its largest channel. The alpha value is the remaining level: light level / 15. A torch reaches `14 / 15`. The image stores hue and strength, not intensity.
+`lightfield` is RGBA8. The rgb value is the hue of the light, normalized by its largest channel. The alpha value is the remaining level: light level / 15. The emitter level is the table level plus a boost (see Light table). A torch reaches `15 / 15`. The image stores hue and strength, not intensity.
 
 - **Torus addressing.** A world cell lives at index `cell & (127, 63, 127)`. The window is `floor(cameraPosition) + [-64, 64)` in x and z, and `[-32, 32)` in y. A camera move needs no copy. The update skips neighbors across the window border, so it never reads a wrapped (stale) voxel as a neighbor. A voxel that enters the window is recomputed from its neighbors before it becomes visible. The update never reads the old value of the voxel itself.
-- **Update rule.** For each voxel: `level = max(own emitter level, max over 6 neighbors (neighbor.a - dec))`. `dec = round(255 / COLORED_LIGHT_RANGE) / 255`. At range 15, `dec` is 1/15, the same falloff as vanilla. The hue is the average of the emitter and the neighbors that still carry light. The weight is `level^2`. The result is divided by its largest channel. Opaque voxels (code 255) store zero. The hue average gives soft blends where two colors meet. A max selection would not.
+- **Update rule.** For each voxel: `level = max(own emitter level, max over 6 neighbors (neighbor.a - dec))`. `dec = round(255 / COLORED_LIGHT_RANGE) / 255`. At range 15, `dec` is 1/15, the same falloff as vanilla. The hue is a weighted average of the emitter and the neighbors that still carry light. The weight of a candidate is `exp(14 * (level - highest level))`, a softmax: the strongest light dominates and equal lights mix. The result is divided by its largest channel. Opaque voxels (code 255) store zero. The soft weights give smooth blends where two colors meet. A max selection would not.
 - **Half rate without a second image.** The pass uses a red-black update. A dispatch updates only the voxels whose world cell coordinate sum has parity `(frameCounter + phase) & 1`. Neighbors always have the other parity. So a dispatch never reads a value that it also writes. There is no race and no ping-pong image. The work is exactly half. Each thread handles `x = 2 gx + ((parity + camsum + gy + gz) & 1)`. The work groups are 8 x 8 x 16, not 16 x 8 x 16.
   - Half rate (Balanced) runs phase 0 only.
   - Full rate (High) runs `shadowcomp` and `shadowcomp1`, one parity each. Every voxel updates every frame.
@@ -44,10 +44,12 @@ Each vertex of the shadow pass computes its block center. It writes one byte int
 
 ### Consumption (`block_light` in blocklight.glsl)
 
-- **Intensity.** `1.6 * lm^2.4 * LIGHT_BLOCK_INTENSITY`. `lm = level / 15` comes straight from the vertex light. The curve is zero at the last block of vanilla reach and has no jump. For this reason, brightness stays the same when you turn colored light off.
-- **Hue.** The shader uses 8 `texelFetch` calls with manual trilinear weights and torus wrap. It samples at `rel + n * 0.55`. The normal offset keeps the sample in the air voxel in front of a wall. The level is the weight of the hue, so empty or opaque voxels do not pull the color to black. The blend weight is `w = smoothstep(0.02, 0.2, level) * fade`.
-- **Tint.** `mix(white, hue, COLORED_LIGHT_SATURATION)`. The default saturation is 1.0. The tint is scaled so that its luminance equals the luminance of the warm default light. The scale factor is clamped to 0.7 to 1.4. Colors change hue, not brightness. The result is `mix(warm default, tint, w)` times the curve.
-- **Edge fade.** `e = max(|p| / (64, 32, 64))`, where `p` is the sample position relative to the window center. `fade = 1 - clamp((e - 0.5) * 2, 0, 1)^2`. The color is gone at the edge. Surfaces get the warm default there, so the edge is not visible. The vertical 50 percent mark is 16 blocks. This is more than the light reach.
+- **Intensity.** The warm curve is `1.6 * lm^2.4 * LIGHT_BLOCK_INTENSITY`, with `lm = level / 15` straight from the vertex light. The colored curve is `2.2 * l^3.6 * LIGHT_BLOCK_INTENSITY`, where `l = max(lm, field level)`. The pixel gets `mix(warm, colored, w)`.
+- **Level boost.** The compute pass adds a boost to the table level of an emitter. The boost is 3 levels for table levels of 8 or more. Below level 8 it grows to 4.5 levels at level 7: `3 + 1.5 * clamp((level - 3) / 4, 0, 1)`. The boost keeps weak colored lights (redstone torch, candles, magma, weak copper bulbs) visible against the steep colored curve. Levels of 15 stay at 15.
+- **Hue.** The shader uses 8 `texelFetch` calls with manual trilinear weights and torus wrap. It samples at `rel + n * 0.55`. The normal offset keeps the sample in the air voxel in front of a wall. The field level weights the hue, so empty or opaque voxels do not pull the color to black. The blend weight is `w = clamp(3 * weighted level sum, 0, 1) * fade`.
+- **Where the field is read.** A pixel reads the field when its vanilla block light is above 0.02. With `COLORED_LIGHT_REDSTONE_WIRE` on, pixels with sky light below 0.5 read it too, because powered wire gives no vanilla light.
+- **Tint.** `mix(white, hue, COLORED_LIGHT_SATURATION)`. The default saturation is 1.0. The tint is scaled so that its luminance moves toward the luminance of the warm default light: the scale factor is clamped to 0.7 to 1.4 and applied at 35 percent. Colors change hue, not brightness.
+- **Distance fade.** `t = clamp((|p| / COLORED_LIGHT_DISTANCE - 0.6) / 0.4, 0, 1)`, where `p` is the sample position relative to the camera. `fade = 1 - smoothstep(t)`. The color fades to the warm default between 60 and 100 percent of the distance, so the edge is not visible.
 - **Warm default (no field).** The shader uses the warm default in these cases:
   - LOD pixels (`GB_FLAG_LOD`). This includes all Voxy pixels, because they cannot declare the sampler.
   - The Nether and the End.
@@ -78,8 +80,8 @@ The compute pass normalizes each color by its largest channel. The levels are va
 | 11 | sea lantern | 0.60 0.88 1.00 | 15 |
 | 12 | shroomlight | 1.00 0.58 0.26 | 15 |
 | 13 | jack o lantern | 1.00 0.58 0.22 | 15 |
-| 14 | lit redstone lamp | 1.00 0.70 0.42 | 15 |
-| 15 to 18 | lit copper bulbs (plain, exposed, weathered, oxidized, waxed too) | 1.00 0.74 0.42 | 15, 12, 8, 4 |
+| 14 | lit redstone lamp | 1.00 0.62 0.30 (the warm default) | 15 |
+| 15 to 18 | lit copper bulbs (unoxidized, exposed, weathered, oxidized, waxed too) | 1.00 0.57 0.24, 1.00 0.69 0.27, 0.96 1.00 0.31, 0.91 1.00 0.64 | 15, 12, 8, 4 |
 | 19 | lit candles (all colors) | 1.00 0.68 0.34 | 6 |
 | 20 | amethyst cluster, large amethyst bud | 0.72 0.45 1.00 | 5 |
 | 21 | end rod | 0.92 0.88 1.00 | 14 |
@@ -94,11 +96,18 @@ The compute pass normalizes each color by its largest channel. The levels are va
 | 32 | ender chest | 0.25 0.85 0.70 | 7 |
 | 33 | lit redstone torch | 1.00 0.22 0.12 | 7 |
 | 34 | lit furnace, blast furnace, smoker | 1.00 0.55 0.20 | 13 |
+| 35 | lit redstone ore, lit deepslate redstone ore | 1.00 0.38 0.20 | 9 |
+| 36 | copper torch, copper wall torch | 0.85 1.00 0.70 | 14 |
+| 37 to 40 | copper lantern (unoxidized, exposed, weathered, oxidized, waxed too) | same tints as the copper bulbs | 15 |
+| 41 | powered redstone wire, power 8 to 15 | 1.00 0.10 0.05 | 6 |
+| 42 | powered redstone wire, power 1 to 7 | 1.00 0.10 0.05 | 4 |
+
+The levels are the table levels before the boost. The copper tints are 30 to 35 percent of the way from the warm default toward the stage hue (orange, yellow orange, green yellow, teal green), so the stages differ but stay soft. Vanilla redstone wire gives no light, so the wire glow is a pack effect only.
 
 The table is approximate in these points:
 
 - Candles use a fixed level of 6. Vanilla uses 3 for each candle.
-- The table does not list sculk blocks, glow lichen and sea pickles.
+- The table does not list sculk blocks, glow lichen, sea pickles and other weak vanilla lights.
 - The table does not tell small amethyst buds apart from other amethyst blocks.
 - The table does not tell the charge states of the respawn anchor apart.
 
@@ -110,7 +119,9 @@ The table is approximate in these points:
 | COLORED_LIGHT_SATURATION | 1.0 | 0.5 0.7 0.85 1.0 1.2 | all 1.0 |
 | COLORED_LIGHT_RANGE | 15 | 8 10 12 15 (blocks) | all 15 |
 | COLORED_LIGHT_DISTANCE | 48 | 32 48 64 (blocks) | the color fades to warm light at this distance; Low to Balanced 48, High and Ultra 64 |
-| COLORED_LIGHT_QUALITY | 0 | 0 half rate, 1 full rate | Balanced 0, High 1, Ultra 0 |
+| COLORED_LIGHT_QUALITY | 0 | 0 half rate, 1 full rate | Balanced 0, High 1, Ultra 1 |
+| LIGHT_SHADOWS | 0 | switch | High and Ultra on |
+| COLORED_LIGHT_REDSTONE_WIRE | 1 | switch | all on |
 
 The volume is 128 x 64 x 128 in every preset. The masks assume powers of two. A range below 15 shortens how far the color spreads. The color blends back to warm. The range never changes the brightness.
 
@@ -129,6 +140,7 @@ In `shaders.properties`, `iris.features.required` is inside `#ifdef COLORED_LIGH
 ## Cost
 
 - The flood fill compute pass runs at half rate by default.
-- The voxelization stores run inside the shadow pass.
+- The voxelization stores run inside the shadow pass. Every vertex of an emitter block stores one byte. Powered redstone wire adds stores for every powered wire block in range, about as many as a torch per block.
+- With redstone wire glow on, dark pixels (sky light below 0.5) also read the field.
 - The deferred lighting pass pays 8 `texelFetch` calls plus ALU work on every lit pixel.
 - When you turn colored light off, the fetches, the stores and the compute work stop.

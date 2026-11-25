@@ -2,7 +2,7 @@
 #define INCLUDE_LIGHTFIELD 1
 
 // Colored light hue field. Window of 128 x 64 x 128 voxels centered on floor(cameraPosition), addressed as a torus:
-// image index = world cell & LF_MASK. Voxel codes in lightvoxel: 0 empty, 1..LF_TABLE_COUNT table emitter,
+// image index = world cell & LF_MASK. Voxel codes in lightvoxel: 0 empty, 1..LF_TABLE_COUNT table emitter (wire ids from LF_WIRE_FIRST only with COLORED_LIGHT_REDSTONE_WIRE),
 // 65..79 generic emitter (light level + 64), 255 opaque. lightfield holds rgb = max-normalized hue, a = level 0..1.
 
 #if COLORED_LIGHT_ENABLE == 1 && DIMENSION == 0
@@ -19,14 +19,26 @@
 
 #define LF_VOXEL_GENERIC 64u
 #define LF_VOXEL_OPAQUE 255u
-#define LF_TABLE_COUNT 34
+#define LF_TABLE_COUNT 42
+#define LF_WIRE_FIRST 41
+
+#if COLORED_LIGHT_REDSTONE_WIRE == 1
+#define LF_VOXEL_MAX LF_TABLE_COUNT
+#else
+#define LF_VOXEL_MAX (LF_WIRE_FIRST - 1)
+#endif
+
+// Level boost at the emitter: 3 levels for every emitter of vanilla level 8 or more. Weaker emitters get up to 1.5 more,
+// reaching the full amount at level 7, so a weak colored light stays visible against the steep colored curve.
+#define LF_BOOST_BASE 3.0
+#define LF_BOOST_WEAK 1.5
 
 #define LF_WARM vec3(1.0, 0.62, 0.30)
 #define LF_BLEND_SHARPNESS 14.0
 #define LF_CURVE_EXP 3.6
 #define LF_CURVE_GAIN 2.2
 
-const vec3 LF_EMIT_COLOR[35] = vec3[35](
+const vec3 LF_EMIT_COLOR[43] = vec3[43](
   vec3(1.0, 0.62, 0.30),
   vec3(1.0, 0.62, 0.30),
   vec3(0.25, 0.70, 1.0),
@@ -41,11 +53,11 @@ const vec3 LF_EMIT_COLOR[35] = vec3[35](
   vec3(0.60, 0.88, 1.0),
   vec3(1.0, 0.58, 0.26),
   vec3(1.0, 0.58, 0.22),
-  vec3(1.0, 0.70, 0.42),
-  vec3(1.0, 0.74, 0.42),
-  vec3(1.0, 0.74, 0.42),
-  vec3(1.0, 0.74, 0.42),
-  vec3(1.0, 0.74, 0.42),
+  vec3(1.0, 0.62, 0.30),
+  vec3(1.0, 0.57, 0.24),
+  vec3(1.0, 0.69, 0.27),
+  vec3(0.96, 1.0, 0.31),
+  vec3(0.91, 1.0, 0.64),
   vec3(1.0, 0.68, 0.34),
   vec3(0.72, 0.45, 1.0),
   vec3(0.92, 0.88, 1.0),
@@ -61,14 +73,22 @@ const vec3 LF_EMIT_COLOR[35] = vec3[35](
   vec3(0.55, 0.55, 1.0),
   vec3(0.25, 0.85, 0.70),
   vec3(1.0, 0.22, 0.12),
-  vec3(1.0, 0.55, 0.20)
+  vec3(1.0, 0.55, 0.20),
+  vec3(1.0, 0.38, 0.20),
+  vec3(0.85, 1.0, 0.70),
+  vec3(1.0, 0.57, 0.24),
+  vec3(1.0, 0.69, 0.27),
+  vec3(0.96, 1.0, 0.31),
+  vec3(0.91, 1.0, 0.64),
+  vec3(1.0, 0.10, 0.05),
+  vec3(1.0, 0.10, 0.05)
 );
 
-const float LF_EMIT_LEVEL[35] = float[35](
+const float LF_EMIT_LEVEL[43] = float[43](
   0.0, 14.0, 10.0, 15.0, 10.0, 15.0, 10.0, 15.0, 10.0, 15.0,
   15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 12.0, 8.0, 4.0, 6.0,
   5.0, 14.0, 15.0, 15.0, 15.0, 15.0, 10.0, 3.0, 10.0, 11.0,
-  15.0, 7.0, 7.0, 7.0, 13.0
+  15.0, 7.0, 7.0, 7.0, 13.0, 9.0, 14.0, 15.0, 15.0, 15.0, 15.0, 6.0, 4.0
 );
 
 void lf_emitter(uint code, out vec3 color, out float level) {
@@ -79,7 +99,8 @@ void lf_emitter(uint code, out vec3 color, out float level) {
   } else if (code >= 1u && code <= uint(LF_TABLE_COUNT)) {
     color = LF_EMIT_COLOR[int(code)];
     float base_level = LF_EMIT_LEVEL[int(code)];
-    level = min(15.0, base_level + (base_level >= 8.0 ? 3.0 : 0.0)) / 15.0;
+    float boost = LF_BOOST_BASE + (base_level < 8.0 ? LF_BOOST_WEAK * clamp((base_level - 3.0) / 4.0, 0.0, 1.0) : 0.0);
+    level = min(15.0, base_level + boost) / 15.0;
   }
 }
 

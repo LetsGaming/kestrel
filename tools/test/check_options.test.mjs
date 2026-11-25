@@ -147,11 +147,12 @@ test('the pack tooltips name only values their option has, and every slider name
 test('the pack hides the options that all three raters of the second panel named, and keeps Mirror Detail visible', () => {
   const r = analyze(packFiles());
   const placed = new Set([...r.screens.values()].flat());
-  const hidden = ['EXPOSURE_ADAPT_TIME', 'GRADE_COMPRESS', 'DIMVOL_SMOOTH', 'LIGHT_SHADOWS', 'COLORED_LIGHT_QUALITY',
+  const hidden = ['EXPOSURE_ADAPT_TIME', 'GRADE_COMPRESS', 'DIMVOL_SMOOTH',
     'SHADOW_FADE_START', 'SHADOW_DISTORT_K', 'TAA_SHARPEN',
     'WATER_GLINT_STABLE'];
   for (const h of hidden) assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h), h);
   assert.ok(!HIDDEN_OPTIONS.includes('UNDERWATER_MAP_RES') && placed.has('UNDERWATER_MAP_RES'));
+  for (const v of ['LIGHT_SHADOWS', 'COLORED_LIGHT_QUALITY', 'COLORED_LIGHT_REDSTONE_WIRE']) assert.ok(!HIDDEN_OPTIONS.includes(v) && placed.has(v), v);
 });
 
 test('the surface mirror values say what you see and the tooltip names the Water Reflections need', () => {

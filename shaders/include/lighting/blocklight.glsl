@@ -25,6 +25,8 @@ float block_light_curve(float t) {
   return pow(clamp(t, 0.0, 1.0), 2.4) * 1.6 * LIGHT_BLOCK_INTENSITY;
 }
 
+#define LF_DARK_SKY 0.5
+
 float lf_curve(float t) {
   return pow(clamp(t, 0.0, 1.0), LF_CURVE_EXP) * LF_CURVE_GAIN * LIGHT_BLOCK_INTENSITY;
 }
@@ -128,12 +130,17 @@ vec3 lf_hand_light(vec3 n, vec3 rel) {
 #endif
 
 // rel is the camera relative world position. LOD pixels (GB_FLAG_LOD) and other dimensions get the warm default.
-vec3 block_light(float lm_block, vec3 n_world, vec3 rel, int flags) {
+vec3 block_light(float lm_block, float lm_sky, vec3 n_world, vec3 rel, int flags) {
   vec3 base = LF_WARM;
   float w = 0.0;
   float lm_eff = lm_block;
 #ifdef LF_SAMPLE
+#if COLORED_LIGHT_REDSTONE_WIRE == 1
+  // Redstone wire lights the field but not the vanilla lightmap, so dark places must read the field too.
+  if ((flags & GB_FLAG_LOD) == 0 && (lm_block > 0.02 || lm_sky < LF_DARK_SKY)) {
+#else
   if ((flags & GB_FLAG_LOD) == 0 && lm_block > 0.02) {
+#endif
     vec3 tint;
     float lvl;
     w = lf_sample(rel, n_world, tint, lvl);

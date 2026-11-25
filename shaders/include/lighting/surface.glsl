@@ -102,7 +102,7 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
   float shaded = (1.0 - saturate(ndl * sun_vis * 2.0)) * day_factor() * (1.0 - rainStrength) * smoothstep(0.3, 0.9, lm.y);
   amb *= mix(vec3(1.0), SHADE_TINT_COLOR, shaded * 0.6);
 #endif
-  vec3 blk = block_light(lm.x, n_world, rel, flags);
+  vec3 blk = block_light(lm.x, lm.y, n_world, rel, flags);
   vec3 lit = albedo * (direct + amb + blk);
 #if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
   lit = max(lit, nether_floor_color());

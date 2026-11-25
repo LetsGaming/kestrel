@@ -141,6 +141,7 @@
 #define COLORED_LIGHT_DISTANCE 48 //[32 48 64]
 #define COLORED_LIGHT_QUALITY 0 //[0 1]
 #define LIGHT_SHADOWS 0 //[0 1]
+#define COLORED_LIGHT_REDSTONE_WIRE 1 //[0 1]
 
 // Volumetric light (Overworld only; rater note removed, see docs/archive/INDEX.md)
 #define VL_QUALITY 1 //[0 1 2]

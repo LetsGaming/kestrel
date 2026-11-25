@@ -278,7 +278,7 @@ void main() {
 #elif DEBUG_VIEW == 20
     col = vec3(ssao);
 #elif DEBUG_VIEW == 5
-    col = block_light(1.0, n, rel, flags) * 0.6;
+    col = block_light(1.0, 1.0, n, rel, flags) * 0.6;
 #elif DEBUG_VIEW == 6
 #ifdef LF_SAMPLE
     col = lf_debug_raw(rel, n).rgb;

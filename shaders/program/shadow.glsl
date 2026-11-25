@@ -52,7 +52,7 @@ void lf_voxelize(vec3 rel) {
   }
   int id = int(mc_Entity.x + 0.5);
   uint code = 0u;
-  if (id >= 1 && id <= LF_TABLE_COUNT) {
+  if (id >= 1 && id <= LF_VOXEL_MAX) {
     code = uint(id);
   }
 #ifdef LF_GENERIC_EMITTERS

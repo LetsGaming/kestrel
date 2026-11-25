@@ -89,7 +89,9 @@
       "COMPAT_LABPBR": "1",
       "NETHER_EMBERS": "1",
       "END_AIR": "3",
-      "COLORED_LIGHT_DISTANCE": "64"
+      "COLORED_LIGHT_DISTANCE": "64",
+      "COLORED_LIGHT_QUALITY": "1",
+      "LIGHT_SHADOWS": "1"
     }
   }
 }

@@ -3,6 +3,10 @@
 ## Unreleased (current)
 
 ### Added
+- Lit redstone ore, copper torches and copper lanterns now give colored light. Copper bulbs and lanterns tint softly by oxidation stage.
+- Powered redstone wire glows red in the dark. The new Redstone Wire Glow option on the Colored Light page turns it off.
+- Weak colored lights, such as the redstone torch, are now clearly visible. The redstone lamp keeps the natural warm light.
+- Colored Light Updates and Darker Room Corners are now on the Colored Light page, and Ultra uses the same values as High for both.
 - Changing Clouds option (Off, Slow, Lively): clouds slowly grow, thin out and fade over minutes, and build up when rain starts. Slow is now the default in the Balanced, High and Ultra presets. Low and Lean keep the cloud shapes fixed.
 - Clouds no longer jump to a new pattern once per hour of play. The old and new patterns now blend over six seconds.
 - New underwater view "Combined" (now the default for Sky From Below): you see the whole sky, the clouds and the sun through the water surface, inside and outside the bright cone of the Snell window. The cone keeps a soft physical edge that the waves bend: the sky inside it keeps its colours, a soft bright ring marks the boundary, and the water around it is darker and bluer. The cone fades with depth and is nearly gone at about 12 blocks. A soft glow surrounds the sun.
