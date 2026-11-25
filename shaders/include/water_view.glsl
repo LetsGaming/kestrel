@@ -43,8 +43,8 @@ vec3 uw_wave_dir(vec3 dir) {
 #else
   float t = frameTimeCounter;
 #endif
-  vec2 sl = vec2(sin(p.x * 5.0 + p.y * 2.0 + t * 0.9) + 0.6 * sin(p.y * 11.0 - t * 1.3),
-                 cos(p.y * 6.0 - p.x * 3.0 + t * 0.8) + 0.6 * cos(p.x * 13.0 + t * 1.1)) * 0.018;
+  vec2 sl = vec2(sin(p.x * 5.0 + p.y * 2.0 + t * wrap_rate(0.9)) + 0.6 * sin(p.y * 11.0 - t * wrap_rate(1.3)),
+                 cos(p.y * 6.0 - p.x * 3.0 + t * wrap_rate(0.8)) + 0.6 * cos(p.x * 13.0 + t * wrap_rate(1.1))) * 0.018;
   vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y));
   vec3 axis = vec3(-n.z, 0.0, n.x);
   return normalize(dir + cross(axis, dir));
@@ -56,6 +56,9 @@ vec3 uw_wave_dir(vec3 dir) {
 
 // Premultiplied color of the water surface seen from below. dir is the view direction, nw the wave normal.
 vec4 uw_surface_below(vec3 dir, vec3 nw, float sky_lm) {
+#if UW_SKYVIEW
+  return vec4(0.0);
+#endif
 #if UNDERWATER_WINDOW > 0
   float tir = 0.92 * (1.0 - uw_window_edge(uw_wave_dir(dir).y));
 #else
@@ -80,6 +83,34 @@ float uw_transmission(float c) {
   return 1.0 - 0.5 * (rs * rs + rp * rp);
 }
 
+#if UW_AVG
+// UNDERWATER_WINDOW 4 and 5: the window edge is the Fresnel transmission averaged over the tilt of the surface, not a tuned
+// smooth step. The tilt is gaussian with standard deviation sigma (radians), so the edge widens by itself with rain, with
+// the wet path and with Calm. Only the long waves (10, 7 and 5 blocks) tilt the normal, so the edge cannot flicker.
+// gauss_cdf is the Abramowitz and Stegun 7.1.26 erf. tools/uw_avg_curves.mjs checks the closed form below against the
+// numeric average (largest error 0.12, edge width within 10 percent).
+float uw_gauss_cdf(float x) {
+  float t = 1.0 / (1.0 + 0.3275911 * abs(x) * 0.70710678);
+  float y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-0.5 * x * x);
+  return x >= 0.0 ? 0.5 + 0.5 * y : 0.5 - 0.5 * y;
+}
+
+float uw_avg_sigma(float path) {
+  float w_turb = 0.03 * (1.0 - exp(-uw_extinction().g * path));
+#if UW_CALM
+  return 0.14 + 0.04 * rainStrength + w_turb;
+#else
+  return 0.10 + 0.04 * rainStrength + w_turb;
+#endif
+}
+
+// Window weight (share of light that leaves the water) at cosine c to the surface normal.
+float uw_window_avg(float c, float sigma) {
+  float tin = uw_transmission(max(c, UW_CRIT + 0.01));
+  return tin * (1.0 - uw_gauss_cdf((acos(clamp(c, 0.0, 1.0)) - 0.8483) / (1.1 * sigma)));
+}
+#endif
+
 // Surface slope at the world position wxz that a view ray hits after path blocks. Five octaves (wavelengths about 5 to
 // 1.2 blocks) of the water wave field plus the rain rings, scaled by UNDERWATER_RIPPLE. The water layer and the
 // composite both call it with the same hit point, so they share one edge. The LOD water layer is flat.
@@ -88,6 +119,10 @@ vec2 uw_slope(vec2 wxz, float path, float dir_y) {
 #ifndef LOD_PATH
   if (UW_RIPPLE_EFF > 0.0) {
     float fp = water_footprint(path, dir_y);
+#if UW_AVG
+    sl = water_slope_range(wxz, frameTimeCounter, fp, path, 0, 3) * UW_RIPPLE_EFF;
+    sl /= max(1.0, length(sl) / 0.25);
+#else
     sl = water_slope_range(wxz, frameTimeCounter, fp, path, 2, 7);
     sl += water_ripple_slope(wxz, path, fp);
 #if UW_NAT
@@ -96,6 +131,7 @@ vec2 uw_slope(vec2 wxz, float path, float dir_y) {
     sl *= UW_RIPPLE_EFF * mix(0.12, 1.0, smoothstep(0.0, 0.35, abs(dir_y - UW_CRIT)));
 #endif
     sl /= max(1.0, length(sl) / 0.45);
+#endif
   }
 #endif
   return sl;
@@ -106,6 +142,25 @@ vec3 uw_normal(vec3 dir, float path) {
   vec2 sl = uw_slope(cameraPosition.xz + dir.xz * path, path, dir.y);
   return normalize(vec3(-sl.x, 1.0, -sl.y));
 }
+
+#if UW_COMBINED
+// The slope of window 7 in two parts at the hit point of the view ray: the long waves (octaves 0 to 2, the same field and clamp
+// as uw_slope for windows 4 and up) tilt the normal of the cone edge, the short waves (octaves 3 to 6, wavelengths 3.5 to 1.2
+// blocks) only bend and shade the sky. Both come from the world position of the hit, so the pattern shrinks toward the horizon
+// by perspective with no extra work.
+void uw_slope_split(vec2 wxz, float path, float dir_y, out vec2 sl_long, out vec2 sl_short) {
+  sl_long = vec2(0.0);
+  sl_short = vec2(0.0);
+#ifndef LOD_PATH
+  if (UW_RIPPLE_EFF > 0.0) {
+    float fp = water_footprint(path, dir_y);
+    sl_long = water_slope_range(wxz, frameTimeCounter, fp, path, 0, 3) * UW_RIPPLE_EFF;
+    sl_long /= max(1.0, length(sl_long) / 0.25);
+    sl_short = water_slope_range(wxz, frameTimeCounter, fp, path, 3, 7) * UW_RIPPLE_EFF;
+  }
+#endif
+}
+#endif
 
 // Light that the water column scatters into a ray with vertical component ry, seen from vertical depth h below the
 // surface. UNDERWATER_MIRROR 0 keeps one constant color. Otherwise it fades with depth, is brighter along flat rays and
@@ -152,8 +207,8 @@ float uw_edge_half(float s_rms, float path, float h) {
 
 // Share of the mirror that lets the sky through close to the surface: strong within about a block of the surface and
 // gone in deep water, strongest near the critical angle and fading toward flat rays. h is the vertical distance from the eye
-// up to the hit point (path times dir.y), hd the horizontal distance to it. The second term is a distance fade in
-// the style of other packs, weak and only for shallow depth. Closer than about two blocks to the surface the leak fades
+// up to the hit point (path times dir.y), hd the horizontal distance to it. The second term is a distance fade, weak
+// and only for shallow depth. Closer than about two blocks to the surface the leak fades
 // out (the surface is then a plain mirror below the critical angle, like with window 2), because the eye sees the sky
 // through the leak along grazing rays only.
 float uw_leak(float c, float h, float hd) {
@@ -169,7 +224,16 @@ float uw_leak(float c, float h, float hd) {
 // of the Fresnel curve, and the mirror lets the sky through near the surface.
 vec4 uw_surface_below_phys(vec3 dir, float dist) {
   float d = max(dist, 0.25);
-#if UW_NAT
+#if UW_AVG
+  vec3 nw = uw_normal(dir, d);
+  float c = max(dot(dir, nw), 0.0);
+  float f = 1.0 - uw_window_avg(c, uw_avg_sigma(d));
+#if UW_AVG_CLEAR
+  float clr = (1.0 - smoothstep(0.15, 1.2, d * dir.y)) * (1.0 - smoothstep(0.0, 0.2, UW_CRIT - c));
+  f *= 1.0 - 0.5 * clr;
+#endif
+  return vec4(uw_mirror(dir, nw, d) * f, f);
+#elif UW_NAT
   vec2 sl = uw_slope(cameraPosition.xz + dir.xz * d, d, dir.y);
   vec3 nw = normalize(vec3(-sl.x, 1.0, -sl.y));
   float c = max(dot(dir, nw), 0.0);
@@ -242,8 +306,8 @@ ivec2 uw_wobble_px(ivec2 px) {
   vec2 res = vec2(viewWidth, viewHeight);
   vec2 uv = (vec2(px) + 0.5) / res;
   float tm = frameTimeCounter;
-  vec2 w = vec2(sin(uv.y * 23.0 + tm * 0.9) + sin(uv.y * 9.0 - tm * 0.6),
-                cos(uv.x * 19.0 + tm * 0.8) + cos(uv.x * 7.0 + tm * 0.5)) * 0.0011;
+  vec2 w = vec2(sin(uv.y * 23.0 + tm * wrap_rate(0.9)) + sin(uv.y * 9.0 - tm * wrap_rate(0.6)),
+                cos(uv.x * 19.0 + tm * wrap_rate(0.8)) + cos(uv.x * 7.0 + tm * wrap_rate(0.5))) * 0.0011;
   return clamp(ivec2((uv + w) * res), ivec2(0), ivec2(res) - 1);
 }
 
@@ -251,11 +315,22 @@ ivec2 uw_wobble_px(ivec2 px) {
 // Calm: soft compression of the luminance of the sky seen through the window, so that the window is at most about 1.3
 // times as bright as the water around it. The curve is l / sqrt(1 + (l / cap)^2): it keeps the order and the contrast of
 // sky and clouds and only bends the bright end toward cap, a multiple of the scatter color (a hypothesis, to be calibrated).
+#if UW_AVG
+// Windows 4 and 5: a higher cap (1.6) and a small chroma lift, so Calm keeps colour and contrast (hypothesis for AC8 of the design,
+// to be calibrated on the GPU: Calm was rated pale with the 1.3 cap).
+vec3 uw_calm_cap(vec3 col) {
+  float l = max(luma(col), 0.0001);
+  float cap = 1.6 * 10.8 * luma(uw_scatter());
+  vec3 c = col * inversesqrt(1.0 + (l / cap) * (l / cap));
+  return max(mix(vec3(luma(c)), c, 1.2), vec3(0.0));
+}
+#else
 vec3 uw_calm_cap(vec3 col) {
   float l = max(luma(col), 0.0001);
   float cap = 1.3 * 10.8 * luma(uw_scatter());
   return col * inversesqrt(1.0 + (l / cap) * (l / cap));
 }
+#endif
 #endif
 
 // Soft glare of the sun seen through the surface: two Lorentzian terms around the refracted sun direction, so it follows
@@ -315,9 +390,16 @@ vec3 uw_sky_pixel(ivec2 px, vec3 dir) {
   }
   float path = clamp(length(view_pos_from_depth((vec2(px) + 0.5) / vec2(viewWidth, viewHeight), d0)), 0.25, 80.0);
   vec3 nw = uw_normal(dir, path);
+  float cc = max(dot(dir, nw), 0.0);
+#if UW_AVG
+  float s_in = sqrt(max(1.0 - cc * cc, 0.0001));
+  float s_out = min(s_in * UW_N, 1.0);
+  vec3 rd = (dir - cc * nw) / s_in * s_out + sqrt(max(1.0 - s_out * s_out, 0.0)) * nw;
+  bool tir = false;
+#else
   vec3 rd = refract(dir, -nw, UW_N);
   bool tir = dot(rd, rd) < 0.5;
-  float cc = max(dot(dir, nw), 0.0);
+#endif
   if (tir) {
 #if UW_NAT
     rd = normalize(dir - cc * nw) + 0.2 * smoothstep(0.0, 0.15, UW_CRIT - cc) * nw;
@@ -346,6 +428,188 @@ vec3 uw_sky_pixel(ivec2 px, vec3 dir) {
   return col;
 #endif
 }
+
+#if UW_CLEAR
+// UNDERWATER_WINDOW 6 (clear): no window, no mirror, no rim. The surface is transparent from below. The sky pixel that the deferred
+// pass drew (sky, sun and the full detail clouds, as above water) is seen straight along the view direction. The water only absorbs
+// along the path to the surface (long for flat rays) and adds its veil, so the view fades into the water colour toward the horizon.
+// A few pixels of ripple offset (composite) give the surface its movement.
+const float UW_CLEAR_RIPPLE_PX = 14.0;
+vec3 uw_clear_apply(vec3 sky, float path) {
+  float p = clamp(path, 0.25, 60.0);
+  vec3 trans = exp(-uw_extinction() * p);
+  float veil = 1.0 - exp(-uw_extinction().g * p * 0.5);
+  vec3 col = sky * trans + uw_scatter() * (0.6 * veil);
+#if UW_CALM
+  return uw_calm_cap(col);
+#else
+  return col;
+#endif
+}
+#endif
+
+#if UW_COMBINED
+// UNDERWATER_WINDOW 7 (combined). The clear sky of window 6 stays the base. Its weight is the tilt averaged Fresnel
+// transmission with a floor, so the whole sky stays visible outside the cone. What the floor removes is replaced by a sharp
+// analytic mirror and a flat water body colour, which gives the cone a soft bright rim and the surface a readable
+// edge. The cone angle and the edge width never depend on depth. Depth only dims the luma and adds a veil.
+// tools/uw_combined_curves.mjs checks these weights (sums, floor, edge slope, in to out luma ratio).
+const float UW_COMB_FLOOR_CAP = 0.88;
+const float UW_COMB_FLOOR_MIN = 0.12;
+const float UW_COMB_WAVE_SCALE = 2.6;
+// Colour grade by depth and angle: the sky seen through the cone keeps more green and red, the water around it and deeper water
+// shifts to saturated teal blue. Multipliers on the linear colour.
+const vec3 UW_COMB_TINT_IN = vec3(0.60, 0.90, 1.00);
+const vec3 UW_COMB_TINT_OUT = vec3(0.36, 0.66, 0.86);
+const float UW_COMB_HALO_POWER = 10.0;
+const float UW_COMB_SLOPE_MAX = 0.4;
+// Largest height of the wave field below (sum of slope amplitude over wave number, e = 1 at every crest).
+const float UW_COMB_H_MAX = 0.207;
+// Time scale of the surface terms: 0 freezes the pattern, Calm slows it to 0.6, Normal keeps the wave speed.
+#if UNDERWATER_SURFACE_MOTION == 0
+#define UW_COMB_TIME 0.0
+#elif UNDERWATER_SURFACE_MOTION == 1
+#define UW_COMB_TIME 0.6
+#else
+#define UW_COMB_TIME 1.0
+#endif
+#if UNDERWATER_SURFACE == 0
+#define UW_COMB_FLOOR 0.62
+#define UW_COMB_OUTDIM 0.85
+#define UW_COMB_RIMGAIN 0.08
+#define UW_COMB_MIRROR 0.4
+#define UW_COMB_RIM 0.5
+#define UW_COMB_RIPPLE_K 60.0
+#define UW_COMB_RIPPLE_MAX 4.0
+#define UW_COMB_CREST 0.08
+#define UW_COMB_WAVE 0.15
+#define UW_COMB_GLITTER 0.6
+#define UW_COMB_BAND 0.5
+#define UW_COMB_HALO 0.5
+#elif UNDERWATER_SURFACE == 2
+#define UW_COMB_FLOOR 0.34
+#define UW_COMB_OUTDIM 0.55
+#define UW_COMB_RIMGAIN 0.38
+#define UW_COMB_MIRROR 0.8
+#define UW_COMB_RIM 3.0
+#define UW_COMB_RIPPLE_K 150.0
+#define UW_COMB_RIPPLE_MAX 9.0
+#define UW_COMB_CREST 0.18
+#define UW_COMB_WAVE 0.30
+#define UW_COMB_GLITTER 1.6
+#define UW_COMB_BAND 1.4
+#define UW_COMB_HALO 1.0
+#else
+#define UW_COMB_FLOOR 0.46
+#define UW_COMB_OUTDIM 0.70
+#define UW_COMB_RIMGAIN 0.22
+#define UW_COMB_MIRROR 0.6
+#define UW_COMB_RIM 2.0
+#define UW_COMB_RIPPLE_K 100.0
+#define UW_COMB_RIPPLE_MAX 6.0
+#define UW_COMB_CREST 0.12
+#define UW_COMB_WAVE 0.22
+#define UW_COMB_GLITTER 1.0
+#define UW_COMB_BAND 0.9
+#define UW_COMB_HALO 0.75
+#endif
+
+// Wave height field of the combined view: five sharpened sine waves (crest shape exp(sin x - 1)) whose directions are spread
+// around the whole circle, so the pattern has irregular cells overhead and, by perspective alone, rows near the horizon. It
+// depends only on the world hit point p, the time t and the pixel footprint fp (waves shorter than a pixel fade out), never on the view direction. grad is the slope (height gradient) of all waves, gdisp the slope of the three shortest ones: the refraction offset uses it so that the picture never shifts as a whole.
+void uw_wave_field(vec2 p, float t, float fp, out float hgt, out vec2 grad, out vec2 gdisp) {
+  hgt = 0.0;
+  grad = vec2(0.0);
+  gdisp = vec2(0.0);
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    float k = 0.9 * pow(1.45, fi);
+    float ang = 2.399963 * (fi + 1.0) + 0.4;
+    vec2 d = vec2(cos(ang), sin(ang));
+    float x = dot(p, d) * k - sqrt(k) * t + 6.2832 * fract(0.6180339887 * (fi + 1.0));
+    float e = exp(sin(x) - 1.0);
+    float s = 0.075 * pow(0.93, fi) * (1.0 - smoothstep(1.26 / k, 3.14 / k, fp));
+    hgt += s / k * e;
+    vec2 gi = d * (s * cos(x) * e);
+    grad += gi;
+    if (i >= 2) {
+      gdisp += gi;
+    }
+  }
+}
+
+// Refraction offset of the sky in pixels per unit of surface slope (at 1440 lines; UW_COMB_RIPPLE_MAX is the soft limit of the offset in pixels). It is largest at the
+// surface and falls by exp(-depth / 10), so the offset has no jump when the eye reaches the water.
+// Flat rays get a smaller offset (down to 0.15) because the waves shrink toward the horizon and a large offset would smear them.
+float uw_comb_ripple_px(float depth, float dir_y) {
+  return UW_COMB_RIPPLE_K * exp(-max(depth, 0.0) * 0.1) * clamp(dir_y * 2.5, 0.15, 1.0);
+}
+
+// 1 at the surface, 0 from 2.5 blocks of eye depth down.
+float uw_comb_near(float depth) {
+  return 1.0 - smoothstep(0.3, 2.5, depth);
+}
+
+// Same formula as the map mirror block below. The map never exists in this window.
+vec3 uw_mirror_analytic(float ry, float path) {
+  float s = min(8.0 / max(ry, 0.05), 120.0);
+  vec3 tx = exp(-uw_extinction() * (path + s));
+  vec3 sc = uw_scatter();
+  return sc * mix(1.25, 0.35, ry) * (1.0 - tx.g) + 0.9 * sc * tx;
+}
+
+// sky is the deferred sky pixel, dir the view direction, nw the normal of the long waves at the hit point (it shapes the cone edge),
+// wg and wh the slope and the height of the wave field there, path the eye to surface distance along the ray and depth the vertical
+// eye depth below the surface. The wave terms fall by exp(-depth / 10): the surface stays readable at 6 blocks and is gone by about 12.
+vec3 uw_combined_apply(vec3 sky, vec3 dir, vec3 nw, vec2 wg, float wh, float path, float depth) {
+  float p = clamp(path, 0.25, 60.0);
+  float h = max(depth, 0.0);
+  float near = uw_comb_near(h);
+  float fade = exp(-h / 10.0);
+  float a = uw_window_avg(max(dot(dir, nw), 0.0), uw_avg_sigma(p));
+  float fl = clamp(UW_COMB_FLOOR, UW_COMB_FLOOR_MIN, UW_COMB_FLOOR_CAP);
+  float cs = exp(-h / 10.0);
+  float wt = fl + (1.0 - fl) * a;
+  // Shading of the wave field, a function of the hit point only: the faces that turn toward a fixed light are bright, the faces that
+  // turn away are dark, and the level crest tops show thin bright lines. Bright cloud takes less shade so that it stays readable.
+  vec3 sd = sun_dir_world();
+  vec2 lh = normalize(sd.xz + vec2(0.28, 0.21));
+  float lam = clamp(dot(wg, lh) * 9.0, -1.0, 1.0);
+  float crest = smoothstep(0.5, 1.0, wh / UW_COMB_H_MAX) * exp(-sq(length(wg) * 12.0));
+  float cloud = 1.0 - 0.3 * smoothstep(0.4, 1.0, luma(sky));
+  float shade = 1.0 + (UW_COMB_WAVE * lam + UW_COMB_CREST * crest) * fade * cloud;
+  vec3 trans = exp(-uw_extinction() * p);
+  float veil = 1.0 - exp(-uw_extinction().g * p * 0.5);
+  vec3 sky_t = sky * trans + uw_scatter() * (0.6 * veil);
+  vec3 mir = uw_mirror_analytic(max(-reflect(dir, -nw).y, 0.05), p);
+  mir *= 1.0 + 0.12 * UW_COMB_RIM * (1.0 + 0.5 * near) * 4.0 * a * (1.0 - a) * (1.0 + 0.5 * lam);
+  mir *= 1.0 + 0.6 * UW_COMB_WAVE * fade * lam;
+  vec3 body = uw_ambient(-0.5, h);
+  vec3 col = (sky_t * wt + mir * ((1.0 - wt) * UW_COMB_MIRROR) + body * ((1.0 - wt) * (1.0 - UW_COMB_MIRROR))) * shade;
+  // Sun glitter: the sky ray tilted by the wave slope points at the sun.
+  vec3 d2 = normalize(dir - 2.0 * vec3(wg.x, 0.0, wg.y));
+  float gl = pow(max(dot(d2, sd), 0.0), 500.0) * smoothstep(0.05, 0.3, sd.y) * (1.0 - rainStrength);
+  col += vec3(1.0, 0.92, 0.78) * (gl * UW_COMB_GLITTER * fade * exp(-h / 5.0) * wt);
+  // Grazing view: the surface mirrors the lit water body in a soft band at the horizon, broken up by the waves.
+  float hb = 1.0 - smoothstep(0.0, 0.15, dir.y);
+  col += uw_scatter() * (UW_COMB_BAND * hb * fade * (1.0 + 0.5 * lam));
+  col *= mix(UW_COMB_TINT_IN, UW_COMB_TINT_OUT, clamp((1.0 - a) + (1.0 - exp(-h / 8.0)), 0.0, 1.0));
+  // The cone: a narrower edge of the same window function (about 80 px wide at 1440 lines, bent by the same normal) darkens the
+  // water around it and carries a soft bright ring. Both fade with depth, like the waves, so the surface is clear at 6 blocks and nearly gone by 12.
+  float a2 = uw_window_avg(max(dot(dir, nw), 0.0), 0.4 * uw_avg_sigma(p));
+  col *= mix(1.0, UW_COMB_OUTDIM, (1.0 - a2) * cs);
+  col *= 1.0 + UW_COMB_RIMGAIN * cs * 4.0 * a2 * (1.0 - a2) * (1.0 + 0.4 * lam);
+  // Soft glow around the sun, wider than the glitter: the lit water column above the swimmer.
+  float halo = pow(max(dot(dir, sd), 0.0), UW_COMB_HALO_POWER) * smoothstep(0.05, 0.3, sd.y) * (1.0 - rainStrength);
+  col += vec3(0.10, 0.20, 0.18) * (halo * UW_COMB_HALO * exp(-h / 8.0));
+  col = col * exp(-0.055 * h) + uw_scatter() * (0.5 * (1.0 - exp(-0.15 * h)));
+#if UW_CALM
+  return uw_calm_cap(col);
+#else
+  return col;
+#endif
+}
+#endif
 
 #ifdef UWMAP_ACTIVE
 #include "/include/noise.glsl"

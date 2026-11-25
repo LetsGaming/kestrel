@@ -148,7 +148,7 @@ vec3 block_light(float lm_block, vec3 n_world, vec3 rel, int flags) {
   }
 #endif
 #ifdef LF_HAND_LIGHT
-  if ((flags & GB_FLAG_LOD) == 0) {
+  if ((flags & GB_FLAG_LOD) == 0 && (heldBlockLightValue > 0 || heldBlockLightValue2 > 0)) {
     col += lf_hand_light(n_world, rel);
   }
 #endif

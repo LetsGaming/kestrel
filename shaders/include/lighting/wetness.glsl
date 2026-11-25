@@ -50,24 +50,27 @@ vec4 wet_amount(vec3 a, vec3 n, float sky_lm, vec3 rel, float dist, int flags) {
   if ((flags & GB_FLAG_LOD) == 0) {
     float lvl = saturate((wt - 0.12) * 1.5) * PUDDLE_AMOUNT * expo * (1.0 - fol) * (1.0 - snow);
     if (lvl > 0.01) {
-      vec2 wp = rel.xz + cameraPosition.xz;
-      float m = wet_vnoise(wp * 0.085) * 0.55 + wet_vnoise(wp * 0.23 + 31.7) * 0.3 + wet_vnoise(wp * 0.45 + 77.3) * 0.15;
-      float lum = luma(a);
-#if PUDDLE_LOOK == 1
-      float bias = lum > 0.02 ? clamp(0.18 * (0.38 - lum), -0.04, 0.04) : 0.0;
-#else
-      float bias = lum > 0.02 ? clamp(0.5 * (0.38 - lum), -0.12, 0.12) : 0.0;
-#endif
-      float field = m + (wet_vnoise(wp * 0.4 + 11.9) - 0.5) * 0.3 + bias;
-      float thr = 0.76 - 0.22 * lvl;
       float gate = smoothstep(0.97, 0.995, n.y) * far_fade(dist, 70.0, 180.0);
+      // gate 0 gives p = 0 and rim = 0 exactly. depth only reaches the output multiplied by p, so it stays 0 here.
+      if (gate > 0.0) {
+        vec2 wp = rel.xz + cameraPosition.xz;
+        float m = wet_vnoise(wp * 0.085) * 0.55 + wet_vnoise(wp * 0.23 + 31.7) * 0.3 + wet_vnoise(wp * 0.45 + 77.3) * 0.15;
+        float lum = luma(a);
 #if PUDDLE_LOOK == 1
-      p = smoothstep(thr, thr + 0.2, field) * gate;
+        float bias = lum > 0.02 ? clamp(0.18 * (0.38 - lum), -0.04, 0.04) : 0.0;
 #else
-      p = smoothstep(thr, thr + 0.09, field) * gate;
+        float bias = lum > 0.02 ? clamp(0.5 * (0.38 - lum), -0.12, 0.12) : 0.0;
 #endif
-      depth = smoothstep(thr + 0.03, thr + 0.3, field);
-      rim = smoothstep(thr - 0.14, thr, field) * gate;
+        float field = m + (wet_vnoise(wp * 0.4 + 11.9) - 0.5) * 0.3 + bias;
+        float thr = 0.76 - 0.22 * lvl;
+#if PUDDLE_LOOK == 1
+        p = smoothstep(thr, thr + 0.2, field) * gate;
+#else
+        p = smoothstep(thr, thr + 0.09, field) * gate;
+#endif
+        depth = smoothstep(thr + 0.03, thr + 0.3, field);
+        rim = smoothstep(thr - 0.14, thr, field) * gate;
+      }
       w = saturate(w * (0.9 + 0.3 * rim));
     }
   }

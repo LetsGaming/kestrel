@@ -190,20 +190,6 @@ void main() {
   vec4 st = texture(specular, v_uv);
 #endif
   vec3 tex_rgb = tex.rgb;
-#if !defined(GBUF_NOTEX) && !(GBUF_FLAGS & 4)
-  if (TEXTURE_SOFTNESS > 0.0) {
-    // Two extra mips on a 16 px tile leave a 4 px wide footprint, so the sample stays inside one block texture.
-    // Footprints that touch transparent texels (leaves, grass) use one mip only, so the leaf shape survives.
-    vec2 texel_uv = v_uv * vec2(textureSize(gtexture, 0));
-    float lod = 0.5 * log2(max(max(dot(dFdx(texel_uv), dFdx(texel_uv)), dot(dFdy(texel_uv), dFdy(texel_uv))), 1.0));
-    vec4 soft = textureLod(gtexture, v_uv, lod + 2.0);
-    if (soft.a < 0.999) {
-      soft = textureLod(gtexture, v_uv, lod + 1.0);
-    }
-    float gate = mix(1.0, 0.5, smoothstep(0.7, 0.95, luma(tex.rgb))) * smoothstep(0.9, 1.0, soft.a);
-    tex_rgb = mix(tex.rgb, soft.rgb, TEXTURE_SOFTNESS * gate);
-  }
-#endif
   float alpha = tex.a;
   float ao = 1.0;
 #ifdef GBUF_TERRAIN
@@ -213,6 +199,23 @@ void main() {
 #endif
 #if HAND_DEBUG == 7 && defined(PROBE_RGB)
   alpha = 1.0;
+#endif
+#if !defined(GBUF_NOTEX) && !(GBUF_FLAGS & 4)
+  if (TEXTURE_SOFTNESS > 0.0) {
+    // Two extra mips on a 16 px tile leave a 4 px wide footprint, so the sample stays inside one block texture.
+    // Footprints that touch transparent texels (leaves, grass) use one mip only, so the leaf shape survives.
+    vec2 texel_uv = v_uv * vec2(textureSize(gtexture, 0));
+    float lod = 0.5 * log2(max(max(dot(dFdx(texel_uv), dFdx(texel_uv)), dot(dFdy(texel_uv), dFdy(texel_uv))), 1.0));
+    // Fragments that the alpha test discards below never use tex_rgb, so they skip the two fetches. The derivatives above stay outside the branch.
+    if (!(alpha < 0.1)) {
+      vec4 soft = textureLod(gtexture, v_uv, lod + 2.0);
+      if (soft.a < 0.999) {
+        soft = textureLod(gtexture, v_uv, lod + 1.0);
+      }
+      float gate = mix(1.0, 0.5, smoothstep(0.7, 0.95, luma(tex.rgb))) * smoothstep(0.9, 1.0, soft.a);
+      tex_rgb = mix(tex.rgb, soft.rgb, TEXTURE_SOFTNESS * gate);
+    }
+  }
 #endif
   if (alpha < 0.1) {
     discard;

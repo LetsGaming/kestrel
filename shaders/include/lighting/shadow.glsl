@@ -210,24 +210,15 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   if (fade >= 0.999) {
     return fb_prior;
   }
+  // gate below is exactly 0 for sky_lm <= 0.05, so the result is mix(0.0, fb_prior, fade) whatever the taps return.
+  if (sky_lm <= 0.05) {
+    return mix(0.0, fb_prior, fade);
+  }
 
   vec2 uv = shadow_distort(sc.xy) * 0.5 + 0.5;
   float depth_per_block = 0.5 * abs(shadowProjection[2][2]);
   float kernel = SHADOW_KERNEL_TEXELS * (1.0 + SHADOW_KERNEL_GROWTH * smoothstep(0.15, 0.9, length(sc.xy)));
-#if SHADOW_RECEIVER_BIAS == 1
-  float z = sc.z * 0.5 + 0.5 - texel * 0.35 * depth_per_block;
-  mat3 smv = mat3(shadowModelView);
-  vec2 plane_grad = vec2(dot(n, vec3(smv[0][0], smv[1][0], smv[2][0])), dot(n, vec3(smv[0][1], smv[1][1], smv[2][1]))) /
-                    max(ndl, 0.08);
-  float plane_len = length(plane_grad);
-  plane_grad *= min(plane_len, 4.0) / max(plane_len, 1e-5);
-  float sc_len = max(length(sc.xy), 1e-4);
-  vec2 rv = sc.xy / sc_len;
-  vec2 tv = vec2(-rv.y, rv.x);
-  float tang_scale = SHADOW_DISTORT / (min(sc_len, 1.0) * (1.0 - SHADOW_DISTORT) + SHADOW_DISTORT);
-#else
   float z = sc.z * 0.5 + 0.5 - texel * (0.5 + kernel * tan_t) * depth_per_block;
-#endif
 
   float rot = blue(ivec2(gl_FragCoord.xy), frameCounter) * 6.2831853;
   float radius_uv = kernel / float(SHADOW_QUALITY);
@@ -236,14 +227,7 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
     float a = float(i) * 2.39996323 + rot;
     float rr = sqrt((float(i) + 0.5) / float(SHADOW_FILTER_TAPS));
     vec2 dir = vec2(cos(a), sin(a));
-#if SHADOW_RECEIVER_BIAS == 1
-    vec2 o = dir * (rr * kernel);
-    vec2 w_clip = rv * (dot(o, rv) * texel) + tv * (dot(o, tv) * texel * tang_scale);
-    float zt = z + dot(plane_grad, w_clip) * depth_per_block;
-#else
-    float zt = z;
-#endif
-    sum += shadow_tap(uv + dir * (rr * radius_uv), zt);
+    sum += shadow_tap(uv + dir * (rr * radius_uv), z);
   }
   float vis = sum / float(SHADOW_FILTER_TAPS);
   float gate = smoothstep(0.05, 0.25, sky_lm);

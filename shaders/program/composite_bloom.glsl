@@ -1,3 +1,6 @@
+#if BLOOM_PASS == 1
+#define EXPOSURE_STATE_IMAGE 1
+#endif
 #include "/settings.glsl"
 #include "/include/uniforms.glsl"
 #include "/include/targets.glsl"
@@ -29,7 +32,7 @@ void main() {
   vec2 wq = gl_FragCoord.xy * float(BLOOM_RATIO_1);
   bloom_water_k = 0.0;
   for (int i = 0; i < 4; i++) {
-    bloom_water_k += step(0.01, texelFetch(colortex11, ivec2(wq + vec2(i & 1, i >> 1) * 2.0 * float(BLOOM_RATIO_1) - float(BLOOM_RATIO_1)), 0).r) * 0.25;
+    bloom_water_k += step(0.01, texelFetch(colortex11, clamp(ivec2(wq + vec2(i & 1, i >> 1) * 2.0 * float(BLOOM_RATIO_1) - float(BLOOM_RATIO_1)), ivec2(0), textureSize(colortex11, 0) - 1), 0).r) * 0.25;
   }
 #endif
 #ifdef NETHER_HAZE_BLOOM

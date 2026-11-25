@@ -17,7 +17,7 @@
 
 // Shared by the deferred pass and every forward translucent program. albedo is linear.
 // rel is the camera relative world position of the surface. sun_vis returns the shadow term of the direct light.
-// ssao is the screen space occlusion (1 means none). It darkens sky ambient fully and block light by AO_BLOCK_WEIGHT (0 by default), never the sun.
+// ssao is the screen space occlusion (1 means none). It darkens sky ambient fully, never block light (a residual pattern of the half size trace shows as dots near a lamp) and never the sun.
 vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3 rel, float ssao, out float sun_vis) {
   if ((flags & (GB_FLAG_ENTITY | GB_FLAG_HAND)) != 0) {
     // A model with no sky light would get no ambient at all and render pure black.
@@ -102,7 +102,7 @@ vec3 light_surface(vec3 albedo, vec3 n_world, vec2 lm, float ao, int flags, vec3
   float shaded = (1.0 - saturate(ndl * sun_vis * 2.0)) * day_factor() * (1.0 - rainStrength) * smoothstep(0.3, 0.9, lm.y);
   amb *= mix(vec3(1.0), SHADE_TINT_COLOR, shaded * 0.6);
 #endif
-  vec3 blk = block_light(lm.x, n_world, rel, flags) * ao_block_term(ssao);
+  vec3 blk = block_light(lm.x, n_world, rel, flags);
   vec3 lit = albedo * (direct + amb + blk);
 #if DIMENSION == -1 && NETHER_ATMOSPHERE >= 1
   lit = max(lit, nether_floor_color());

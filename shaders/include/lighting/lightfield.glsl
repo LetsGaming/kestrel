@@ -9,6 +9,10 @@
 #define LF_ACTIVE 1
 #endif
 
+#if defined(LF_ACTIVE) && COLORED_LIGHT_QUALITY != 0
+#define LF_PHASE1_ACTIVE 1
+#endif
+
 #define LF_SIZE ivec3(128, 64, 128)
 #define LF_HALF ivec3(64, 32, 64)
 #define LF_MASK ivec3(127, 63, 127)

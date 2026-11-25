@@ -193,7 +193,7 @@ void main() {
       sl_u = water_slope(v_rel.xz + cameraPosition.xz, frameTimeCounter, water_footprint(dist, dir.y), dist) * wave_u;
     }
 #endif
-#if UW_PHYS
+#if UW_PHYS && !UW_SKYVIEW
     out_c3 = uw_surface_below_phys(dir, dist);
 #else
     out_c3 = uw_surface_below(dir, normalize(vec3(-sl_u.x, 1.0, -sl_u.y)), v_lm.y);
@@ -216,16 +216,8 @@ void main() {
 #if WATER_FAR_TEXTURE
       float stat_k = water_static_fade(dist, dir.y);
       if (stat_k > 0.001) {
-#if WATER_FAR_SWELL_CHUNK
-        sl += water_static_slope(wxz, fp, far_lost) * stat_k
-#if WATER_GLINT_STABLE
-              * water_swell_keep(dist)
-#endif
-              ;
-#else
         // Only the lost energy is used, so the glint roughness stays as with the swell and the noise is dropped by the compiler.
         water_static_slope(wxz, fp, far_lost);
-#endif
         far_lost *= stat_k;
       }
 #endif
@@ -252,7 +244,7 @@ void main() {
     float shore_k = mix(smoothstep(0.0, 0.4, thick), 1.0, lod_k);
     vec2 w_lm = v_lm;
     int w_flags = 0;
-#if WATER_SEAM_FIX || WATER_HANDOVER_SOFT
+#if WATER_HANDOVER_SOFT
     // The LOD water takes sky light 1.0 and the LOD light model; the chunk water joins it over the same range.
     w_lm.y = mix(v_lm.y, 1.0, lod_k);
     if (lod_k > 0.999) {

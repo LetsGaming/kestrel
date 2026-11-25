@@ -28,9 +28,9 @@ float water_far_k(float dist) {
   return far_fade(dist, 40.0, 110.0);
 }
 
-// Weight of the LOD water model (constant body depth, no shore, no clouds in the reflection): 0 up to 70 blocks, 1 from 170 (60 and 150 with WATER_SEAM_FIX or WATER_HANDOVER_SOFT).
+// Weight of the LOD water model (constant body depth, no shore, no clouds in the reflection): 0 up to 70 blocks, 1 from 170 (60 and 150 with WATER_HANDOVER_SOFT).
 float water_lod_k(float dist) {
-#if WATER_SEAM_FIX || WATER_HANDOVER_SOFT
+#if WATER_HANDOVER_SOFT
   return 1.0 - far_fade(dist, 60.0, 150.0);
 #else
   return 1.0 - far_fade(dist, 70.0, 170.0);

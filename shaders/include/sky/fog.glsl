@@ -19,7 +19,7 @@ vec3 water_extinction() {
 #elif UNDERWATER_VIS == 2
 #define UW_EXT_SCALE 0.33
 #define UW_EXT_FIXED 0.0
-#if UW_NAT
+#if UW_NAT || UW_AVG || UW_CLEAR
 #define UW_NIGHT_FLOOR 0.22
 #define UW_NIGHT_SPAN 0.78
 #else

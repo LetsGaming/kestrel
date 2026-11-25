@@ -44,8 +44,9 @@
 #define WATER_FADE_FAR_BASE 14.0
 #define WATER_SLOPE_SCALE 0.85
 
-// Octaves i0 up to i1 (exclusive) of the field; water_slope below takes all of them.
-vec2 water_slope_range(vec2 wp, float t, float fp, float dist, int i0, int i1) {
+// Octaves i0 up to i1 (exclusive) of the field at the time base t; water_slope below takes all of them.
+vec2 water_slope_range_t(vec2 wp, float t, float fp, float dist, int i0, int i1) {
+  t *= WATER_WAVE_SPEED;
   const vec2 flow = vec2(0.94, 0.34);
   vec2 p0 = wp + WATER_WARP * vec2(sin(wp.y * 0.19 + t * 0.11), sin(wp.x * 0.16 - t * 0.09 + 1.7));
   float gust = 0.8 + 0.2 * sin(dot(wp, vec2(0.061, 0.047)) + t * 0.07);
@@ -77,6 +78,22 @@ vec2 water_slope_range(vec2 wp, float t, float fp, float dist, int i0, int i1) {
   }
   s *= WATER_WAVE_STRENGTH * WATER_OCTAVE_GAIN * WATER_SLOPE_SCALE * (1.0 + 0.6 * rainStrength);
   return s / max(1.0, length(s) / 0.7);
+}
+
+// frameTimeCounter wraps at 3600 s, and the drift and the wave phases are not periodic over it, so the whole field would
+// re-roll at once. For WATER_WRAP_FADE seconds after the wrap the field is blended from the old time base (t + 3600) to the
+// new one. The branch is uniform and costs nothing outside the window; the loop compiles the field once.
+const float WATER_WRAP_FADE = 30.0;
+vec2 water_slope_range(vec2 wp, float t, float fp, float dist, int i0, int i1) {
+  float k = smoothstep(0.0, WATER_WRAP_FADE, t);
+  if (k >= 1.0) {
+    return water_slope_range_t(wp, t, fp, dist, i0, i1);
+  }
+  vec2 acc = vec2(0.0);
+  for (int i = 0; i < 2; i++) {
+    acc += (i == 0 ? 1.0 - k : k) * water_slope_range_t(wp, i == 0 ? t + 3600.0 : t, fp, dist, i0, i1);
+  }
+  return acc;
 }
 
 vec2 water_slope(vec2 wp, float t, float fp, float dist) {

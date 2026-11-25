@@ -1,7 +1,7 @@
 #ifndef INCLUDE_CLOUDS
 #define INCLUDE_CLOUDS 1
 
-#if CLOUD_SHADOW_REACH > 0 || CLOUD_SHADOW_MAP == 3
+#if CLOUD_SHADOW_REACH > 0
 #define CS_FADE_A 1200.0
 #define CS_FADE_B 2000.0
 #else
@@ -30,13 +30,13 @@
 
 #if DIMENSION == 0 && CLOUDS_AMOUNT > 0 && !defined(LOD_PATH)
 #define CLOUDS_ACTIVE 1
-#if CLOUD_SHADOWS > 0 && CLOUD_SHADOW_MAP > 0 && CLOUD_SHADOW_MAP < 3
+#if CLOUD_SHADOWS > 0 && CLOUD_SHADOW_MAP > 0
 #define CS_MAP_ON 1
 #endif
-#if CLOUD_SHADOWS > 0 && CLOUD_SHADOW_MAP == 3
-#define CS_DIRECT_ON 1
-#endif
 uniform float cloudHeight;
+#if CLOUD_EVOLUTION > 0 || DEBUG_VIEW == 39
+uniform float cloudBuild;
+#endif
 // 3D noise (shaders/textures/cloud_shape.bin 64 cubed, cloud_detail.bin 32 cubed; declared in shaders.properties). Only the volume reads them.
 uniform sampler3D cloud_shape3d;
 uniform sampler3D cloud_detail3d;
@@ -75,6 +75,21 @@ const float CLOUD_COV_CORE = 0.12;
 const float CLOUD_SCATTER = 0.22;
 const float CLOUD_WEATHER_WARP = 40.0;
 const float CLOUD_TYPE_REGION = 0.55;
+// Evolution (CLOUD_EVOLUTION 1 Slow, 2 Lively). The period divides 3600 s, so the phase has no jump at the wrap of frameTimeCounter.
+// D is how far each coverage octave (650, 270, 120, 60 blocks) slides on a circle, in blocks, so big shapes stay in place while
+// small puffs form and dissolve. Each octave runs a quarter turn behind the one before (step 1.57), and each patch of about
+// CLOUD_EVO_S blocks has its own start phase (gain K turns), so neighbouring patches grow while others thin and the cover in
+// view stays near the static cover. The octaves that are not computed at a lod (60 blocks below lod 2) cost nothing.
+#if CLOUD_EVOLUTION > 0
+const vec4 CLOUD_EVO_D = vec4(0.0, 8.0, 24.0, 16.0);
+const float CLOUD_EVO_K = 1.0;
+const float CLOUD_EVO_S = 600.0;
+#endif
+#if CLOUD_EVOLUTION == 1
+const float CLOUD_EVO_P = 1200.0;
+#elif CLOUD_EVOLUTION == 2
+const float CLOUD_EVO_P = 600.0;
+#endif
 const float CLOUD_DECK_PATCH = 1.2;
 
 // Shape and detail. Period is the world size of one full 3D texture (x, height, z). The shape texture holds Perlin-Worley in
@@ -360,7 +375,7 @@ vec2 cloud_slab() {
 // elsewhere, so at 0 and 1 the amount is uniform. lod 2 is the full map, 1 the coarse map (no finest octave), 0 the cheap
 // map for the light taps and the ground shadow (the two large octaves only). Shared by the volume, the flat tier, the water
 // reflection and the shadows.
-vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
+vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
   bool fine = lod > 1;
   vec2 q = CLOUD_R15 * (xz + cloud_wind(t));
   vec2 a = q + CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 410.0) + 1.3), sin(q.x * (1.0 / 530.0) + 4.1));
@@ -368,8 +383,23 @@ vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
     a += 0.2 * CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 157.0)), sin(q.x * (1.0 / 191.0) + 2.0));
   }
   float reg = cloud_vnoise2(a * (1.0 / 6000.0) + vec2(3.0, 5.0));
-  float n1 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.x) + vec2(11.3, 4.7));
-  float n2 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.y) + vec2(9.1, 2.7));
+#if CLOUD_EVOLUTION > 0
+  float evp = 6.2831853 * t / CLOUD_EVO_P;
+  float eh = 6.2831853 * CLOUD_EVO_K * cloud_vnoise2(a * (1.0 / CLOUD_EVO_S) + vec2(2.3, 7.1));
+  vec4 eph = evp + eh + vec4(0.0, 1.57, 3.14, 4.71);
+  vec4 emag = (1.0 + 0.6 * cloudBuild) * CLOUD_EVO_D / CLOUD_COV_L;
+  vec4 ecos = emag * cos(eph);
+  vec4 esin = emag * sin(eph);
+  vec2 e1 = vec2(ecos.x, esin.x);
+  vec2 e2 = vec2(ecos.y, esin.y);
+  vec2 e3 = vec2(ecos.z, esin.z);
+  vec2 e4 = vec2(ecos.w, esin.w);
+#else
+  vec2 e1 = vec2(0.0);
+  vec2 e2 = vec2(0.0);
+#endif
+  float n1 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.x) + vec2(11.3, 4.7) + e1);
+  float n2 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.y) + vec2(9.1, 2.7) + e2);
   CloudState cs = cloud_state();
   float rk = 0.0;
   if (cs.rain > 0.0) {
@@ -378,20 +408,31 @@ vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
     float g = smoothstep(0.15, 0.85, fr);
     rk = saturate(cs.rain_k * 2.2 - 1.2 * g);
   }
+#if CLOUD_EVOLUTION > 0
+  float n3 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.z) + vec2(1.9, 6.3) + e3);
+#else
   float n3 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.z) + vec2(1.9, 6.3));
+#endif
   float n4 = 0.5;
   float s2 = 0.5;
   if (lod > 0) {
     s2 = cloud_vnoise2(CLOUD_ROT * a * (1.0 / 160.0) + vec2(2.2, 8.8));
   }
   if (fine) {
+#if CLOUD_EVOLUTION > 0
+    n4 = cloud_vnoise2(CLOUD_ROT * a * (1.0 / CLOUD_COV_L.w) + vec2(7.4, 3.6) + e4);
+#else
     n4 = cloud_vnoise2(CLOUD_ROT * a * (1.0 / CLOUD_COV_L.w) + vec2(7.4, 3.6));
+#endif
   }
   float s = dot(vec4(n1, n2, n3, n4), CLOUD_COV_W);
   float scat = smoothstep(0.45, 0.75, reg);
   s += CLOUD_SCATTER * scat * (s2 - 0.5);
   float thr0 = CLOUDS_AMOUNT == 1 ? CLOUD_COV_THR.x : (CLOUDS_AMOUNT == 2 ? CLOUD_COV_THR.y : CLOUD_COV_THR.z);
   thr0 -= (reg - 0.5) * CLOUD_COV_REGION;
+#if CLOUD_EVOLUTION > 0
+  thr0 -= 0.04 * cloudBuild;
+#endif
   // Rain and overcast: the deck is lifted by large patches, so thick and thin parts alternate.
   float deck = 0.2 * rk * mix(1.0 - CLOUD_DECK_PATCH * 0.65, 1.0 + CLOUD_DECK_PATCH * 0.3, saturate(n2 * 0.7 + reg * 0.5 + 0.1));
   float thr = thr0 - 0.12 * rk;
@@ -402,6 +443,22 @@ vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
   float tb = saturate(0.5 + (mix(n2, tyr, CLOUD_TYPE_REGION) - 0.5) * 1.5 + 0.35 * (k - 0.5) + CLOUD_STORM_TOWER * cs.storm * (k - 0.3));
   float ty = mix(tb, 0.3, scat * (1.0 - k));
   return vec4(c, ty, rk, k);
+}
+
+// frameTimeCounter wraps at 3600 s, which would move the whole field by one hour of wind at once. For CLOUD_WRAP_FADE seconds
+// after the wrap the field is blended from the old time base (t + 3600) to the new one. The evolution periods divide 3600 s,
+// so their phase does not jump. The blend uses a loop so the field function is compiled once.
+const float CLOUD_WRAP_FADE = 6.0;
+vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
+  float k = smoothstep(0.0, CLOUD_WRAP_FADE, t);
+  if (k >= 1.0) {
+    return cloud_weather_lod_t(xz, t, lod);
+  }
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 2; i++) {
+    acc += (i == 0 ? 1.0 - k : k) * cloud_weather_lod_t(xz, i == 0 ? t + 3600.0 : t, lod);
+  }
+  return acc;
 }
 
 vec4 cloud_weather4(vec2 xz, float t, bool fine) {
@@ -427,7 +484,7 @@ float cloud_alt(vec3 p) {
 // flat, the top is round and the middle of a big blob is the tallest. Noises on the height vary the tops further. Worley
 // erosion and bumps cut lobes into it (after a two scale domain warp) and a ramp ends it: sharp at the sides, soft at the
 // top and far away.
-float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float skip) {
+float cloud_density_t(vec3 p, float t, float fp, int lod, out float hf, out float skip) {
   hf = 0.0;
   skip = 1.0;
   vec2 sl = cloud_slab();
@@ -478,11 +535,7 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
   // 1100 block noise, so lobes have mixed sizes. Light taps (lod 0) skip the detail tap.
   float egg = saturate(kk * 1.4 + 0.1 - CLOUD_P_EGG * pow(0.75 * u, 2.2)) * bot;
   float d0 = egg * mix(CLOUD_BASE_THIN, 1.0, smoothstep(0.0, 0.3, u + (b2 - 0.5) * 0.5));
-#if defined(CS_MAP_WRITE) && CLOUD_SHADOW_MAP > 1
-  float zen = 0.0;
-#else
   float zen = 1.0 - smoothstep(120.0, 800.0, length(p.xz - cameraPosition.xz));
-#endif
   d0 *= mix(1.0, smoothstep(0.25, 0.55, bn), CLOUD_ZENITH_GAP * zen * (1.0 - rk));
   if (rk > 0.02) {
     vec2 dq = CLOUD_R15 * (p.xz + cloud_wind(t));
@@ -501,7 +554,8 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
   }
   // The shape texture is read at 3.5 times its scale (its y period is half the xz period, so the height factor is 1.75):
   // round cells of about 170 and 85 blocks, mixed by a 700 block noise. The detail term is two billow octaves (80 and 40
-  // blocks) that fade by footprint, so nothing finer than 40 blocks can alias at the half size march.
+  // blocks) that fade by footprint. At CLOUD_QUALITY 1 the march steps are 24 to 34 blocks, about one sample per
+  // feature, so the 40 block octave can still alias there.
   vec4 sh = textureLod(cloud_shape3d, vec3(pw.x, 0.42 * pw.y, pw.z) * (6.0 / CLOUD_SHAPE_PERIOD), 0.0);
   float lw = smoothstep(0.35, 0.65, cloud_vnoise2(CLOUD_ROT * (p.xz + wnd) * (1.0 / 700.0) + vec2(6.1, 1.7)));
   float e1 = mix(0.45, smoothstep(0.25, 0.72, 1.0 - mix(sh.g, sh.b, lw)), 1.0 - smoothstep(40.0, 110.0, fp));
@@ -545,9 +599,28 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
   return smoothstep(0.08, 0.08 + min(sw, 0.9), d1) * (1.0 + (1.0 - 0.6 * rk) * (1.0 - smoothstep(0.0, 0.3, hf))) * (1.0 - 0.4 * e2) * (1.0 - 0.3 * e1) * CLOUD_SIGMA * (1.0 + (0.6 + CLOUD_STORM_DENSITY * cloud_storm()) * rk);
 }
 
+float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float skip) {
+  float k = smoothstep(0.0, CLOUD_WRAP_FADE, t);
+  if (k >= 1.0) {
+    return cloud_density_t(p, t, fp, lod, hf, skip);
+  }
+  float d = 0.0;
+  hf = 0.0;
+  skip = 1.0;
+  for (int i = 0; i < 2; i++) {
+    float wi = i == 0 ? 1.0 - k : k;
+    float h2;
+    float s2;
+    d += wi * cloud_density_t(p, i == 0 ? t + 3600.0 : t, fp, lod, h2, s2);
+    hf += wi * h2;
+    skip = min(skip, s2);
+  }
+  return d;
+}
+
 // Thickness 0 to 1 of the flat cloud plane at world xz: the weather map with a 2D billow erosion. Used by tier 0 and by
 // the water reflection.
-float cloud_plane_thick(vec2 xz, float t) {
+float cloud_plane_thick_t(vec2 xz, float t) {
   vec3 cw = cloud_weather(xz, t, true);
   if (cw.x <= 0.002) {
     return 0.0;
@@ -560,30 +633,33 @@ float cloud_plane_thick(vec2 xz, float t) {
   return d * d * (3.0 - 2.0 * d);
 }
 
+float cloud_plane_thick(vec2 xz, float t) {
+  float k = smoothstep(0.0, CLOUD_WRAP_FADE, t);
+  if (k >= 1.0) {
+    return cloud_plane_thick_t(xz, t);
+  }
+  float d = 0.0;
+  for (int i = 0; i < 2; i++) {
+    d += (i == 0 ? 1.0 - k : k) * cloud_plane_thick_t(xz, i == 0 ? t + 3600.0 : t);
+  }
+  return d;
+}
+
 // Opacity of the plane approximation for the water reflection.
 float cloud_reflect_alpha(vec2 xz) {
   return 1.0 - exp(-6.0 * cloud_plane_thick(xz, frameTimeCounter));
 }
 
 #if CLOUD_SHADOWS > 0
-#if defined(CS_MAP_ON) || defined(CS_DIRECT_ON)
 #ifdef CS_MAP_ON
 // Cloud shadow map. A square of CSM_SIZE texels over CSM_WIDTH blocks in the cloud plane (world xz), centred on the camera
 // and snapped to the texel grid, so a texel always stays at the same world position and the shadows cannot swim. It is
-// written once per frame by the prepare pass (program/prepare_cloudmap.glsl) into colortex13. r is the vertical optical
-// depth of the real cloud density (CLOUD_SHADOW_MAP 2), g is the visible coverage the sky multiplies into the density.
-// Wind and time are the sky's, so the shadows move with the clouds.
+// written once per frame by the prepare pass (program/prepare_cloudmap.glsl) into colortex13. g is the visible coverage the
+// sky multiplies into the density. Wind and time are the sky's, so the shadows move with the clouds.
 const float CSM_SIZE = 256.0;
 const float CSM_WIDTH = 3072.0;
 const float CSM_TEXEL = CSM_WIDTH / CSM_SIZE;
 const float CSM_PLANE = 0.3;
-const int CSM_STEPS = 6;
-#if CLOUD_SHADOW_MAP > 1
-// Share of the shadow that a covered texel keeps when its sampled column has no density. The writer samples one column at
-// footprint 48 with the mean erosion, so it misses the cloud that the sky draws in the erosion valleys (CPU test: 40 percent
-// of covered texels get tau 0). Thick columns darken from this floor to full.
-const float CSM_FLOOR = 0.6;
-#endif
 
 vec2 cloud_shadow_map_origin() {
   return floor(cameraPosition.xz / CSM_TEXEL) * CSM_TEXEL;
@@ -595,22 +671,7 @@ vec4 cloud_shadow_map_texel(ivec2 px) {
   vec2 sl = cloud_slab();
   vec2 wxz = xz + CLOUD_WIND_DIR * (0.04 * CSM_PLANE * sl.y);
   float cov = smoothstep(0.02, 0.5, cloud_weather_lod(wxz, frameTimeCounter, 1).x);
-  float tau = 0.0;
-#if CLOUD_SHADOW_MAP > 1
-  if (cov > 0.002) {
-    vec2 d = xz - cameraPosition.xz;
-    float drop = dot(d, d) * (0.5 / CLOUD_EARTH_R);
-    float jit = cloud_hash2(floor(xz / CSM_TEXEL) + 17.0) - 0.5;
-    float dy = sl.y / float(CSM_STEPS);
-    for (int i = 0; i < CSM_STEPS; i++) {
-      float a = sl.x + (float(i) + 0.5 + 0.7 * jit) * dy;
-      float hf;
-      float skip;
-      tau += cloud_density(vec3(xz.x, a - drop, xz.y), frameTimeCounter, 48.0, 1, hf, skip) * dy;
-    }
-  }
-#endif
-  return vec4(tau, cov, 0.0, 0.0);
+  return vec4(0.0, cov, 0.0, 0.0);
 }
 #else
 uniform sampler2D colortex13;
@@ -648,12 +709,7 @@ float cloud_shadow_opacity(vec3 rel) {
   vec2 c = texelFetch(colortex13, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).rg;
   vec2 g = texelFetch(colortex13, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).rg;
   vec2 m = mix(mix(a, b, w.x), mix(c, g, w.x), w.y);
-#if CLOUD_SHADOW_MAP > 1
-  float op = m.y * mix(CSM_FLOOR, 1.0, 1.0 - exp(-m.x / max(l.y, 0.2)));
-#else
-  float op = m.y;
-#endif
-  return op * below * edge;
+  return m.y * below * edge;
 }
 
 #if DEBUG_VIEW == 36
@@ -686,37 +742,6 @@ vec3 cloud_shadow_debug_lookup(vec3 rel) {
   return vec3(1.0 - cloud_shadow_opacity(rel), 1.0 - m.y, (m.x == 0.0 && m.y == 0.0) ? 1.0 : 0.0);
 }
 #endif
-#endif
-#else
-// Direct cloud shadow (CLOUD_SHADOW_MAP 3), no map. The point is carried along the sun ray to three heights of the layer
-// (curved layer, wind skew of 0.04 per block of height as in the sky) and the weather coverage of the sky is read at each
-// tap. The ray is slanted, so a low sun sees clouds that are not straight above the point. The 3D noise is not bound in
-// the forward programs, so the weather map stands in for the density. The result fades out between CS_FADE_A and
-// CS_FADE_B blocks.
-float cloud_shadow_opacity(vec3 rel) {
-  vec3 l = sun_dir_world();
-  vec3 p = cameraPosition + rel;
-  vec2 sl = cloud_slab();
-  float plane = sl.x + 0.35 * sl.y;
-  float below = 1.0 - smoothstep(plane, sl.x + sl.y, p.y);
-  float fade = 1.0 - smoothstep(CS_FADE_A, CS_FADE_B, length(rel.xz));
-  if (below <= 0.0 || fade <= 0.0) {
-    return 0.0;
-  }
-  float mu = max(l.y, 0.1);
-  vec2 d = rel.xz;
-  float acc = 0.0;
-  float mx = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float h = sl.x + (0.15 + 0.3 * float(i)) * sl.y;
-    vec2 xz = p.xz + l.xz * ((h - dot(d, d) * (0.5 / CLOUD_EARTH_R) - p.y) / mu);
-    vec2 w = xz + CLOUD_WIND_DIR * (0.04 * (h - sl.x));
-    float c = smoothstep(0.02, 0.5, cloud_weather_lod(w, frameTimeCounter, 1).x);
-    acc += c;
-    mx = max(mx, c);
-  }
-  return smoothstep(0.0, 0.4, mix(acc * (1.0 / 3.0), mx, 0.6)) * below * fade;
-}
 #endif
 
 #ifndef CS_MAP_WRITE
@@ -1281,7 +1306,7 @@ vec2 cloud_thin_mix() {
 
 // High cirrus: one plane, a curl warp (finite difference of a value noise) bends the coordinates, then one fibre density
 // stretched along the wind. Premultiplied like cloud_main.
-vec4 cloud_cirrus(vec3 dir, vec3 sky) {
+vec4 cloud_cirrus_t(vec3 dir, vec3 sky, float time) {
   vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
   float ay = dir.y;
   float amt = cloud_thin_mix().y;
@@ -1293,7 +1318,7 @@ vec4 cloud_cirrus(vec3 dir, vec3 sky) {
     return none;
   }
   float t = h / ay;
-  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(frameTimeCounter * 1.6));
+  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * 1.6));
   vec2 c0 = q * (1.0 / 1300.0) + vec2(1.7, 9.2);
   float n0 = cloud_vnoise2(c0);
   vec2 curl = vec2(cloud_vnoise2(c0 + vec2(0.0, 0.1)) - n0, n0 - cloud_vnoise2(c0 + vec2(0.1, 0.0))) * 10.0;
@@ -1321,7 +1346,7 @@ vec4 cloud_cirrus(vec3 dir, vec3 sky) {
 
 // Altocumulus sheet: one plane above the main deck, small lobes from one tap of the shape texture (150 and 300 block cells)
 // cut by a patchy coverage, so the sheet has gaps. Thick lobes shade themselves, thin edges glow. Tiers 1 and 2 only.
-vec4 cloud_alto(vec3 dir, vec3 sky) {
+vec4 cloud_alto_t(vec3 dir, vec3 sky, float time) {
   vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
   float ay = dir.y;
   float amt = cloud_thin_mix().x;
@@ -1333,7 +1358,6 @@ vec4 cloud_alto(vec3 dir, vec3 sky) {
     return none;
   }
   float t = h / ay;
-  float time = frameTimeCounter;
   vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * 1.25));
   vec4 sh = textureLod(cloud_shape3d, vec3(q.x * 2.0, time * (1200.0 / 3600.0), q.y * 2.0) / CLOUD_SHAPE_PERIOD, 0.0);
   float pc = 0.6 * cloud_vnoise2(q * (1.0 / 2600.0) + vec2(4.1, 7.7)) + 0.4 * cloud_vnoise2(q * (1.0 / 950.0) + vec2(1.3, 2.9));
@@ -1353,6 +1377,31 @@ vec4 cloud_alto(vec3 dir, vec3 sky) {
   vec3 rgb = amb + sun_c * (sun_vis * ph * mix(0.7, 0.25, dd));
   rgb = cloud_finish(rgb, min(t, 3000.0), dir, sky, dw, 0.0);
   return vec4(rgb * a, 1.0 - a);
+}
+
+// The thin layers fade between the old and the new time base at the frameTimeCounter wrap, like the main layer.
+vec4 cloud_cirrus(vec3 dir, vec3 sky) {
+  float k = smoothstep(0.0, CLOUD_WRAP_FADE, frameTimeCounter);
+  if (k >= 1.0) {
+    return cloud_cirrus_t(dir, sky, frameTimeCounter);
+  }
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 2; i++) {
+    acc += (i == 0 ? 1.0 - k : k) * cloud_cirrus_t(dir, sky, i == 0 ? frameTimeCounter + 3600.0 : frameTimeCounter);
+  }
+  return acc;
+}
+
+vec4 cloud_alto(vec3 dir, vec3 sky) {
+  float k = smoothstep(0.0, CLOUD_WRAP_FADE, frameTimeCounter);
+  if (k >= 1.0) {
+    return cloud_alto_t(dir, sky, frameTimeCounter);
+  }
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 2; i++) {
+    acc += (i == 0 ? 1.0 - k : k) * cloud_alto_t(dir, sky, i == 0 ? frameTimeCounter + 3600.0 : frameTimeCounter);
+  }
+  return acc;
 }
 
 // Returns premultiplied cloud color in rgb and the transmittance in a (1 means no cloud): the volume in front of the

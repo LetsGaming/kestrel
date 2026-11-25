@@ -43,10 +43,7 @@ vec2 water_static_slope(vec2 wp, float fp, out float lost) {
   const float wl1 = 11.0;
   const float a0 = 0.05;
   const float a1 = 0.035;
-#if LODW_STABLE
-  float w0 = 1.0 - smoothstep(0.08, 0.25, fp / wl0);
-  float w1 = 1.0 - smoothstep(0.08, 0.25, fp / wl1);
-#elif WATER_GLINT_STABLE
+#if WATER_GLINT_STABLE
   float w0 = 1.0 - smoothstep(0.17, 0.33, fp / wl0);
   float w1 = 1.0 - smoothstep(0.17, 0.33, fp / wl1);
 #else
@@ -71,15 +68,10 @@ float water_static_fade(float dist, float dir_y) {
   return (1.0 - water_far_k(dist)) * mix(0.35, 1.0, smoothstep(0.03, 0.25, abs(dir_y)));
 }
 
-// Weight of the swell on the Voxy water. With WATER_FAR_SWELL_CHUNK 0 the loaded chunk water has no swell, so the Voxy swell
-// fades in from 120 to 260 blocks and no step shows where the Voxy water begins (the chunk range is not known in the Voxy
-// pass).
+// Weight of the swell on the Voxy water. The loaded chunk water has no swell, so the Voxy swell fades in from 260 to 700
+// blocks and no step shows where the Voxy water begins (the chunk range is not known in the Voxy pass).
 float water_lod_swell_in(float dist) {
-#if WATER_FAR_SWELL_CHUNK
-  return 1.0;
-#else
   return smoothstep(260.0, 700.0, dist);
-#endif
 }
 
 #if WATER_GLINT_STABLE
@@ -93,11 +85,7 @@ float water_swell_keep(float dist) {
 // Water body depth of the far model. A slow noise varies it so the body of the water reads as patches of deeper and
 // shallower water.
 float water_lod_thick(vec3 dir, vec2 wp) {
-#if WATER_SEAM_FIX
-  return clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0) * mix(0.85, 1.15, water_vnoise_d(wp / 110.0).x);
-#else
   return clamp(10.0 / max(-dir.y, 0.15), 2.0, 48.0) * mix(0.65, 1.35, water_vnoise_d(wp / 110.0).x);
-#endif
 }
 
 // Far water is less saturated than the body color of the near water; k is water_lod_k. water_shade already weakens the
@@ -173,8 +161,8 @@ float water_foam(vec3 rel, float thick, float dir_y, float top) {
   }
   vec2 wp = rel.xz + cameraPosition.xz;
   float t = frameTimeCounter;
-  float nz = 0.5 + 0.25 * sin(wp.x * 2.9 + wp.y * 1.7 + t * 0.6) + 0.25 * sin(wp.y * 4.3 - wp.x * 2.1 - t * 0.8);
-  float lap = 0.5 + 0.5 * sin(t * 1.1 + (wp.x + wp.y) * 0.35);
+  float nz = 0.5 + 0.25 * sin(wp.x * 2.9 + wp.y * 1.7 + t * wrap_rate(0.6)) + 0.25 * sin(wp.y * 4.3 - wp.x * 2.1 - t * wrap_rate(0.8));
+  float lap = 0.5 + 0.5 * sin(t * wrap_rate(1.1) + (wp.x + wp.y) * 0.35);
   float fw = mix(0.08, 0.3, lap) * (0.55 + 0.9 * nz);
   float steep = smoothstep(0.12, 0.35, abs(dir_y));
   return (1.0 - smoothstep(fw * 0.35, fw, vd)) * steep * far_fade(dist, 28.0, 80.0) * (1.0 - 0.5 * rainStrength);
@@ -243,7 +231,7 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   }
 #else
   vec3 sky = sky_radiance(rd);
-#if defined(LOD_PATH) && (WATER_SEAM_FIX || WATER_HANDOVER_SOFT) && WATER_FAR_TEXTURE && DIMENSION == 0 && REFLECTIONS > 0
+#if defined(LOD_PATH) && WATER_HANDOVER_SOFT && WATER_FAR_TEXTURE && DIMENSION == 0 && REFLECTIONS > 0
   sky = fog_sky(sky, rd);
 #endif
 #endif
@@ -262,7 +250,8 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   float fh = water_schlick(max(dot(-dir, h), 0.0));
   float spec = water_soft_cap(ggx * fh / (4.0 * max(ndv, 0.1)), 3.0);
 #if WATER_GLINT_STABLE && WATER_FAR_TEXTURE
-  {
+  float rel_len = length(rel);
+  if (rel_len > 80.0) {
     // Level around the pixel: the glint of the flat surface with a slightly wider lobe. A single pixel stays within 1.5 of
     // it, so a tilted facet cannot flash. Applies only from 80 to 140 blocks, where the swell fades in.
     float r_ref = min(max(rough_floor, 0.2) + 0.04, 0.5);
@@ -271,12 +260,9 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
     float dd_ref = nh_ref * nh_ref * (a2_ref - 1.0) + 1.0;
     float ndv_ref = max(dot(n_geo, -dir), 0.1);
     float spec_ref = water_soft_cap(a2_ref / (3.14159265 * dd_ref * dd_ref) * fh / (4.0 * ndv_ref), 3.0);
-    float cap_k = smoothstep(80.0, 140.0, length(rel));
+    float cap_k = smoothstep(80.0, 140.0, rel_len);
     spec = mix(spec, water_soft_cap(spec, 1.5 * spec_ref + 0.01), cap_k);
   }
-#endif
-#if defined(LOD_PATH) && LODW_STABLE
-  spec = min(spec, 1.0);
 #endif
 #if defined(LOD_PATH) && LODW_PROBE == 2
   spec = 0.0;

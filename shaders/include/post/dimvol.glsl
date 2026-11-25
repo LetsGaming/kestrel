@@ -44,6 +44,10 @@ float dimvol_depth_key(float view_z) {
 
 uniform sampler3D cloud_shape3d;
 
+// The patches drift along x. The noise scales 50, 14 and 20 repeat every 48, 171.4 and 120 blocks, so 2400 blocks (a whole
+// number of repeats for all three) in 3600 s keeps the fog continuous when frameTimeCounter wraps.
+#define DIMVOL_DRIFT (2400.0 / 3600.0)
+
 // One channel of the tiling 3D noise. scale is repeats per 2400 blocks, the y axis is stretched to match.
 float dimvol_noise(vec3 p, float scale) {
   return textureLod(cloud_shape3d, vec3(p.x, 2.0 * p.y, p.z) * (scale / 2400.0), 0.0).g;
@@ -64,7 +68,7 @@ vec3 dimvol_march(vec3 dir, float t_end, float jit) {
   float trans = 1.0;
   for (int i = 0; i < DIMVOL_STEPS; i++) {
     vec3 p = cameraPosition + dir * t;
-    p.x += tm * 0.6;
+    p.x += tm * DIMVOL_DRIFT;
     float shell = smoothstep(8.0, 36.0, t) * (1.0 - smoothstep(100.0, 150.0, t));
     float patch_n = smoothstep(0.5, 0.78, dimvol_noise(p, 50.0));
     patch_n *= 0.6 + 0.8 * dimvol_noise(p, 14.0);

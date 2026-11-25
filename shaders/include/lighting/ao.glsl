@@ -47,12 +47,6 @@ float ao_sky_term(float ssao, float ao_vertex, float sky_light) {
   return min(ao_vertex * ao_vertex, mix(1.0, ssao, smoothstep(0.1, 0.7, sky_light)));
 }
 
-// Block light and colored light are bright near a lamp, so any residual pattern of the half size trace shows there as dots.
-// The default weight 0 keeps them out of the AO. The option stays for those who want contact shading in torch light.
-float ao_block_term(float ssao) {
-  return mix(1.0, ssao, AO_BLOCK_WEIGHT);
-}
-
 #if AO_QUALITY > 0 && defined(PASS_SCREEN) && defined(STAGE_FRAGMENT) && !defined(AO_PASS_WRITE)
 
 uniform sampler2D colortex4;

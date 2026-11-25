@@ -230,7 +230,8 @@ void main() {
     decode_gbuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0), n, lm, albedo, ao, material, flags);
     float ssao = 1.0;
 #if AO_QUALITY > 0
-    if (dist < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0) {
+    // ao_sky_term weights ssao by smoothstep(0.1, 0.7, sky light), exactly 0 for sky light <= 0.1. DEBUG_VIEW 20 shows ssao itself.
+    if (dist < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0 && (lm.y > 0.1 || DEBUG_VIEW == 20)) {
       vec3 vp = view_pos_from_depth(uv, depth);
       bool foliage = (flags & GB_FLAG_FOLIAGE) != 0;
       ssao = ao_curve(ao_filtered(px, mat3(gbufferModelView) * n, vp, foliage), dist);
@@ -324,13 +325,13 @@ void main() {
     col = vec3(cloud_ground_shadow(rel));
 #elif DEBUG_VIEW == 31
     col = vec3(1.0 - cloud_shadow_opacity(rel));
+#elif DEBUG_VIEW == 39 && DIMENSION == 0
+    col = vec3(cloudBuild);
 #elif DEBUG_VIEW == 37
     col = vec3(0.8 * (1.0 - CLOUD_SHADOW_STRENGTH * cloud_shadow_opacity(rel)));
 #elif DEBUG_VIEW == 38
 #if defined(CS_MAP_ON)
     col = cloud_shadow_debug_lookup(rel);
-#elif defined(CS_DIRECT_ON)
-    col = vec3(1.0 - cloud_shadow_opacity(rel), 1.0, 0.0);
 #else
     col = vec3(1.0, 0.0, 1.0);
 #endif

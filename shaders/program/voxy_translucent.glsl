@@ -40,7 +40,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     if (abs(n.y) < 0.9 || dir.y < 0.0) {
       discard;
     }
-#if UW_PHYS
+#if UW_PHYS && !UW_SKYVIEW
     out_c3 = uw_surface_below_phys(dir, dist);
 #else
     out_c3 = uw_surface_below(dir, vec3(0.0, 1.0, 0.0), lm.y);
@@ -52,6 +52,13 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
 #if WATER_QUALITY >= 1
   if (isEyeInWater == 0) {
     vec2 wxz = rel.xz + cameraPosition.xz;
+    // View bobbing moves the matrices of this pass against the picture, so the ray rebuilt from the depth is off by degrees and the
+    // reflection at a grazing angle flips between blue and pale. A flat water pixel has its elevation from the distance and the
+    // camera height above the sea instead, and neither changes with the bob.
+    float cam_h = max(cameraPosition.y - 62.89, 2.0);
+    float sy = clamp(cam_h / max(dist, 1.0), 0.0, 0.6);
+    vec2 hz = normalize(dir.xz + vec2(1e-6)) * sqrt(max(1.0 - sy * sy, 0.0));
+    dir = vec3(hz.x, -sy, hz.y);
 #if LODW_PROBE == 5
     float wy = floor((rel.y + cameraPosition.y) * 16.0 + 0.5) / 16.0;
     wxz = cameraPosition.xz + dir.xz * ((cameraPosition.y - wy) / max(-dir.y, 0.02));
@@ -74,14 +81,8 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
 #if WATER_GLINT_STABLE
       sl *= water_swell_keep(dist);
 #endif
-#if LODW_STABLE
-      sl *= 1.0 - smoothstep(400.0, 900.0, dist);
-      nw = normalize(vec3(-sl.x, 1.0, -sl.y));
-      rough_floor = max(0.2, sqrt(0.04 + 4.0 * lost * lost * water_static_fade(dist, dir.y)));
-#else
       nw = normalize(vec3(-sl.x, 1.0, -sl.y));
       rough_floor += 2.0 * lost * water_static_fade(dist, dir.y);
-#endif
     }
 #endif
     float sky_w;

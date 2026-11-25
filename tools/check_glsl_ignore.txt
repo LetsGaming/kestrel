@@ -1,0 +1,3 @@
+# False positives of tools/check_glsl.mjs.
+# Format: file glob (relative to shaders/, * allowed) | message substring | note (why it is Iris only)
+# Every entry needs a note. Entries that never match are reported by the tool.

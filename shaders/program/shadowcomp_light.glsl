@@ -15,7 +15,7 @@ const ivec3 LF_DIRS[6] = ivec3[6](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0
                                   ivec3(0, 0, 1), ivec3(0, 0, -1));
 
 void main() {
-#if LF_PHASE == 1 && COLORED_LIGHT_QUALITY == 0
+#if LF_PHASE == 1 && !defined(LF_PHASE1_ACTIVE)
   return;
 #else
   ivec3 g = ivec3(gl_GlobalInvocationID);

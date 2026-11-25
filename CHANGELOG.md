@@ -1,0 +1,101 @@
+# Changelog
+
+## Unreleased (current)
+
+### Added
+- Cloud Shadows (Off, Simple, Detailed) darken the ground under clouds. They come from a map of the cloud layer around the camera and reach about 1500 blocks, so far land and Voxy terrain get cloud shadows that move with the clouds. Balanced uses Simple. Quality and Ultra use Detailed. Low-end PC and Fast have them off. Cloud Shadow Darkness sets how dark they are.
+- Cloud Shadow Style (Basic, Wide, Wide and deep, Direct) works from the options file. The default is Wide. Wide and deep keeps a base shadow under every covered cloud and gets darker under thick cloud. Direct reads the clouds along the sun ray for each lit pixel and needs no map. Its shadow is stronger under cloud.
+- Cloud Shadow Range (Near, Far, Far, low sun) sets how far from the camera clouds shade the ground and how low the sun may be. Default is Near.
+- Cloud colour changes smoothly through dusk and dawn instead of jumping from white to pink. Small clouds in clear sky get inner structure, a flat base and a bright lit edge. Both are always on.
+- Thunderstorms look dark and heavy, with a lower, thicker, grey green cloud deck. The new Lightning Flash option (Off, Normal, Strong; on the Comfort Options page) lights clouds and sky when lightning strikes. It is off by default.
+- Leaves, grass, flowers, crops, vines, kelp, seagrass and lily pads sway in the wind, and their shadows move with them. Plants Swaying (Off, Normal, Strong) and Sway Speed set it. It is off at Low-end PC and Fast.
+- Glowing Leaves: leaves glow with the sun behind them. A faint warm fill in shadows is always on. Shadow Softness (Sharp, Normal, Soft) gives a smoother shadow filter. Shadows on Slopes (slope based depth bias) and Sharpest Shadows At (shadow map focus) work from the options file. All default to the old look.
+- The ground gets brighter and warmer when the sun is low, and the clouds dim a little. It is always on.
+- Held Torch Light: held torches and other light items light the area around you.
+- The End has a sky with horizon airglow (End Sky Glow), a violet glow and key light that point at the main island (End Island Glow, End Lighting Style), soft island lighting with a faint rim, End Void Fog that matches the sky, and coloured End Stars. End Glowing Fog adds drifting glowing patches in the void. Each has an option to restore the old look.
+- The Nether and the End load their own shader programs by dimension id, which also works on servers that report the dimension by name.
+- Far Water Waves option (default On): distant Voxy water has a soft swell, patches of deeper and shallower water and a less saturated colour that matches the near water. Turn it off for the old flat far water.
+- Underwater: Calm Underwater (Normal, Calm) reduces the wobble and flicker under water and when you swim up. It is recommended if you get dizzy. Underwater Range (Short, Farther, Far) sets how far you see when you swim and brightens the view a little. Dancing Sunlight (on by default) adds moving patches of sunlight on the lake bed by day, and Sunlight Strength scales their contrast.
+- The mirror of the lake bed from below has more choices. Surface From Below has a Full mirror, which shows the lake bed and walls in the mirror zone when you look up, and a Full and screen mirror that blends the sharp screen reflection into it. Surface Mirror Detail (Normal, High) sets how sharp the mirror is. The mirror smooths its stair-step edge and the sky circle has a smoother edge, both on by default.
+- Three underwater options work from the options file and are off by default. Depth Water Tint makes the haze darker and bluer with depth. Deep Water Colors fades far terrain per colour channel, red first. Wet Lens After Diving (on the Comfort Options page) lets drops slide down the screen for a few seconds after you leave the water.
+- Litematica Support (Pack and Mod Support page, default On): ghost blocks of the Litematica mod are sharp instead of blurry, and its overlay boxes, outlines and lines are drawn as plain colour with alpha. The Litematica mode "Render Blocks As Translucent" cannot be fixed by a shader pack: keep it off.
+
+### Changed
+- The shader settings menu is rebuilt. The first page has the preset and six simple controls. Sky and Clouds, Water, Lighting, Weather and Plants, Picture Effects, Nether and End, Comfort Options and Pack and Mod Support are separate pages. Shadows are a sub page of Lighting.
+- Every option has a short plain tooltip that ends with its cost (none, low, medium or high), and every choice has a readable name. Titles are shorter so they fit. Every slider tooltip says which end is more.
+- The presets are now called Low-end PC, Fast, Balanced (recommended), Quality and Ultra. A fresh install matches Balanced exactly: Distant Shading, Contact Shadows and End Glowing Fog are on at their Balanced levels.
+- The Comfort Options page collects Lightning Flash, Plants Swaying, Heat Shimmer and the underwater effects that can bother some players. Calm Underwater is on both this page and the Underwater page on purpose.
+- The Colored Lights switch lives on the Colored Light Options page, which the main page opens. Eye Adaptation and Smooth Jagged Edges sit on the Picture Effects page.
+- Many options have plain new titles, for example Surface From Below, Boost Dull Colors (was Vibrance) and Smooth Jagged Edges (was Smooth Edges (TAA)). Many fine tuning options have no button and work from the options file. Surface Mirror Detail stays visible.
+- Merged overlapping options. Smooth Jagged Edges has Off, Fast and Smooth. Night Light has five steps from Very dark to Very bright and replaces four night options. Shadow Softness is the one shadow edge option, and Shadow Detail also picks the shadow filter. Cloud smoothing follows Cloud Quality. Defaults and all five presets look the same as before. Far Land Color, puddle look and soft rain rings are now hidden and work from the options file.
+- Clouds are rebuilt. Separate round cumulus masses with clear gaps, flat bases, bright tops and grey undersides, fine cauliflower detail, soft feathered edges, a thin patchy layer and high fibres above. Rain skies are a layered storm deck, night clouds are lit by the moon. Clouds cost more frame time than before. Cloud Quality has four tiers (Flat, Fast 3D, Detailed 3D, Ultra 3D) and sets the cost. The Cloud Style and Cloud Noise Source options are removed.
+- Night clouds take the blue of the night sky instead of looking like grey smoke. Night Cloud Density (Soft, Normal, Dense; default Soft; Clouds page) sets how dense the cores are. Normal and Dense give a darker core with brighter moonlit edges. Soft is the older hazy look. The dusk glow no longer tints cloud haze after sunset. Day clouds are unchanged.
+- The moon looks like a ball: soft edge between the lit and dark side, a gentle fall off toward the rim, stronger dark patches and faint light on the dark side. The lit side of the half and crescent moon stays bright, and the full moon keeps a soft darker rim. Moon Shading (Flat, Round) brings the flat disc back with Flat.
+- The Nether air is rebuilt from scratch. The old lava haze, steam and the old Nether fog, ambient, bloom and plume options are gone. One option, Nether Air, has four levels: Plain, Fog layers (layered height and distance fog with the biome colours), Fog and lava glow (a wide lava glow in the air, the default) and Full 3D fog (a soft ash volume). The fog darkens and replaces the scene, so it no longer fills the view with a speckled brown mass, and it is steady with Smooth Jagged Edges off. Nether Air Strength scales all of it. New options Nether Embers and Heat Shimmer are off by default. The Overworld and the End are not changed.
+- Rain looks more like rain: softer puddle edges with subtle ripples, a darker blue grey sky and clouds in rain (Rainy Sky Color: Off, Medium, Strong) and wider, fainter rings on water. Puddle looks and ring softness work from the options file. No effect in dry weather.
+- Under water, the Sky From Below window is physical (refracted rippled surface, Fresnel mix, mirror zone) with a sharp rim, gentle ripples, real clouds and a sky that darkens with depth. Natural is the default at Balanced, Quality and Ultra. Its edge is soft and widens with waves, rain and distance, and the surface lets you see through it more the closer you swim to it. In deep water the mirror stays. Low-end PC and Fast use Hard circle, because the other looks add about 1 ms while you swim. Sky From Below still lets you pick the older looks.
+- New underwater defaults: Underwater Range Far, Sunlight Strength Soft, Surface Mirror Detail High (Normal at Low-end PC). Surface From Below, Surface Mirror Detail, Underwater Range, Dancing Sunlight and Sunlight Strength have plain names. Even Water Color, Soft Sky Circle, Depth Water Tint, Deep Water Colors and Smooth Mirror Edge have no button and work from the options file.
+- Water: Calm Water Ripples and Soft Reflection Edge are always on. They remove marbled swirls and blend the hard line where the sky reflection ends. Soften Near Water (default 0.15) lowers the cyan of near water. Near waves move more calmly and ripples fade with distance.
+- The sky seen in water redraws one quarter of the map per frame while the camera is still. The look is the same and it saves about 0.1 ms per frame. It is always on.
+- God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
+
+### Fixed
+- Ambient occlusion no longer shows a dot pattern around torches. Lamp light is left out by default. Corner Dark By Lamps brings it back from the options file.
+- Cloud edges no longer flicker with a changing dot pattern.
+- The first person arm and held items are opaque, no longer black or shadowed, and show the skin. Water reflection, refraction and tint skip them, and held glass stays translucent.
+- Copper golem eyes glow again. Eye Glow Strength sets the brightness and works from the options file.
+- Smooth End Fog removes dark speckle from the End Glowing Fog. Block edges stay sharp.
+- The night sky has fewer contour lines at cloud edges and around the moon. The moon has a soft halo, and the night horizon haze is blue instead of purple.
+- Dense night cloud cores are darker than the lit edges. Before, core and edge came out at the same flat grey. Edges and the glow toward the moon stay bright. Soft and day clouds are unchanged.
+- Far water: no pale streaks over player armor, a smaller seam between chunk water and Voxy water (Soft Water Join and Hide Far Water Line), a calmer flickering stripe where chunk water meets Voxy water while you move, no white flicker toward the sun glint (Sun Sparkle Calm), no white flash on loaded sea water (Big Waves Close Up brings the old look back), fewer horizontal streaks in lake reflections, and far water compiles again with Voxy.
+- The underwater mirror map keeps what the camera saw earlier, so the mirror zone is filled when you look up. The mirrored lake bed no longer turns too cyan. It fades with the same water absorption as the fog. Even Water Color turns this off.
+- Calm Underwater keeps the contrast and the colour of the sky and the clouds in the window. Only the brightest part is bent toward the water brightness, so the window is no longer flat grey.
+- Sky From Below: Natural is clear close to the surface. The white streaks below the window edge are gone, the thin light line along the edge is gone, and the edge is a little softer in the first blocks under the surface. From two blocks deep the look is the same as before.
+
+### Removed
+- Removed the unused Cloud Detail option and three glowing eye test options. The picture does not change.
+- Removed 16 options that only switched a fix or a finishing touch that is always wanted: soft mirror edge, calm water ripples, keep hand clear, glowing eyes, stray dot fix, grain pattern source, smooth cloud dusk, night cloud color, small cloud detail, warm shade bounce, cool shade tint, shade contrast, low sun ground light, low sun color, soft bright and dark, hide sky stripes. The look you get by default does not change.
+
+## Unreleased
+
+### Added
+- Realistic cumulus clouds with flat bases, bumpy sunlit tops, soft shaded undersides, silver linings and sunset colors; a Cloud Quality option (flat layer, or volumetric at two detail levels), Cloud Amount, Cloud Height and a half resolution cloud pass that keeps the cost low.
+- Clouds cast soft shadows on the ground and through light shafts (Cloud Shadows option).
+- Distance haze that keeps the color of faraway terrain: Distance Haze, Haze Start Distance, Horizon Fog, Terrain Color Through Haze and Far Terrain Range options, with a smooth fade of the world edge into the sky.
+- Water with animated waves, sky and cloud reflections, a sun glint, depth colors, refraction and an underwater view with a bright sky window (Water Quality, Wave Strength, Water Clarity, Water Refraction and Underwater Distortion options); glass and stained glass now tint what is behind them.
+- Bloom with intensity and quality options, volumetric light shafts (Light Shafts quality and density), rain and snow with a slanted fall, wet surfaces, puddles and ripples (Wet Surfaces and Puddle Amount).
+- A reworked night sky with varied stars, a faint Milky Way, a dimmer moon and cool moonlit clouds, and a calmer twilight with no colored bands at night.
+- Distant shade for far terrain and a softer sun shadow edge that grows with distance (6 sample shadow softness at Balanced and above).
+- Ambient occlusion: soft contact shading in creases, at block edges, under trees and leaves and in far terrain valleys, with a quality setting (off, standard, high) and a strength slider. It fades out smoothly with distance and never touches direct sun light.
+- Entities and block entities now glow where they should (blaze, magma cube, fireballs, glow squid, end crystal, end portal, conduit), the beacon beam and end crystal beam are bright and see-through, enchantment glint pulses and block cracking is drawn again.
+- Optional resource pack materials (labPBR): normal maps, shiny and metal highlights and emissive pixels, on by default at High and Ultra.
+- First playable version of the KESTREL shader: terrain, entities, the hand, water, sky and Voxy distant terrain render in the Overworld, Nether and End with deferred lighting, exponential fog, a film-like tonemap and dithering.
+- Shader settings screen with five presets (Low-end PC, Fast, Balanced, Quality, Ultra), a first set of lighting, fog, water and image options, and plain-language tooltips.
+- New Block Light Shadows option (High and Ultra, prototype): interiors get darker between lamps, light pools around lamps with a gradient on walls, and corners get contact darkening.
+- Adaptive exposure that follows the scene slowly, brightens dark nights and caves, and ignores single bright lights, with a fixed exposure mode that lifts dark nights slightly as the alternative.
+- Optional temporal anti-aliasing and a cheap edge smoothing mode, both off by default.
+- Optional film tonemap curve, cool shade grade and vibrance, plus a soft limit on very bright, very saturated colors such as cherry leaves.
+- Real sun and moon shadows in the Overworld with soft edges, a smooth fade to sky light shading near the shadow distance so no hard edge or pop-in shows, and no shadows in the Nether and End.
+- New Shadows settings screen: shadow map resolution, shadow distance, fade start, softness samples, entity shadows and block entity shadows; Low, Lean, High and Ultra presets set the map size and distance.
+- Temporal anti-aliasing can now be switched on with one option; geometry is jittered and lighting is reconstructed without the jitter. The hand and distant terrain stay unjittered.
+- With temporal anti-aliasing off, the soft shadow filter no longer shimmers from frame to frame.
+- Colored block light in the Overworld: soul torches, lava, glowstone, sea lanterns, froglights, amethyst and other light blocks tint nearby surfaces with their own color, blocked by solid walls, with no visible edge where the effect ends.
+- Held light sources now light nearby surfaces in their own color.
+- New Colored Light settings screen: on or off, color strength, color reach and update speed; Low and Lean turn it off, High and Ultra update at full rate.
+- Rain and snow lean along the cloud drift, fade with distance and are lit by the sky. Wet weather: ground and walls darken in rain, covered places stay dry, flat ground gets puddles that mirror the sky, and High adds rain rings and a wet shine. New Wet Weather and Puddle Amount options.
+
+### Changed
+- Sunlight is less harsh: a lower direct to ambient ratio, a slightly yellower sun, side shading and longer shadow range at High and Ultra.
+- Every on or off option is now a 0 or 1 integer so Iris can show and save it in the settings menu (stars, entity shadows, film curve and others).
+- The sky now has a proper blue gradient, a warm sunset glow, a sun disc, a moon that follows the moon phase, and stars at night.
+- Night is much easier to see: open terrain gets a soft cool blue light that scales with the moon phase, and a new Night Brightness option adjusts it.
+- Daytime light and shade are more natural: lit surfaces are clearly brighter than cool, slightly muted shade, and caves and roofs lose sky light.
+- Distant terrain, including Voxy distant terrain, fades into a soft haze that starts about 40 blocks away; the Fog Density option controls it.
+- Added Stars and Sun and Moon Size options.
+
+### Fixed
+- Heavily shaded areas such as tree canopies and trunks are no longer almost black; shade keeps a cool, readable level while caves stay dark.
+
+### Perf
+- Volume clouds are now drawn at half resolution in their own pass, which cuts their cost by about two thirds; a new Cloud Resolution setting (Full or Half) keeps the old full resolution path available.
+

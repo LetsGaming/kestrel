@@ -40,10 +40,15 @@ void main() {
     vec3 rel = view_to_world_rel(vp);
     vec3 dir = rel / max(length(rel), 0.0001);
     float t_end = depth < 1.0 ? min(length(rel), VL_MAX_DIST) : VL_MAX_DIST;
-    vec3 v = vl_march(dir, t_end, blue(lp, vl_frame_index())) * gate;
-    v /= 1.0 + max(v.r, max(v.g, v.b)) * VL_SOFT_CAP;
-    if (depth >= 1.0) {
-      v = min(v, vec3(VL_SKY_CAP)) * (1.0 - smoothstep(0.40, 0.90, dir.y));
+    // A sky ray with sky_fade 0.0 ends as min(v, cap) * 0.0 = 0.0, so the march is skipped.
+    float sky_fade = 1.0 - smoothstep(0.40, 0.90, dir.y);
+    vec3 v = vec3(0.0);
+    if (depth < 1.0 || sky_fade > 0.0) {
+      v = vl_march(dir, t_end, blue(lp, vl_frame_index())) * gate;
+      v /= 1.0 + max(v.r, max(v.g, v.b)) * VL_SOFT_CAP;
+      if (depth >= 1.0) {
+        v = min(v, vec3(VL_SKY_CAP)) * sky_fade;
+      }
     }
     res_out = vec4(hdr_safe(v), depth < 1.0 ? vl_depth_key(-vp.z) : VL_MAX_DIST);
   }
