@@ -70,7 +70,7 @@ The pack was tested on an AMD RX 9060 XT with Iris 1.11.7 on Windows 11. Intel a
 | Fast | Computers that struggle with Balanced | Water, ambient occlusion and wet weather stay on. No light shafts, no bloom, no colored light. |
 | Balanced (recommended) | Most computers | The full look at moderate cost: volumetric clouds, cloud shadows, light shafts, ambient occlusion, bloom and colored light. |
 | Quality | Strong graphics cards | Sharper shadows, finer clouds, block light shadows, resource pack materials and sharper water. |
-| Ultra | Strong graphics cards and the longest view | The finest clouds, the longest haze start and the longest colored light range. Shadow detail, glow and light shafts stay at Balanced level to keep the frame time in check. |
+| Ultra | Strong graphics cards and the longest view | The finest clouds, the longest haze start and the longest colored light range. Shadow detail and light shafts stay at Balanced level to keep the frame time in check. |
 
 A preset sets every option except Calm Underwater. Calm Underwater is an accessibility switch.
 
