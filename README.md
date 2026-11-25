@@ -70,9 +70,38 @@ The pack was tested on an AMD RX 9060 XT with Iris 1.11.7 on Windows 11. Intel a
 | Fast | Computers that struggle with Balanced | Water, ambient occlusion and wet weather stay on. No light shafts, no bloom, no colored light. |
 | Balanced (recommended) | Most computers | The full look at moderate cost: volumetric clouds, cloud shadows, light shafts, ambient occlusion, bloom and colored light. |
 | Quality | Strong graphics cards | Sharper shadows, finer clouds, block light shadows, resource pack materials and sharper water. |
-| Ultra | The longest view | Quality with the longest haze start and the finest clouds. |
+| Ultra | Strong graphics cards and the longest view | The finest clouds, the longest haze start and the longest colored light range. Shadow detail, glow and light shafts stay at Balanced level to keep the frame time in check. |
 
 A preset sets every option except Calm Underwater. Calm Underwater is an accessibility switch.
+
+### What each preset turns on
+
+| Feature | Low-end PC | Fast | Balanced | Quality | Ultra |
+|---|---|---|---|---|---|
+| Frame time at 1440p | 3.12 ms | 3.52 ms | 4.91 ms | 7.26 ms | 19.36 ms |
+| Clouds | Flat | Flat | Fast 3D | Detailed 3D | Ultra 3D |
+| Cloud shadows | Off | Off | Simple | Detailed | Detailed |
+| Changing clouds | Off | Off | Slow | Slow | Slow |
+| Shadow detail | 1024 | 1024 | 1536 | 2048 | 1536 |
+| Shadow distance (blocks) | 64 | 96 | 128 | 192 | 192 |
+| Contact shadows | Off | Off | On | On | On |
+| Haze starts at (blocks) | 48 | 56 | 64 | 80 | 96 |
+| Distant shading | Off | Slopes | Slopes and valleys | Slopes and valleys | Slopes and valleys |
+| Corner shading (ambient occlusion) | Off | Medium | Medium | High | High |
+| Light shafts | Off | Off | Medium | High | Medium |
+| Glow (bloom) | Off | Off | Soft, tight | Strong, wide | Strong, tight |
+| Water detail | Simple | Detailed | Detailed | Detailed | Detailed |
+| Water reflections | Sky only | Sky only | Land and sky | Sharp | Sharp |
+| Shore foam | Off | Off | On | On | On |
+| Underwater view | Clear sky | Clear sky | Combined | Combined | Combined |
+| Wet weather | Off | Puddles | Puddles | Puddles and ripples | Puddles and ripples |
+| Plants swaying | Off | Off | On | On | On |
+| Colored light | Off | Off | On, 48 blocks, half speed | On, 64 blocks, full speed | On, 64 blocks, full speed |
+| Darker room corners (block light shadows) | Off | Off | Off | On | On |
+| Resource pack bumps and shine | Off | Off | Off | On | On |
+| Nether fog | Fog layers | Fog layers | Fog and lava glow | Fog and lava glow | Fog and lava glow |
+| Nether embers | Off | Off | Off | On | On |
+| End glowing fog | Off | Off | Low | Medium | High |
 
 ## Performance
 
