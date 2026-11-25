@@ -3,6 +3,12 @@
 ## Unreleased (current)
 
 ### Added
+- Changing Clouds option (Off, Slow, Lively): clouds slowly grow, thin out and fade over minutes, and build up when rain starts. Slow is now the default in the Balanced, High and Ultra presets. Low and Lean keep the cloud shapes fixed.
+- Clouds no longer jump to a new pattern once per hour of play. The old and new patterns now blend over six seconds.
+- New underwater view "Combined" (now the default for Sky From Below): you see the whole sky, the clouds and the sun through the water surface, inside and outside the bright cone of the Snell window. The cone keeps a soft physical edge that the waves bend: the sky inside it keeps its colours, a soft bright ring marks the boundary, and the water around it is darker and bluer. The cone fades with depth and is nearly gone at about 12 blocks. A soft glow surrounds the sun.
+- The surface is a calm wave pattern: soft light and dark patches and faint crest lines over the whole view, large overhead and compressed toward the horizon, with a few pixels of bending. The waves fade slowly with depth and are gone by about 12 blocks. The picture never shifts as a whole.
+- New option Surface Visibility (Low, Medium, High) sets how strong the waves, the sun glitter, the cone edge and the darker water outside the cone are.
+- New option Surface Motion (Off, Calm, Normal) sets how fast the surface waves move. Calm is the default. Off freezes the pattern, so nothing moves. It is not changed by the profiles, like Comfort Mode.
 - Cloud Shadows (Off, Simple, Detailed) darken the ground under clouds. They come from a map of the cloud layer around the camera and reach about 1500 blocks, so far land and Voxy terrain get cloud shadows that move with the clouds. Balanced uses Simple. Quality and Ultra use Detailed. Low-end PC and Fast have them off. Cloud Shadow Darkness sets how dark they are.
 - Cloud Shadow Style (Basic, Wide, Wide and deep, Direct) works from the options file. The default is Wide. Wide and deep keeps a base shadow under every covered cloud and gets darker under thick cloud. Direct reads the clouds along the sun ray for each lit pixel and needs no map. Its shadow is stronger under cloud.
 - Cloud Shadow Range (Near, Far, Far, low sun) sets how far from the camera clouds shade the ground and how low the sun may be. Default is Near.
@@ -21,6 +27,7 @@
 - Litematica Support (Pack and Mod Support page, default On): ghost blocks of the Litematica mod are sharp instead of blurry, and its overlay boxes, outlines and lines are drawn as plain colour with alpha. The Litematica mode "Render Blocks As Translucent" cannot be fixed by a shader pack: keep it off.
 
 ### Changed
+- Under water you now see the whole sky and the clouds, fading into the water colour toward the horizon, like in most other shader packs. The sky no longer sits in a circle with a mirror around it, and the clouds are as sharp as above water. Sky From Below has a new value, Clear sky, which is now the default in every preset. The older circle looks stay in the list.
 - The shader settings menu is rebuilt. The first page has the preset and six simple controls. Sky and Clouds, Water, Lighting, Weather and Plants, Picture Effects, Nether and End, Comfort Options and Pack and Mod Support are separate pages. Shadows are a sub page of Lighting.
 - Every option has a short plain tooltip that ends with its cost (none, low, medium or high), and every choice has a readable name. Titles are shorter so they fit. Every slider tooltip says which end is more.
 - The presets are now called Low-end PC, Fast, Balanced (recommended), Quality and Ultra. A fresh install matches Balanced exactly: Distant Shading, Contact Shadows and End Glowing Fog are on at their Balanced levels.
@@ -40,6 +47,10 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- With adaptive exposure on, bloom now follows the exposure, so lamps and the moon glow properly at night.
+- Far water seen through Voxy no longer flashes pale while you walk or run. With view bobbing, the far water used to flip between blue and pale grey on every step, with a visible seam to the nearby water. It now keeps one steady color and matches the nearby water better.
+- The cloud layer no longer costs about 2.4 ms extra in the first seconds after you join a world. The old cross-fade ran the cloud field twice, and now it is short.
+- Water waves no longer jump once per hour of play.
 - Ambient occlusion no longer shows a dot pattern around torches. Lamp light is left out by default. Corner Dark By Lamps brings it back from the options file.
 - Cloud edges no longer flicker with a changing dot pattern.
 - The first person arm and held items are opaque, no longer black or shadowed, and show the skin. Water reflection, refraction and tint skip them, and held glass stays translucent.
@@ -53,6 +64,11 @@
 - Sky From Below: Natural is clear close to the surface. The white streaks below the window edge are gone, the thin light line along the edge is gone, and the edge is a little softer in the first blocks under the surface. From two blocks deep the look is the same as before.
 
 ### Removed
+- The hidden Corner Dark By Lamps option is removed. Lamp and torch light stays free of ambient occlusion, as before.
+- The hidden Wide and deep and Direct cloud shadow styles are removed.
+- The hidden option for steadier far water glint is removed. It had no visible effect.
+- The hidden option for a different shadow bias on slopes is removed. It had no visible effect.
+- The hidden Hide Far Water Line and Big Waves Close Up options are removed. They had no visible effect.
 - Removed the unused Cloud Detail option and three glowing eye test options. The picture does not change.
 - Removed 16 options that only switched a fix or a finishing touch that is always wanted: soft mirror edge, calm water ripples, keep hand clear, glowing eyes, stray dot fix, grain pattern source, smooth cloud dusk, night cloud color, small cloud detail, warm shade bounce, cool shade tint, shade contrast, low sun ground light, low sun color, soft bright and dark, hide sky stripes. The look you get by default does not change.
 

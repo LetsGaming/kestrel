@@ -1,18 +1,18 @@
 # KESTREL options map
 
-This file lists the menu pages of the pack and what is on each page. Open the shader settings in game and follow the list. Each tip in game ends with the cost: none, low, medium or high.
+This file lists the menu pages of the pack and the contents of each page. Open the shader settings in game and follow the list. Each tip in game ends with the cost: none, low, medium or high.
 
 ## Main page
 
 | Entry | What it does |
 |---|---|
 | Preset | Low-end PC, Fast, Balanced (recommended), Quality, Ultra. |
-| Overall Brightness | Brighter or darker picture. |
-| Shadow Detail | How sharp shadows are. |
-| Water Reflections | Trees and buildings in the water. |
-| Light Shafts | Beams of sunlight through trees. |
-| Colored Light Options | Page with the switch for the colored glow from soul torches, lava and glowstone, and its strength, spread and distance. |
-| Glow | Soft glow around the sun and lamps. |
+| Overall Brightness | Makes the picture brighter or darker. |
+| Shadow Detail | Sets how sharp shadows are. |
+| Water Reflections | Shows trees and buildings in the water. |
+| Light Shafts | Shows beams of sunlight through trees. |
+| Colored Light Options | A page with the switch for the colored glow from soul torches, lava and glowstone. It also has the strength, the spread and the distance of the glow. |
+| Glow | A soft glow around the sun and lamps. |
 
 ## Pages
 
@@ -24,12 +24,12 @@ This file lists the menu pages of the pack and what is on each page. Open the sh
 | Weather and Plants | Wet weather, puddle amount, rain style, rainy sky color, plants swaying and sway speed. |
 | Picture Effects | Corner shading and its power, texture softness, glow quality, eye adaptation (how brightness follows the scene), smooth jagged edges (Off, Fast, Smooth). Page Colors: color strength, boost dull colors, screen color fix. |
 | Nether and End | Nether air, embers and strength. End sky glow, stars, lighting style, island glow, void fog and glowing fog. |
-| Comfort Options | Calm underwater (first; it is also first on the Underwater page), lightning flash, heat shimmer, plants swaying, sway speed, wave speed, underwater wobble, wet lens after diving. |
+| Comfort Options | Calm underwater (first on this page and first on the Underwater page), lightning flash, heat shimmer, plants swaying, sway speed, wave speed, underwater wobble, wet lens after diving. |
 | Pack and Mod Support | Resource pack bumps and shine, Litematica support. |
 
 ## Hidden options
 
-These options exist and work from the options file, but have no button. The list is `HIDDEN_OPTIONS` in `tools/check_options.mjs`, which reports any option that is on no screen and not on the list.
+Hidden options have no button. They work from the options file. `HIDDEN_OPTIONS` in `tools/check_options.mjs` lists them. The tool reports every option that is on no screen and not on the list.
 
 | Group | Options |
 |---|---|
@@ -39,4 +39,4 @@ These options exist and work from the options file, but have no button. The list
 | Fixes that are on by default (a switch only to compare) | `UNDERWATER_CONSISTENT`, `UNDERWATER_DEPTH_TINT`, `UNDERWATER_MAP_SMOOTH`, `UNDERWATER_WINDOW_FILTER`, `UNDERWATER_FOG_MODEL`, `WATER_GLINT_STABLE`, `WATER_HANDOVER_SOFT`, `PUDDLE_LOOK`, `RAIN_RING_SOFT` |
 | Only matters with a mode that is off in every preset | `TAA_BLEND`, `TAA_SHARPEN` (TAA needs `EDGE_SMOOTHING` 2) |
 
-`TAA_BLEND`, `TAA_SHARPEN` and `EXPOSURE_ADAPT_TIME` have tooltips and preset values, but no button. A player who turns TAA or eye adaptation on cannot change them in the menu.
+`TAA_BLEND`, `TAA_SHARPEN` and `EXPOSURE_ADAPT_TIME` have tooltips and preset values, but no button. If you turn on TAA or eye adaptation, you cannot change these options in the menu.

@@ -1,21 +1,37 @@
 # Iris and Voxy interface facts used by KESTREL
 
-This file lists the Iris and Voxy API facts (names, fields, required entry points) that the pack follows.
+This file lists the Iris and Voxy API facts that the pack follows: names, fields and required entry points.
 
 ## Iris (1.11.x, Minecraft 26.3)
 
-- Gbuffer vertex shaders use the core style attributes `vaPosition`, `vaColor`, `vaUV0`, `vaUV2` and the uniforms `modelViewMatrix`, `projectionMatrix`, `chunkOffset`, `gtexture`, `lightmap`. Fullscreen programs use `vaPosition` mapped with `step`.
-- `/* DRAWBUFFERS:12 */` comments select outputs. Render targets default to RGBA8. Formats are set with `const int colortexNFormat = ...;` inside a multi-line comment block (see ARCHITECTURE.md). The tokens are not valid as live code in a fragment shader.
-- Custom images and compute shaders need `iris.features.required = CUSTOM_IMAGES COMPUTE_SHADERS` in `shaders.properties`. Without it the pack fails to load and Iris falls back to no shader.
-- A pack that fails to load runs the game without any shader. Check the log for compile errors.
-- A pack needs gbuffers programs. Without them terrain does not render.
-- A compute stage in `shadowcomp` needs a shadow program in the same pack. Without one, the dispatch was not seen to run.
+- Gbuffer vertex shaders use the core style attributes `vaPosition`, `vaColor`, `vaUV0` and `vaUV2`. They use the uniforms `modelViewMatrix`, `projectionMatrix`, `chunkOffset`, `gtexture` and `lightmap`. Fullscreen programs use `vaPosition` mapped with `step`.
+- `/* DRAWBUFFERS:12 */` comments select the outputs.
+- Render targets use RGBA8 by default. To set a format, write `const int colortexNFormat = ...;` in a multi-line comment block. See ARCHITECTURE.md. These tokens are not valid as live code in a fragment shader.
+- Custom images and compute shaders need `iris.features.required = CUSTOM_IMAGES COMPUTE_SHADERS` in `shaders.properties`. Without it, the pack fails to load and Iris falls back to no shader.
+- When a pack fails to load, the game runs without a shader. Check the log for compile errors.
+- A pack needs gbuffers programs. Without them, terrain does not render.
+- A compute stage in `shadowcomp` needs a shadow program in the same pack. Without one, the dispatch did not run in our tests.
 
 ## Voxy programs
 
-- A pack provides `voxy.json` and `voxy_opaque.glsl`, `voxy_translucent.glsl` per world folder (`world0`, `world-1`, `world1`) as thin files that include shared program code.
-- `voxy.json` is run through the Iris preprocessor, so it can include `settings.glsl` if that file is wrapped in an unused string field (`settings.glsl` contains non JSON text).
-- Fields: `version` (1), `excludeLodsFromVanillaDepth` (bool), `opaqueDrawBuffers` (list of colortex indices written by the opaque program), `translucentDrawBuffers`, `blending` (map from draw buffer index, -1 meaning default, to a blend string such as "off" or "ONE ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA"), `taaOffset` (a GLSL expression body returning the jitter; KESTREL does not set it), `useViewportDims`, `renderScale`, `uniforms` (list of Iris uniform names the Voxy programs may read, for example gbufferModelView, gbufferProjection, shadowModelView, cameraPosition, frameCounter, sunAngle, rainStrength, worldTime, moonPhase, near, far).
-- The fragment entry point is `void voxy_emitFragment(VoxyFragmentParameters parameters)`. Parameter fields used: `sampledColour` (rgba texture sample), `tinting` (per vertex color), `face` (uint; `face >> 1` is the axis 0 y, 1 z, 2 x and `face & 1` the sign), `customId` (uint block id from the pack's block mapping, 10000 based), `lightMap` (vec2 block and sky light). Outputs are written with `layout(location = n) out` to the draw buffers listed in the json.
-- LOD pixels have no texture atlas detail beyond the sampled colour and no per pixel normal. The pack derives the normal from `face`.
-- `viewWidth` and `viewHeight` may be invalid in Voxy programs. Use `useViewportDims` or a constant instead.
+- A pack provides `voxy.json`, `voxy_opaque.glsl` and `voxy_translucent.glsl` in each world folder (`world0`, `world-1`, `world1`). These are thin files that include shared program code.
+- The Iris preprocessor processes `voxy.json`. It can include `settings.glsl` if a string field that the pack does not use wraps the include. `settings.glsl` has text that is not JSON.
+- `voxy.json` has these fields:
+  - `version`: 1.
+  - `excludeLodsFromVanillaDepth`: boolean.
+  - `opaqueDrawBuffers`: the colortex indices that the opaque program writes.
+  - `translucentDrawBuffers`: the same for the translucent program.
+  - `blending`: a map from draw buffer index to a blend string. The index -1 means the default. A blend string is `"off"` or, for example, `"ONE ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA"`.
+  - `taaOffset`: the body of a GLSL expression that returns the jitter. KESTREL does not set it.
+  - `useViewportDims`
+  - `renderScale`
+  - `uniforms`: the Iris uniform names that the Voxy programs may read. Examples are gbufferModelView, gbufferProjection, shadowModelView, cameraPosition, frameCounter, sunAngle, rainStrength, worldTime, moonPhase, near and far.
+- The fragment entry point is `void voxy_emitFragment(VoxyFragmentParameters parameters)`. The pack uses these parameter fields:
+  - `sampledColour`: the rgba texture sample.
+  - `tinting`: the color of the vertex.
+  - `face`: a uint. `face >> 1` is the axis (0 y, 1 z, 2 x). `face & 1` is the sign.
+  - `customId`: a uint block id from the block mapping of the pack. It starts at 10000.
+  - `lightMap`: a vec2 with block light and sky light.
+- The fragment writes its outputs with `layout(location = n) out` to the draw buffers that the json lists.
+- LOD pixels have the sampled color and no other texture atlas detail. They have no normal for each pixel. The pack derives the normal from `face`.
+- `viewWidth` and `viewHeight` can be invalid in Voxy programs. Use `useViewportDims` or a constant.

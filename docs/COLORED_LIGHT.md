@@ -1,17 +1,17 @@
 # KESTREL colored block light
 
-This file covers the voxel light field that tints block light, its compute passes, the light table and the options.
+This file describes the voxel light field that tints block light. It covers the compute passes, the light table and the options.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `shaders/block.properties` | Emitter ids 1 to 34 (the table index). Ids 35 to 99 are reserved, ids from 100 are free. |
-| `shaders/item.properties` | Same ids for held items, so `heldItemId` indexes the table directly. |
-| `shaders/include/lighting/lightfield.glsl` | Window constants, voxel codes, the color and level table, `lf_emitter`, `lf_item_color`. |
-| `shaders/include/lighting/blocklight.glsl` | Own block light curve, hue field sampling, handheld term, `block_light` overloads. |
-| `shaders/program/shadowcomp_light.glsl` | Compute pass (red-black flood fill). Thin files `world0/shadowcomp.csh` (phase 0) and `world0/shadowcomp1.csh` (phase 1). |
-| `shaders/program/shadow.glsl` | `lf_voxelize` in the shadow vertex stage (only code under `LF_ACTIVE`). `shadow_solid.vsh` defines `LF_SOLID_WRITE`. The three shadow `.vsh` files moved from `#version 330 core` to `430 core` for image stores. The shadow output is unchanged. |
+| `shaders/block.properties` | Emitter ids 1 to 34 (the table index). Ids 35 to 99 are reserved. Ids from 100 are free. |
+| `shaders/item.properties` | The same ids for held items, so `heldItemId` indexes the table directly. |
+| `shaders/include/lighting/lightfield.glsl` | Window constants, voxel codes, the color and level table, `lf_emitter` and `lf_item_color`. |
+| `shaders/include/lighting/blocklight.glsl` | Block light curve, hue field sampling, handheld term and the `block_light` overloads. |
+| `shaders/program/shadowcomp_light.glsl` | Compute pass (red-black flood fill). The thin files are `world0/shadowcomp.csh` (phase 0) and `world0/shadowcomp1.csh` (phase 1). |
+| `shaders/program/shadow.glsl` | `lf_voxelize` in the shadow vertex stage. This is the only code under `LF_ACTIVE`. `shadow_solid.vsh` defines `LF_SOLID_WRITE`. The three shadow `.vsh` files use `#version 430 core` for image stores. The shadow output is the same as without colored light. |
 | `shaders/include/lighting/surface.glsl` | One line: `block_light(lm.x, n_world, rel, flags)`. |
 | `shaders/shaders.properties`, `settings.glsl`, `lang/en_us.lang` | Options, profiles, screen, the two images and the feature flags. |
 
@@ -19,39 +19,49 @@ This file covers the voxel light field that tints block light, its compute passe
 
 ### Voxelization (shadow vertex stage)
 
-Every vertex of the shadow pass computes its block center and writes one byte into `lightvoxel` (R8UI, 128 x 64 x 128, cleared every frame by the `clear` flag of the image line).
+Each vertex of the shadow pass computes its block center. It writes one byte into `lightvoxel`. This image is R8UI, 128 x 64 x 128. The `clear` flag of the image line clears it every frame.
 
-- Block center: `at_midBlock.xyz / 64` is a vertex to center offset of unknown sign in this Iris. The sign is derived from geometry: the vertex of an outward facing face lies on the outer side of the block center, so `dot(offset, vaNormal) > 0` means the offset is `vertex - center`. This is also correct for torches and other partial blocks.
-- Codes: `mc_Entity.x` in 1 to 34 writes the table index. Only `shadow_solid` additionally writes 255 (opaque) when the vertex lies on a face that is at least 0.45 blocks from the block center along its normal (full cube faces, not fence posts or flowers). `shadow_cutout` and the fallback `shadow` write emitters only, so leaves, glass panes and plants never block light.
-- Optional `LF_GENERIC_EMITTERS` (off) uses `at_midBlock.w` as a vanilla light level for blocks missing from the table. It is off by default.
-- Range guard: only cells inside the window are written (the window is 64 blocks around the player horizontally, 32 vertically). The window radius equals the smallest shadow distance (Low, 64), so no preset has a shadow range shorter than the volume. Lights outside the shadow frustum or beyond `maxShadowRenderDistance` are not injected (see risk list).
+- **Block center.** `at_midBlock.xyz / 64` is an offset between the vertex and the block center. The sign of the offset is unknown in this Iris. The shader finds the sign from the geometry. The vertex of an outward facing face lies on the outer side of the block center. So `dot(offset, vaNormal) > 0` means that the offset is `vertex - center`. This also works for torches and other partial blocks.
+- **Codes.** When `mc_Entity.x` is 1 to 34, the vertex writes the table index. Only `shadow_solid` also writes 255 (opaque). It does this when the vertex is on a face that is at least 0.45 blocks from the block center along its normal. That means full cube faces, not fence posts or flowers. `shadow_cutout` and the fallback `shadow` write emitters only. Leaves, glass panes and plants never block light.
+- **Generic emitters.** `LF_GENERIC_EMITTERS` is off by default. When on, it uses `at_midBlock.w` as a vanilla light level for blocks that are not in the table.
+- **Range guard.** The shader writes only cells inside the window. The window reaches 64 blocks around the player horizontally and 32 blocks vertically. The window radius equals the smallest shadow distance (Low, 64). So no preset has a shadow range shorter than the volume. The shader does not inject lights outside the shadow frustum or beyond `maxShadowRenderDistance`.
 
 ### Hue field (compute)
 
-`lightfield` is RGBA8: rgb is the max-normalized hue of the light, alpha is the remaining level (light level / 15, so a torch reaches `14 / 15`). The stored value is hue plus strength, not intensity.
+`lightfield` is RGBA8. The rgb value is the hue of the light, normalized by its largest channel. The alpha value is the remaining level: light level / 15. A torch reaches `14 / 15`. The image stores hue and strength, not intensity.
 
-- Torus addressing: a world cell lives at index `cell & (127, 63, 127)`. The window is `floor(cameraPosition) + [-64, 64)` in x and z, `[-32, 32)` in y. Moving the camera needs no copy; neighbors across the window border are skipped, so wrapped (stale) voxels are never read as neighbors. A newly entered voxel is recomputed from its neighbors before it is visible, because the update never reads the voxel's own old value.
-- Update rule per voxel: `level = max(own emitter level, max over 6 neighbors (neighbor.a - dec))`, `dec = round(255 / COLORED_LIGHT_RANGE) / 255` (1/15 at range 15, the same falloff as vanilla). Hue is the average of the emitter and the neighbors that still carry light, weighted by `level^2`, then divided by its largest channel. Opaque voxels (code 255) store zero. Hue average instead of max selection gives soft blends where two colors meet.
-- Spatial half rate without a second image: red-black update. A dispatch updates only voxels whose world cell coordinate sum has parity `(frameCounter + phase) & 1`. Neighbors always have the other parity, so nothing read is written in the same dispatch: no race, no ping-pong image, and the work is exactly half (each thread handles `x = 2 gx + ((parity + camsum + gy + gz) & 1)`, work groups 8 x 8 x 16 instead of 16 x 8 x 16). Half rate (Balanced) runs phase 0 only. Full rate (High) runs `shadowcomp` and `shadowcomp1`, one parity each, so every voxel updates every frame.
-- Reach speed: one block per dispatch. Half rate: one block per frame (15 blocks in 15 frames, 0.25 s at 60 FPS, 0.075 s at 200 FPS). Full rate: two blocks per frame. Removing a light decays by two steps per voxel cycle (about 15 frames at half rate).
-- Off: when `COLORED_LIGHT_ENABLE` is off, the compute files compile to an empty `main` with one work group, nothing is written or read, the shadow vertex code is not compiled, and `shaders.properties` does not require `CUSTOM_IMAGES` or `COMPUTE_SHADERS` and declares no image.
+- **Torus addressing.** A world cell lives at index `cell & (127, 63, 127)`. The window is `floor(cameraPosition) + [-64, 64)` in x and z, and `[-32, 32)` in y. A camera move needs no copy. The update skips neighbors across the window border, so it never reads a wrapped (stale) voxel as a neighbor. A voxel that enters the window is recomputed from its neighbors before it becomes visible. The update never reads the old value of the voxel itself.
+- **Update rule.** For each voxel: `level = max(own emitter level, max over 6 neighbors (neighbor.a - dec))`. `dec = round(255 / COLORED_LIGHT_RANGE) / 255`. At range 15, `dec` is 1/15, the same falloff as vanilla. The hue is the average of the emitter and the neighbors that still carry light. The weight is `level^2`. The result is divided by its largest channel. Opaque voxels (code 255) store zero. The hue average gives soft blends where two colors meet. A max selection would not.
+- **Half rate without a second image.** The pass uses a red-black update. A dispatch updates only the voxels whose world cell coordinate sum has parity `(frameCounter + phase) & 1`. Neighbors always have the other parity. So a dispatch never reads a value that it also writes. There is no race and no ping-pong image. The work is exactly half. Each thread handles `x = 2 gx + ((parity + camsum + gy + gz) & 1)`. The work groups are 8 x 8 x 16, not 16 x 8 x 16.
+  - Half rate (Balanced) runs phase 0 only.
+  - Full rate (High) runs `shadowcomp` and `shadowcomp1`, one parity each. Every voxel updates every frame.
+- **Reach speed.** Light spreads one block per dispatch. At half rate this is one block per frame: 15 blocks in 15 frames. That takes 0.25 s at 60 FPS and 0.075 s at 200 FPS. At full rate, light spreads two blocks per frame. When you remove a light, the value decays by two steps per voxel cycle. At half rate, this takes about 15 frames.
+- **Off.** When `COLORED_LIGHT_ENABLE` is off:
+  - The compute files compile to an empty `main` with one work group.
+  - The compute files read and write nothing.
+  - The shadow vertex code is not compiled.
+  - `shaders.properties` does not require `CUSTOM_IMAGES` or `COMPUTE_SHADERS`, and it declares no image.
 
 ### Consumption (`block_light` in blocklight.glsl)
 
-- Intensity: `1.6 * lm^2.4 * LIGHT_BLOCK_INTENSITY`, `lm = level / 15` straight from the vertex light. Same curve as before (zero at the last block of vanilla reach, no discontinuity), so turning colored light off does not change brightness.
-- Hue: 8 `texelFetch` calls with manual trilinear weights and torus wrap, sampled at `rel + n * 0.55` (the normal offset keeps the sample in the air voxel in front of a wall). The weighted hue uses level as weight, so empty or opaque voxels do not pull the color to black. Blend weight `w = smoothstep(0.02, 0.2, level) * fade`.
-- Tint: `mix(white, hue, COLORED_LIGHT_SATURATION)` (default 1.0), scaled so its luminance equals the warm default light (factor clamped 0.7 to 1.4): colors change hue, not brightness. Result `mix(warm default, tint, w)` times the curve.
-- Edge fade: `e = max(|p| / (64, 32, 64))` with `p` the sample position relative to the window center; `fade = 1 - clamp((e - 0.5) * 2, 0, 1)^2`. The color is gone at the edge and surfaces get the warm default, so no edge is visible. Vertical 50 percent is 16 blocks, more than the light reach.
-- Warm default (no field) is used for: LOD pixels (`GB_FLAG_LOD`, including all Voxy pixels, which cannot declare the sampler), the Nether and End, colored light off, and any vanilla emitter not in the table (the lightmap still lights it).
-- Handheld: analytic term in every fragment program, independent of the field. Level `L - distance` through the same curve and the item's table color (unmapped items are warm), faced toward the player (`0.3 + 0.7 * dot`). No occlusion. It uses the same curve a placed torch gives (no jump when the torch is placed), and it also works in the Nether and End.
+- **Intensity.** `1.6 * lm^2.4 * LIGHT_BLOCK_INTENSITY`. `lm = level / 15` comes straight from the vertex light. The curve is zero at the last block of vanilla reach and has no jump. For this reason, brightness stays the same when you turn colored light off.
+- **Hue.** The shader uses 8 `texelFetch` calls with manual trilinear weights and torus wrap. It samples at `rel + n * 0.55`. The normal offset keeps the sample in the air voxel in front of a wall. The level is the weight of the hue, so empty or opaque voxels do not pull the color to black. The blend weight is `w = smoothstep(0.02, 0.2, level) * fade`.
+- **Tint.** `mix(white, hue, COLORED_LIGHT_SATURATION)`. The default saturation is 1.0. The tint is scaled so that its luminance equals the luminance of the warm default light. The scale factor is clamped to 0.7 to 1.4. Colors change hue, not brightness. The result is `mix(warm default, tint, w)` times the curve.
+- **Edge fade.** `e = max(|p| / (64, 32, 64))`, where `p` is the sample position relative to the window center. `fade = 1 - clamp((e - 0.5) * 2, 0, 1)^2`. The color is gone at the edge. Surfaces get the warm default there, so the edge is not visible. The vertical 50 percent mark is 16 blocks. This is more than the light reach.
+- **Warm default (no field).** The shader uses the warm default in these cases:
+  - LOD pixels (`GB_FLAG_LOD`). This includes all Voxy pixels, because they cannot declare the sampler.
+  - The Nether and the End.
+  - Colored light is off.
+  - A vanilla emitter that is not in the table. The lightmap still lights it.
+- **Handheld.** An analytic term in every fragment program. It does not depend on the field. The level is `L - distance`. It uses the same curve and the table color of the item. Items that are not in the table are warm. The light faces the player (`0.3 + 0.7 * dot`). It has no occlusion. The curve is the same as for a placed torch, so the light does not jump when you place the torch. It also works in the Nether and the End.
 
 ### Nether and End
 
-There is no shadow pass in `world-1` and `world1` (a shadow pass costs about 0.85 ms even empty, see SHADOWS.md), so no vertex stage there can voxelize, and the shadowcomp dispatch needs a shadow program. Colored light is therefore Overworld only. The Nether and End use the warm default plus the handheld term. `LF_ACTIVE` requires `DIMENSION == 0`, so those dimensions never read the image.
+`world-1` and `world1` have no shadow pass. A shadow pass costs about 0.85 ms even when empty (see SHADOWS.md). Without a shadow program, no vertex stage can voxelize, and the `shadowcomp` dispatch cannot run. For this reason colored light works in the Overworld only. The Nether and the End use the warm default and the handheld term. `LF_ACTIVE` requires `DIMENSION == 0`, so those dimensions never read the image.
 
 ## Light table
 
-Colors are normalized by their largest channel in the compute pass. Levels are vanilla light levels (reach in blocks at range 15).
+The compute pass normalizes each color by its largest channel. The levels are vanilla light levels. They give the reach in blocks at range 15.
 
 | Id | Blocks | Color (rgb) | Level |
 |---|---|---|---|
@@ -85,7 +95,12 @@ Colors are normalized by their largest channel in the compute pass. Levels are v
 | 33 | lit redstone torch | 1.00 0.22 0.12 | 7 |
 | 34 | lit furnace, blast furnace, smoker | 1.00 0.55 0.20 | 13 |
 
-Approximations: candles use a fixed level 6 (vanilla 3 per candle), amethyst buds and sculk blocks, glow lichen, sea pickles and respawn anchor charge states are not distinguished or not listed.
+The table is approximate in these points:
+
+- Candles use a fixed level of 6. Vanilla uses 3 for each candle.
+- The table does not list sculk blocks, glow lichen and sea pickles.
+- The table does not tell small amethyst buds apart from other amethyst blocks.
+- The table does not tell the charge states of the respawn anchor apart.
 
 ## Options
 
@@ -97,19 +112,23 @@ Approximations: candles use a fixed level 6 (vanilla 3 per candle), amethyst bud
 | COLORED_LIGHT_DISTANCE | 48 | 32 48 64 (blocks) | the color fades to warm light at this distance; Low to Balanced 48, High and Ultra 64 |
 | COLORED_LIGHT_QUALITY | 0 | 0 half rate, 1 full rate | Balanced 0, High 1, Ultra 0 |
 
-The volume is 128 x 64 x 128 in every preset (the masks assume powers of two). Range below 15 shortens how far the color spreads (it blends back to warm), never the brightness.
+The volume is 128 x 64 x 128 in every preset. The masks assume powers of two. A range below 15 shortens how far the color spreads. The color blends back to warm. The range never changes the brightness.
 
 ### Feature flags
 
-`iris.features.required` is inside `#ifdef COLORED_LIGHT_ENABLE` in `shaders.properties`, the same preprocessing that `shadowEntities` already uses. With colored light off, the pack does not require the features and loads on GPUs and Iris builds without them. If Iris ignores the conditional, the line is always present. An unused required feature costs nothing at run time. The only effect is that the pack refuses to load where custom images or compute are unsupported.
+In `shaders.properties`, `iris.features.required` is inside `#ifdef COLORED_LIGHT_ENABLE`. This is the same preprocessing that `shadowEntities` uses. When colored light is off, the pack does not require the features. It loads on GPUs and Iris builds that do not have them. If Iris ignores the conditional, the line is always present. An unused required feature costs nothing at run time. The only effect is that the pack refuses to load where custom images or compute are not supported.
+
 ## Iris interfaces used
 
 - Custom images and compute need `iris.features.required = CUSTOM_IMAGES COMPUTE_SHADERS`.
-- Image line syntax: `image.NAME = sampler format internal type clear relative w h d`, with `RGBA RGBA8 UNSIGNED_BYTE` and `layout(rgba8) uniform image3D` in a `#version 430` `shadowcomp.csh` with `const ivec3 workGroups`.
+- The image line syntax is `image.NAME = sampler format internal type clear relative w h d`. The pack uses `RGBA RGBA8 UNSIGNED_BYTE` and `layout(rgba8) uniform image3D`. The compute file is a `#version 430` `shadowcomp.csh` with `const ivec3 workGroups`.
 - Shadow files exist only in `world0`.
 - Voxy programs cannot declare the listed uniforms.
-- `colortexNFormat` directives take effect only in a multi-line comment block.
+- `colortexNFormat` directives work only in a multi-line comment block.
 
 ## Cost
 
-The flood fill compute pass runs at half rate by default. The voxelization stores run inside the shadow pass. The deferred lighting pass pays 8 `texelFetch` calls plus ALU on every lit pixel. Turning colored light off removes the fetches, the stores and the compute work.
+- The flood fill compute pass runs at half rate by default.
+- The voxelization stores run inside the shadow pass.
+- The deferred lighting pass pays 8 `texelFetch` calls plus ALU work on every lit pixel.
+- When you turn colored light off, the fetches, the stores and the compute work stop.
