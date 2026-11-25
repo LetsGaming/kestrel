@@ -74,6 +74,20 @@ The pack was tested on an AMD RX 9060 XT with Iris 1.11.7 on Windows 11. Intel a
 
 A preset sets every option except Calm Underwater. Calm Underwater is an accessibility switch.
 
+## Performance
+
+Frame times at 2560x1440 on an AMD RX 9060 XT (one scene, one run per preset):
+
+| Preset | Frame time | Average FPS |
+|---|---|---|
+| Low-end PC | 3.12 ms | 321 |
+| Fast | 3.52 ms | 284 |
+| Balanced (recommended) | 4.91 ms | 204 |
+| Quality | 7.26 ms | 138 |
+| Ultra | 19.36 ms | 52 |
+
+The method and more numbers are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
 ## Options
 
 The first settings page has the preset and six controls: Overall Brightness, Shadow Detail, Water Reflections, Light Shafts, Colored Light Options and Glow. These pages follow it: Sky and Clouds, Water, Lighting, Weather and Plants, Picture Effects, Nether and End, Comfort Options, and Pack and Mod Support.
