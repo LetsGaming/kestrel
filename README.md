@@ -115,6 +115,7 @@ When you report a problem, include the pack version, the preset, the GPU and dri
 ## Documentation
 
 - [Player guide](docs/PLAYER_GUIDE.md)
+- [Performance](docs/PERFORMANCE.md)
 - [Options map](docs/OPTIONS_MAP.md)
 - [Architecture](docs/ARCHITECTURE.md): how the render passes fit together.
 - [Glossary](docs/GLOSSARY.md)
