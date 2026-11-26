@@ -35,6 +35,7 @@
       "UNDERWATER_WINDOW": "6"
     },
     "LEAN": {
+      "AO_QUALITY": "0",
       "CLOUD_EVOLUTION": "0",
       "HAZE_START": "56",
       "CLOUD_SHADOWS": "0",
@@ -57,7 +58,9 @@
       "VL_QUALITY": "0",
       "UNDERWATER_WINDOW": "6"
     },
-    "BALANCED": {},
+    "BALANCED": {
+      "AO_QUALITY": "0"
+    },
     "HIGH": {
       "HAZE_START": "80",
       "CLOUD_SHADOWS": "2",

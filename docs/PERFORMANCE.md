@@ -37,8 +37,8 @@ Ultra is a maximum quality preset for strong graphics cards. Its finest clouds c
 ## What the presets change
 
 - **Low-end PC:** no light shafts, no ambient occlusion, no bloom, no colored light, flat water.
-- **Fast:** water, ambient occlusion and wet weather stay on. No light shafts, bloom or colored light.
-- **Balanced:** volumetric clouds, cloud shadows, light shafts, ambient occlusion, bloom and colored light.
+- **Fast:** water and wet weather stay on. No light shafts, bloom or colored light.
+- **Balanced:** volumetric clouds, cloud shadows, light shafts, bloom and colored light.
 - **Quality:** sharper shadows, finer clouds, block light shadows and resource pack materials.
 - **Ultra:** the finest clouds and the longest haze start.
 

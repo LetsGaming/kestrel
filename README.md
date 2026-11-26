@@ -31,7 +31,7 @@ All pictures use the Ultra preset at 2560x1440, vanilla textures and a hidden in
 - **Sky.** Blue gradient, sunset glow, sun disc, moon with phases, stars and a faint Milky Way. Twilight changes smoothly. Nights stay readable.
 - **Clouds.** Round cumulus masses have flat bases, bright tops and grey undersides. A thin patchy layer and high fibres sit above them. Rain brings a dark storm deck. At night, the moon lights the clouds. With Changing Clouds, clouds grow, thin out and fade over minutes.
 - **Cloud shadows.** Clouds shade the ground and the light shafts. The shadows follow the clouds and reach about 1500 blocks, so far land gets them too.
-- **Sun and moon shadows.** Shadows get softer with distance and fade out without a hard edge. Ambient occlusion shades creases and the area under leaves.
+- **Sun and moon shadows.** Shadows get softer with distance and fade out without a hard edge. Optional corner shading (ambient occlusion) darkens creases and the area under leaves. It is on in Quality and Ultra.
 - **Colored block light.** Soul torches, lava, glowstone, sea lanterns, froglights and amethyst tint nearby surfaces with their own color. Solid walls block the light. Held light sources light their surroundings. High and Ultra add block light shadows.
 - **Water.** Waves move. The surface reflects the sky and the clouds. It also has a sun glint, depth colors and refraction. Glass tints what is behind it. Far water from Voxy matches the water near you.
 - **Under water.** You see the whole sky and the clouds through the surface. The Combined view adds a calm wave surface and a soft Snell window. Surface Visibility sets how strong the surface looks. Surface Motion sets how fast it moves. Moving sunlight patches cover the lake bed.
@@ -67,8 +67,8 @@ The pack was tested on an AMD RX 9060 XT with Iris 1.11.7 on Windows 11. Intel a
 | Preset | For | What it does |
 |---|---|---|
 | Low-end PC | Old computers and laptops | The cheapest set. No light shafts, no ambient occlusion, no bloom, no colored light. Water is flat. |
-| Fast | Computers that struggle with Balanced | Water, ambient occlusion and wet weather stay on. No light shafts, no bloom, no colored light. |
-| Balanced (recommended) | Most computers | The full look at moderate cost: volumetric clouds, cloud shadows, light shafts, ambient occlusion, bloom and colored light. |
+| Fast | Computers that struggle with Balanced | Water and wet weather stay on. No light shafts, no bloom, no colored light. |
+| Balanced (recommended) | Most computers | The full look at moderate cost: volumetric clouds, cloud shadows, light shafts, bloom and colored light. |
 | Quality | Strong graphics cards | Sharper shadows, finer clouds, block light shadows, resource pack materials and sharper water. |
 | Ultra | Strong graphics cards and the longest view | Everything of Quality plus the finest clouds, the longest haze start and the longest End fog. |
 
@@ -87,7 +87,7 @@ A preset sets every option except Calm Underwater. Calm Underwater is an accessi
 | Contact shadows | Off | Off | On | On | On |
 | Haze starts at (blocks) | 48 | 56 | 64 | 80 | 96 |
 | Distant shading | Off | Slopes | Slopes and valleys | Slopes and valleys | Slopes and valleys |
-| Corner shading (ambient occlusion) | Off | Medium | Medium | High | High |
+| Corner shading (ambient occlusion) | Off | Off | Off | High | High |
 | Light shafts | Off | Off | Medium | High | High |
 | Glow (bloom) | Off | Off | Soft, tight | Strong, wide | Strong, wide |
 | Water detail | Simple | Detailed | Detailed | Detailed | Detailed |
