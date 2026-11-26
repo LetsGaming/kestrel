@@ -6,23 +6,23 @@ Measured frame times of the five presets. Use them to compare the presets with e
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 3.12 ms | 321 | 275 |
-| Fast | 3.52 ms | 284 | 259 |
-| Balanced (recommended) | 4.91 ms | 204 | 191 |
-| Quality | 7.26 ms | 138 | 131 |
-| Ultra | 19.36 ms | 52 | 50 |
+| Low-end PC | 3.24 ms | 308 | 251 |
+| Fast | 3.71 ms | 269 | 228 |
+| Balanced (recommended) | 5.11 ms | 196 | 169 |
+| Quality | 7.48 ms | 134 | 118 |
+| Ultra | 19.88 ms | 50 | 47 |
 
 ## 1920x1080
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 2.32 ms | 431 | 336 |
-| Fast | 2.69 ms | 371 | 306 |
-| Balanced (recommended) | 3.77 ms | 266 | 222 |
-| Quality | 5.52 ms | 181 | 157 |
-| Ultra | 13.61 ms | 73 | 67 |
+| Low-end PC | 2.33 ms | 429 | 336 |
+| Fast | 2.70 ms | 370 | 295 |
+| Balanced (recommended) | 3.79 ms | 264 | 221 |
+| Quality | 5.53 ms | 181 | 156 |
+| Ultra | 13.85 ms | 72 | 66 |
 
-Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost most of the difference to Quality.
+Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost almost all of the difference to Quality: the cloud pass takes about 12.6 ms of the 19.9 ms.
 
 ## Method
 
