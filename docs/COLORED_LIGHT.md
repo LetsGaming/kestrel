@@ -22,7 +22,7 @@ This file describes the voxel light field that tints block light. It covers the 
 Each vertex of the shadow pass computes its block center. It writes one byte into `lightvoxel`. This image is R8UI, 128 x 64 x 128. The `clear` flag of the image line clears it every frame.
 
 - **Block center.** `at_midBlock.xyz / 64` is an offset between the vertex and the block center. The sign of the offset is unknown in this Iris. The shader finds the sign from the geometry. The vertex of an outward facing face lies on the outer side of the block center. So `dot(offset, vaNormal) > 0` means that the offset is `vertex - center`. This also works for torches and other partial blocks.
-- **Codes.** When `mc_Entity.x` is 1 to `LF_VOXEL_MAX`, the vertex writes the table index. `LF_VOXEL_MAX` is 42, or 40 when `COLORED_LIGHT_REDSTONE_WIRE` is off (ids 41 and 42 are the powered redstone wire). Only `shadow_solid` also writes 255 (opaque). It does this when the vertex is on a face that is at least 0.45 blocks from the block center along its normal. That means full cube faces, not fence posts or flowers. `shadow_cutout` and the fallback `shadow` write emitters only. Leaves, glass panes and plants never block light.
+- **Codes.** When `mc_Entity.x` is 1 to `LF_VOXEL_MAX`, the vertex writes the table index. `LF_VOXEL_MAX` is 43, or 40 when `COLORED_LIGHT_REDSTONE_WIRE` is off (ids 41 to 43 are the redstone block and the powered redstone wire). Only `shadow_solid` also writes 255 (opaque). It does this when the vertex is on a face that is at least 0.45 blocks from the block center along its normal. That means full cube faces, not fence posts or flowers. `shadow_cutout` and the fallback `shadow` write emitters only. Leaves, glass panes and plants never block light.
 - **Generic emitters.** `LF_GENERIC_EMITTERS` is off by default. When on, it uses `at_midBlock.w` as a vanilla light level for blocks that are not in the table.
 - **Range guard.** The shader writes only cells inside the window. The window reaches 64 blocks around the player horizontally and 32 blocks vertically. The window radius equals the smallest shadow distance (Low, 64). So no preset has a shadow range shorter than the volume. The shader does not inject lights outside the shadow frustum or beyond `maxShadowRenderDistance`.
 
@@ -99,8 +99,9 @@ The compute pass normalizes each color by its largest channel. The levels are va
 | 35 | lit redstone ore, lit deepslate redstone ore | 1.00 0.26 0.14 | 9 |
 | 36 | copper torch, copper wall torch | 0.97 0.74 0.38 | 14 |
 | 37 to 40 | copper lantern (unoxidized, exposed, weathered, oxidized, waxed too) | same tints as the copper bulbs | 15 |
-| 41 | powered redstone wire, power 8 to 15 | 1.00 0.10 0.05 | 6 |
-| 42 | powered redstone wire, power 1 to 7 | 1.00 0.10 0.05 | 4 |
+| 41 | redstone block (a pack effect, vanilla gives no light) | 1.00 0.22 0.12 | 8 |
+| 42 | powered redstone wire, power 8 to 15 | 1.00 0.10 0.05 | 6 |
+| 43 | powered redstone wire, power 1 to 7 | 1.00 0.10 0.05 | 4 |
 
 The levels are the table levels before the boost. The copper tints stay close to the warm default and only lean a little toward the stage hue (warm orange, amber, light gold, pale gold), so every stage still reads as a warm light and the stages differ only slightly. Vanilla redstone wire gives no light, so the wire glow is a pack effect only.
 

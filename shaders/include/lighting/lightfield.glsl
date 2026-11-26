@@ -19,7 +19,7 @@
 
 #define LF_VOXEL_GENERIC 64u
 #define LF_VOXEL_OPAQUE 255u
-#define LF_TABLE_COUNT 42
+#define LF_TABLE_COUNT 43
 #define LF_WIRE_FIRST 41
 
 #if COLORED_LIGHT_REDSTONE_WIRE == 1
@@ -38,7 +38,7 @@
 #define LF_CURVE_EXP 3.6
 #define LF_CURVE_GAIN 2.2
 
-const vec3 LF_EMIT_COLOR[43] = vec3[43](
+const vec3 LF_EMIT_COLOR[44] = vec3[44](
   vec3(1.0, 0.62, 0.30),
   vec3(1.0, 0.62, 0.30),
   vec3(0.25, 0.70, 1.0),
@@ -80,15 +80,16 @@ const vec3 LF_EMIT_COLOR[43] = vec3[43](
   vec3(1.0, 0.66, 0.30),
   vec3(0.98, 0.72, 0.33),
   vec3(0.92, 0.76, 0.40),
+  vec3(1.0, 0.22, 0.12),
   vec3(1.0, 0.10, 0.05),
   vec3(1.0, 0.10, 0.05)
 );
 
-const float LF_EMIT_LEVEL[43] = float[43](
+const float LF_EMIT_LEVEL[44] = float[44](
   0.0, 14.0, 10.0, 15.0, 10.0, 15.0, 10.0, 15.0, 10.0, 15.0,
   15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 12.0, 8.0, 4.0, 6.0,
   5.0, 14.0, 15.0, 15.0, 15.0, 15.0, 10.0, 3.0, 10.0, 11.0,
-  15.0, 7.0, 7.0, 7.0, 13.0, 9.0, 14.0, 15.0, 15.0, 15.0, 15.0, 6.0, 4.0
+  15.0, 7.0, 7.0, 7.0, 13.0, 9.0, 14.0, 15.0, 15.0, 15.0, 15.0, 8.0, 6.0, 4.0
 );
 
 void lf_emitter(uint code, out vec3 color, out float level) {

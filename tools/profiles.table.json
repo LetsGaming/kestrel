@@ -84,14 +84,17 @@
       "REFLECTIONS": "2",
       "WETNESS_QUALITY": "2",
       "BLOOM_INTENSITY": "0.5",
+      "BLOOM_QUALITY": "2",
       "AO_QUALITY": "2",
+      "SHADOW_QUALITY": "2048",
       "SHADOW_DISTANCE": "192",
       "COMPAT_LABPBR": "1",
       "NETHER_EMBERS": "1",
       "END_AIR": "3",
       "COLORED_LIGHT_DISTANCE": "64",
       "COLORED_LIGHT_QUALITY": "1",
-      "LIGHT_SHADOWS": "1"
+      "LIGHT_SHADOWS": "1",
+      "VL_QUALITY": "2"
     }
   }
 }
