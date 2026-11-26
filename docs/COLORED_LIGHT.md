@@ -81,7 +81,7 @@ The compute pass normalizes each color by its largest channel. The levels are va
 | 12 | shroomlight | 1.00 0.58 0.26 | 15 |
 | 13 | jack o lantern | 1.00 0.58 0.22 | 15 |
 | 14 | lit redstone lamp | 1.00 0.62 0.30 (the warm default) | 15 |
-| 15 to 18 | lit copper bulbs (unoxidized, exposed, weathered, oxidized, waxed too) | 1.00 0.57 0.24, 1.00 0.69 0.27, 0.96 1.00 0.31, 0.91 1.00 0.64 | 15, 12, 8, 4 |
+| 15 to 18 | lit copper bulbs (unoxidized, exposed, weathered, oxidized, waxed too) | 1.00 0.60 0.28, 1.00 0.66 0.30, 0.98 0.72 0.33, 0.92 0.76 0.40 | 15, 12, 8, 4 |
 | 19 | lit candles (all colors) | 1.00 0.68 0.34 | 6 |
 | 20 | amethyst cluster, large amethyst bud | 0.72 0.45 1.00 | 5 |
 | 21 | end rod | 0.92 0.88 1.00 | 14 |
@@ -96,13 +96,13 @@ The compute pass normalizes each color by its largest channel. The levels are va
 | 32 | ender chest | 0.25 0.85 0.70 | 7 |
 | 33 | lit redstone torch | 1.00 0.22 0.12 | 7 |
 | 34 | lit furnace, blast furnace, smoker | 1.00 0.55 0.20 | 13 |
-| 35 | lit redstone ore, lit deepslate redstone ore | 1.00 0.38 0.20 | 9 |
-| 36 | copper torch, copper wall torch | 0.85 1.00 0.70 | 14 |
+| 35 | lit redstone ore, lit deepslate redstone ore | 1.00 0.26 0.14 | 9 |
+| 36 | copper torch, copper wall torch | 0.97 0.74 0.38 | 14 |
 | 37 to 40 | copper lantern (unoxidized, exposed, weathered, oxidized, waxed too) | same tints as the copper bulbs | 15 |
 | 41 | powered redstone wire, power 8 to 15 | 1.00 0.10 0.05 | 6 |
 | 42 | powered redstone wire, power 1 to 7 | 1.00 0.10 0.05 | 4 |
 
-The levels are the table levels before the boost. The copper tints are 30 to 35 percent of the way from the warm default toward the stage hue (orange, yellow orange, green yellow, teal green), so the stages differ but stay soft. Vanilla redstone wire gives no light, so the wire glow is a pack effect only.
+The levels are the table levels before the boost. The copper tints stay close to the warm default and only lean a little toward the stage hue (warm orange, amber, light gold, pale gold), so every stage still reads as a warm light and the stages differ only slightly. Vanilla redstone wire gives no light, so the wire glow is a pack effect only.
 
 The table is approximate in these points:
 
