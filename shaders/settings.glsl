@@ -75,7 +75,7 @@
 #define GRADE_TOE 0.35 //[0.0 0.1 0.2 0.35 0.5 0.7 1.0]
 #define BLOOM_INTENSITY 0.25 //[0.0 0.25 0.5 0.75 1.0]
 #define BLOOM_QUALITY 1 //[1 2]
-#define AO_QUALITY 1 //[0 1 2]
+#define AO_QUALITY 0 //[0 1 2]
 #define AO_STRENGTH 1.0 //[0.5 0.75 1.0 1.25]
 #define TEXTURE_SOFTNESS 0.45 //[0.0 0.15 0.3 0.45 0.6]
 #define GRADE_DESAT 0.6 //[0.0 0.2 0.4 0.6 0.8 1.0]
