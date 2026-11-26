@@ -129,41 +129,63 @@ vec3 nethervol_apply(vec3 scene, ivec2 px) {
 
 #ifdef NETHER_EMBERS_ACTIVE
 
-float ember_hash(vec2 c, float salt) {
-  return fract(sin(dot(c, vec2(127.1, 311.7)) + salt * 74.7) * 43758.5453);
+float ember_hash(vec3 c, float salt) {
+  return fract(sin(dot(c, vec3(127.1, 311.7, 74.7)) + salt * 74.7) * 43758.5453);
 }
 
-// One layer of embers in direction space (azimuth and elevation), so they stay put when the camera turns. n cells
-// around the full circle. Each cell holds at most one ember, kept in the middle of the cell so no dot is cut at an edge.
-// An ember rises, sways, fades in and out over life seconds, and turns from orange to dull red. It is hidden behind
-// anything nearer than layer_dist. Nothing here is random per pixel: the picture is a function of direction and time.
-vec3 ember_layer(vec3 dir, float scene_dist, float n, float layer_dist, float rise, float life, float salt, float tm) {
-  float az = atan(dir.z, dir.x) * (n / 6.2831853);
-  float el = asin(clamp(dir.y, -1.0, 1.0)) * (n / 6.2831853) - tm * rise;
-  vec2 st = vec2(az, el);
-  vec2 cell = floor(st);
-  if (ember_hash(cell, salt) > 0.30) {
-    return vec3(0.0);
+// World space embers. The air is cut into cubes of side cell_size blocks, and a cube holds at most one ember. The ray of the
+// pixel walks the cubes (grid walk) up to steps cubes, so the embers sit at real positions: they pass by with parallax when the
+// player moves, and near ones are big and far ones small. An ember rises inside its cube over life seconds, sways, fades in and
+// out, and turns from orange to dull red. Embers behind scene geometry are hidden. The picture is a function of the world
+// position, the view ray and time; nothing is random per pixel.
+vec3 ember_layer(vec3 ro, vec3 rd, float scene_dist, float cell_size, int steps, float density, float radius, float life, float salt, float tm, float pix_ang) {
+  vec3 inv = 1.0 / (abs(rd) + 1.0e-5) * sign(rd + vec3(1.0e-7));
+  vec3 cell = floor(ro / cell_size);
+  vec3 stp = sign(rd + vec3(1.0e-7));
+  vec3 t_max = ((cell + max(stp, vec3(0.0))) * cell_size - ro) * inv;
+  vec3 t_delta = abs(cell_size * inv);
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < steps; i++) {
+    if (ember_hash(cell, salt) < density) {
+      float h1 = ember_hash(cell, salt + 1.0);
+      float h2 = ember_hash(cell, salt + 2.0);
+      float h3 = ember_hash(cell, salt + 3.0);
+      float h4 = ember_hash(cell, salt + 4.0);
+      float age = fract(tm / life + h4);
+      vec2 sway = 0.18 * cell_size * vec2(sin(tm * 1.1 + h1 * 6.2831853), sin(tm * 0.8 + h2 * 6.2831853));
+      vec3 c = (cell + vec3(0.25 + 0.5 * h1, 0.1 + 0.75 * age, 0.25 + 0.5 * h3)) * cell_size;
+      c.xz += sway * 0.35;
+      vec3 w = c - ro;
+      float tc = dot(w, rd);
+      if (tc > 0.5 && tc < scene_dist) {
+        float d2 = dot(w, w) - tc * tc;
+        float r = radius * (0.7 + 0.6 * h2);
+        float r_eff = max(r, tc * pix_ang * 0.75);
+        float k = exp(-d2 / (r_eff * r_eff)) * (r * r) / (r_eff * r_eff);
+        float halo = exp(-d2 / (16.0 * r_eff * r_eff)) * 0.06 * (r * r) / (r_eff * r_eff);
+        float fade = smoothstep(0.0, 0.12, age) * (1.0 - age) * (1.0 - age);
+        float flick = 0.75 + 0.25 * sin(tm * 7.85 + h2 * 40.0);
+        vec3 col = mix(vec3(1.0, 0.55, 0.16), vec3(0.6, 0.10, 0.02), age);
+        acc += col * ((k + halo) * 5.0 * fade * flick);
+      }
+    }
+    float t_next = min(t_max.x, min(t_max.y, t_max.z));
+    if (t_next > scene_dist) {
+      break;
+    }
+    vec3 hit = vec3(t_max.x <= t_next ? 1.0 : 0.0, t_max.y <= t_next ? 1.0 : 0.0, t_max.z <= t_next ? 1.0 : 0.0);
+    cell += hit * stp;
+    t_max += hit * t_delta;
   }
-  float h1 = ember_hash(cell, salt + 1.0);
-  float h2 = ember_hash(cell, salt + 2.0);
-  float h3 = ember_hash(cell, salt + 3.0);
-  float age = fract(tm / life + h3);
-  float sway = 0.12 * sin(tm * (6.2831853 / 4.0) + h1 * 6.2831853);
-  vec2 pos = vec2(0.3 + 0.4 * h1 + sway * 0.5, 0.3 + 0.4 * h2);
-  vec2 dv = (fract(st) - pos) * (6.2831853 / n);
-  float sigma = 0.0042 * (14.0 / layer_dist + 0.45);
-  float dot_k = exp(-dot(dv, dv) / (sigma * sigma));
-  float fade = smoothstep(0.0, 0.12, age) * (1.0 - age) * (1.0 - age);
-  float flick = 0.75 + 0.25 * sin(tm * (6.2831853 / 0.8) + h2 * 40.0);
-  vec3 col = mix(vec3(1.0, 0.55, 0.16), vec3(0.6, 0.10, 0.02), age);
-  float vis = smoothstep(layer_dist - 2.0, layer_dist + 2.0, scene_dist);
-  return col * (5.0 * dot_k * fade * flick * vis);
+  return acc;
 }
 
 vec3 nether_embers(vec3 dir, float scene_dist) {
   float tm = frameTimeCounter;
-  return ember_layer(dir, scene_dist, 36.0, 14.0, 0.25, 6.0, 0.0, tm) + ember_layer(dir, scene_dist, 54.0, 30.0, 0.5, 5.0, 11.0, tm);
+  vec3 ro = mod(cameraPosition, 2048.0);
+  float pix_ang = 2.0 / (gbufferProjection[1][1] * viewHeight);
+  return ember_layer(ro, dir, scene_dist, 4.0, 10, 0.30, 0.05, 6.0, 0.0, tm, pix_ang)
+       + ember_layer(ro, dir, scene_dist, 10.0, 8, 0.30, 0.12, 8.0, 11.0, tm, pix_ang);
 }
 #endif
 
