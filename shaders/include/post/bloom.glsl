@@ -120,9 +120,27 @@ vec3 bloom_prefilter(vec3 c) {
   return c * k;
 }
 
+// Close light sources stay crisp: a source nearer than BLOOM_NEAR_END blocks feeds the halo less, down to BLOOM_NEAR_FLOOR at
+// BLOOM_NEAR_START blocks, so a lamp in front of the player shows its own sharp shape and the halo grows with distance.
+// Sky pixels (sun, moon, stars) count as far. The depth is read at every tap, so a soft texel next to a near lamp cannot
+// collect the lamp into a ring. The Nether has its own distance rule (bloom_dist_k).
+#define BLOOM_NEAR_START 3.0
+#define BLOOM_NEAR_END 40.0
+#define BLOOM_NEAR_FLOOR 0.08
 vec3 bloom_tap(sampler2D src, vec2 uv, float prefilter_gain) {
   vec3 s = texture(src, uv).rgb;
-  return prefilter_gain > 0.0 ? bloom_prefilter(s * prefilter_gain) : s;
+  if (prefilter_gain <= 0.0) {
+    return s;
+  }
+#if defined(PASS_SCREEN) && !defined(NETHER_HAZE_BLOOM)
+  float d = texture(depthtex0, uv).r;
+  if (d < 1.0) {
+    vec4 p = gbufferProjectionInverse * vec4(0.0, 0.0, d * 2.0 - 1.0, 1.0);
+    float dist = -p.z / p.w;
+    s *= mix(BLOOM_NEAR_FLOOR, 1.0, smoothstep(BLOOM_NEAR_START, BLOOM_NEAR_END, dist));
+  }
+#endif
+  return bloom_prefilter(s * prefilter_gain);
 }
 
 // Tent shaped downsample. ratio 2: the 13 tap pattern (four corner taps and nine texel taps) over 4 by 4 output texels.
