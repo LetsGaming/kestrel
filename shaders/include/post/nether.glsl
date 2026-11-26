@@ -184,8 +184,8 @@ vec3 nether_embers(vec3 dir, float scene_dist) {
   float tm = frameTimeCounter;
   vec3 ro = mod(cameraPosition, 2048.0);
   float pix_ang = 2.0 / (gbufferProjection[1][1] * viewHeight);
-  return ember_layer(ro, dir, scene_dist, 5.0, 6, 0.50, 0.06, 6.0, 0.0, tm, pix_ang)
-       + ember_layer(ro, dir, scene_dist, 14.0, 5, 0.45, 0.15, 8.0, 11.0, tm, pix_ang);
+  return ember_layer(ro, dir, scene_dist, 4.0, 8, 0.45, 0.05, 6.0, 0.0, tm, pix_ang)
+       + ember_layer(ro, dir, scene_dist, 10.0, 6, 0.50, 0.12, 8.0, 11.0, tm, pix_ang);
 }
 #endif
 
