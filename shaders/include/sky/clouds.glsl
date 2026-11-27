@@ -43,7 +43,7 @@ uniform sampler3D cloud_detail3d;
 #if CLOUD_QUALITY > 0
 #define CLOUD_BUFFERED 1
 #if CLOUD_QUALITY >= 3
-#define CLOUD_BUF_DIV 2.0
+#define CLOUD_BUF_DIV 2.5
 #elif CLOUD_QUALITY == 2
 #define CLOUD_BUF_DIV 3.0
 #else

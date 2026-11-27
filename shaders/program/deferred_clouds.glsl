@@ -33,7 +33,7 @@ uniform sampler2D colortex9;
 // history is reprojected through the cloud position (a point at 35 percent of the ray inside the slab), so camera
 // translation is handled as parallax and clouds keep their history while the player moves, and read with exact
 // bilinear weights, so the history never snaps between texels. The weight depends on how far the view turned (shift in
-// half size texels, only a fast turn cuts it) and on camera translation only for clouds nearer than about 500 blocks
+// cloud texels, only a fast turn cuts it) and on camera translation only for clouds nearer than about 500 blocks
 // (tcloud is the distance to the slab), plus a loose disocclusion guard, never on how much the two samples differ: the
 // jitter noise is exactly that difference. The upsample filters in space, so a weak history still looks smooth. k is
 // the weight that was used.
@@ -84,7 +84,7 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k)
 }
 #endif
 
-// Target colortex9 (half size): premultiplied cloud color in rgb and transmittance in a, for the view direction of the
+// Target colortex9 (reduced size): premultiplied cloud color in rgb and transmittance in a, for the view direction of the
 // texel center. The cloud color never depends on depth, so every full size sky pixel can sample it with the weighted
 // taps of cloud_half_sample. Tiers 1 and 2 only; tier 0 stays inline in deferred2.
 void main() {

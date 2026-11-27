@@ -32,7 +32,7 @@
 #ifdef CLOUD_BUFFERED
 uniform sampler2D colortex9;
 
-// Reads the half size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. 3 by 3 taps,
+// Reads the reduced size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. 3 by 3 taps,
 // weighted by the distance to the pixel and by the difference between each tap transmittance and the bilinear
 // transmittance, so thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
 #if CLOUD_DENOISE
