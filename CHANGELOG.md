@@ -58,6 +58,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Quality preset: clouds are sharp again. A buffer size rounding error smeared them upward, most at the top of the screen.
 - The thin high cloud layer no longer shows as flat round discs with bright rims; it now breaks into ragged patches.
 - Copper lights keep their warm color; the oxidation stage tints them only slightly.
 - Lit redstone ore reads clearly red.

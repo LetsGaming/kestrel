@@ -57,7 +57,8 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k)
   }
   ivec2 hs = textureSize(colortex9, 0);
   ivec2 hi = hs - 1;
-  float shift_px = length((puv - gl_FragCoord.xy / vec2(hs)) * vec2(hs)) * (0.5 * CLOUD_BUF_DIV);
+  vec2 texels = vec2(viewWidth, viewHeight) / CLOUD_BUF_DIV;
+  float shift_px = length(puv * texels - gl_FragCoord.xy) * (0.5 * CLOUD_BUF_DIV);
   float moved = length(cameraPosition - previousCameraPosition);
   float turn_k = mix(1.0, 0.55, smoothstep(3.0, 24.0, shift_px)) * (1.0 - smoothstep(24.0, 60.0, shift_px));
   float near_k = 1.0 - smoothstep(300.0, 700.0, tcloud);
@@ -66,7 +67,7 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k)
     return cur;
   }
   // Exact sub texel position (bilinear). A nearest texel read snaps by up to half a texel per frame, which makes the pattern swim.
-  vec2 hp = puv * vec2(hs) - 0.5;
+  vec2 hp = puv * texels - 0.5;
   ivec2 i0 = ivec2(floor(hp));
   vec2 fr = hp - vec2(i0);
   vec4 h = mix(mix(texelFetch(colortex9, clamp(i0, ivec2(0), hi), 0), texelFetch(colortex9, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0), fr.x),

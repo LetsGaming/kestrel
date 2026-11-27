@@ -43,9 +43,10 @@ uniform sampler2D colortex9;
 // smooth even when the history weight is zero and near clouds stay sharp.
 vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   ivec2 hs = textureSize(colortex9, 0);
+  vec2 texels = vec2(viewWidth, viewHeight) / CLOUD_BUF_DIV;
   ivec2 lo = ivec2(0);
   ivec2 hi = hs - 1;
-  vec2 pf = uv * vec2(hs) - 0.5;
+  vec2 pf = uv * texels - 0.5;
   ivec2 b0 = ivec2(floor(pf));
   vec2 fb = pf - vec2(b0);
   vec4 t00 = texelFetch(colortex9, clamp(b0, lo, hi), 0);
@@ -75,7 +76,7 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   if (rad < 0.7) {
     return base;
   }
-  ivec2 nc = ivec2(floor(uv * vec2(hs)));
+  ivec2 nc = ivec2(floor(uv * texels));
   float amin = min(min(t00.a, t10.a), min(t01.a, t11.a));
   if (amin > 0.999) {
     float ac = min(min(texelFetch(colortex9, clamp(nc + ivec2(-2, -2), lo, hi), 0).a, texelFetch(colortex9, clamp(nc + ivec2(2, -2), lo, hi), 0).a),
@@ -86,7 +87,7 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   }
   float sig = 0.8 + 0.35 * rad;
   float lb = luma(base.rgb) + 0.05;
-  vec2 pc = uv * vec2(hs);
+  vec2 pc = uv * texels;
   vec4 acc = vec4(0.0);
   float ws = 0.0;
   for (int j = -2; j <= 2; j++) {
@@ -104,7 +105,7 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
 #else
 vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   ivec2 hs = textureSize(colortex9, 0);
-  vec2 pf = uv * vec2(hs);
+  vec2 pf = uv * vec2(viewWidth, viewHeight) / CLOUD_BUF_DIV;
   ivec2 c0 = ivec2(floor(pf));
   ivec2 lo = ivec2(0);
   ivec2 hi = hs - 1;
