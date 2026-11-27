@@ -69,7 +69,7 @@ If shimmering shows, `shadow.vsh` can offset `p.xy` by `T0 * round(L / T0) - L`,
 - Uniforms: `shadowModelView` and `shadowProjection`. Sampler: `shadowtex1`.
 - Properties: `shadowPlayer`, `shadowEntities` and `shadowBlockEntities`.
 - The map follows the light that Iris chooses. The receiver uses `light_direction()`: the sun when it is above the horizon, else the moon opposite. The two can differ by a few degrees at the horizon. There the light intensity is near zero.
-- The pack never sets `shadowDistanceRenderMul`, because it locks the Iris Max Shadow Render Distance slider.
+- The pack sets `shadowDistanceRenderMul = 1.0`, so Iris culls shadow casters at the pack shadow distance. Any value of 0 or more also locks the Iris Max Shadow Render Distance slider.
 
 ## Far terrain shade and fade helper
 
