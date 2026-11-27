@@ -1361,8 +1361,9 @@ vec4 cloud_alto_t(vec3 dir, vec3 sky, float time) {
   vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * 1.25));
   vec4 sh = textureLod(cloud_shape3d, vec3(q.x * 2.0, time * (1200.0 / 3600.0), q.y * 2.0) / CLOUD_SHAPE_PERIOD, 0.0);
   float pc = 0.6 * cloud_vnoise2(q * (1.0 / 2600.0) + vec2(4.1, 7.7)) + 0.4 * cloud_vnoise2(q * (1.0 / 950.0) + vec2(1.3, 2.9));
-  float x = mix(sh.a, sh.b, 0.3) + 1.1 * (pc - (0.8 - 0.33 * amt));
-  float dd = smoothstep(0.55, 0.72, x);
+  float fine = textureLod(cloud_shape3d, vec3(q.x * 7.0, time * (1200.0 / 3600.0) + 37.0, q.y * 7.0) / CLOUD_SHAPE_PERIOD, 0.0).a;
+  float x = mix(sh.a, sh.b, 0.3) + 0.45 * (fine - 0.55) + 1.1 * (pc - (0.8 - 0.33 * amt));
+  float dd = smoothstep(0.50, 0.86, x);
   float a = dd * 0.55 * smoothstep(0.06, 0.18, ay) * (1.0 - smoothstep(2800.0, 4200.0, t));
   if (a < 0.004) {
     return none;
@@ -1372,9 +1373,9 @@ vec4 cloud_alto_t(vec3 dir, vec3 sky, float time) {
   float dw = cloud_light(ld, sun_c);
   float sun_vis = smoothstep(-0.05, 0.18, ld.y);
   vec3 sky_up = sky_radiance(vec3(0.0, 1.0, 0.0));
-  vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.9) * CLOUD_P_COOL * mix(0.95, 0.55, dd) + 0.004;
+  vec3 amb = mix(vec3(luma(sky_up)), sky_up, 0.9) * CLOUD_P_COOL * mix(0.85, 0.65, dd) + 0.004;
   float ph = 0.45 + 0.3 * min(fog_hg(dot(dir, ld), 0.5), 6.0);
-  vec3 rgb = amb + sun_c * (sun_vis * ph * mix(0.7, 0.25, dd));
+  vec3 rgb = amb + sun_c * (sun_vis * ph * mix(0.55, 0.4, dd));
   rgb = cloud_finish(rgb, min(t, 3000.0), dir, sky, dw, 0.0);
   return vec4(rgb * a, 1.0 - a);
 }

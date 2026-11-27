@@ -58,6 +58,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- The thin high cloud layer no longer shows as flat round discs with bright rims; it now breaks into ragged patches.
 - Copper lights keep their warm color; the oxidation stage tints them only slightly.
 - Lit redstone ore reads clearly red.
 - The sun glint on calm water no longer clips to a flat white column at low sun.
