@@ -240,7 +240,7 @@ const int CLOUD_SHORT_TAPS = 0;
 // Step jitter is the relative spread of each fine step length (the sample positions along the ray move by a different
 // amount at every step, so one sample per step does not alias the lump edges into a fixed pattern; the history averages it).
 const float CLOUD_STEP_JITTER = 0.4;
-const float CLOUD_CLEAR_SKIP = 2.5;
+const float CLOUD_CLEAR_SKIP = 1.5;
 #endif
 
 // Storm. Each value scales through the storm factor (thunder inside the rain deck). Dark and sun lower the sky light and the

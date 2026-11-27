@@ -58,6 +58,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Balanced preset: a straight vertical seam no longer appears in the clouds. It costs about 0.1 ms.
 - Nether Atmosphere at its highest level: the haze no longer drifts a few pixels down and to the left.
 - Quality preset: clouds are sharp again. A buffer size rounding error smeared them upward, most at the top of the screen.
 - The thin high cloud layer no longer shows as flat round discs with bright rims; it now breaks into ragged patches.

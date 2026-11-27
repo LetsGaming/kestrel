@@ -8,7 +8,7 @@ Measured frame times of the five presets. Use them to compare the presets with e
 |---|---|---|---|
 | Low-end PC | 3.11 ms | 322 | 283 |
 | Fast | 3.25 ms | 308 | 281 |
-| Balanced (recommended) | 4.83 ms | 207 | 195 |
+| Balanced (recommended) | 5.05 ms | 198 | 187 |
 | Quality | 7.28 ms | 137 | 131 |
 | Ultra | 15.91 ms | 63 | 60 |
 
