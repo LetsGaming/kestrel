@@ -31,6 +31,13 @@
 - Litematica Support (Pack and Mod Support page, default On): ghost blocks of the Litematica mod are sharp instead of blurry, and its overlay boxes, outlines and lines are drawn as plain colour with alpha. The Litematica mode "Render Blocks As Translucent" cannot be fixed by a shader pack: keep it off.
 
 ### Changed
+- Daylight has more contrast: the sun is stronger, the shade light is weaker and cloud shadows are lighter.
+- Water seen from above is deeper and bluer, most visibly at sunset. The underwater view is unchanged.
+- Corner shading is off by default in the Fast and Balanced presets.
+- Ultra now includes every setting of Quality, plus the finest clouds, the longest haze start and the longest End fog.
+- Nether embers are real particles in the air: they have depth and pass by as you move.
+- In the Nether, close lights stay crisp and the glow grows with distance.
+- Redstone blocks give a soft red light (part of the Redstone Wire Glow option).
 - Under water you now see the whole sky and the clouds, fading into the water colour toward the horizon, like in most other shader packs. The sky no longer sits in a circle with a mirror around it, and the clouds are as sharp as above water. Sky From Below has a new value, Clear sky, which is now the default in every preset. The older circle looks stay in the list.
 - The shader settings menu is rebuilt. The first page has the preset and six simple controls. Sky and Clouds, Water, Lighting, Weather and Plants, Picture Effects, Nether and End, Comfort Options and Pack and Mod Support are separate pages. Shadows are a sub page of Lighting.
 - Every option has a short plain tooltip that ends with its cost (none, low, medium or high), and every choice has a readable name. Titles are shorter so they fit. Every slider tooltip says which end is more.
@@ -51,6 +58,9 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Copper lights keep their warm color; the oxidation stage tints them only slightly.
+- Lit redstone ore reads clearly red.
+- The sun glint on calm water no longer clips to a flat white column at low sun.
 - With adaptive exposure on, bloom now follows the exposure, so lamps and the moon glow properly at night.
 - Far water seen through Voxy no longer flashes pale while you walk or run. With view bobbing, the far water used to flip between blue and pale grey on every step, with a visible seam to the nearby water. It now keeps one steady color and matches the nearby water better.
 - The cloud layer no longer costs about 2.4 ms extra in the first seconds after you join a world. The old cross-fade ran the cloud field twice, and now it is short.
