@@ -14,7 +14,6 @@ const bool shadowHardwareFiltering = false;
 #else
 const bool shadowHardwareFiltering = true;
 #endif
-const float shadowDistanceRenderMul = 1.0;
 #if SHADOW_DISTANCE == 64
 const float shadowDistance = 64.0;
 #elif SHADOW_DISTANCE == 96
