@@ -56,6 +56,7 @@ Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
    - `coolHue = (0.90, 0.98, 1.12) / luma`
    - A suggested value is 0.66. This is a cool shade grade in post only, because post has no sun visibility for each pixel.
 3. `tonemap_apply` (needs `GRADE_FILM`, else it clamps):
+   - `GRADE_CURVE 0` in the Overworld first applies a highlight shoulder: a peak above 1.6 approaches 3.7, so sunlit snow and other white blocks do not clip.
    - `GRADE_CURVE 0` (default): extended Reinhard with white point 4, a smoothstep toe blend `GRADE_TOE` and a highlight desaturation `GRADE_DESAT`.
    - `GRADE_CURVE 1` (film curve):
      1. Soften above luma 2 (`k = 0.5`).

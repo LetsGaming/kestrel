@@ -13,10 +13,27 @@ float grade_toe_amount() {
 #endif
 }
 
+// Highlight shoulder before the curve: a peak up to HI_KNEE passes unchanged and brighter ones approach HI_LIMIT, below the
+// white point, so sunlit snow, quartz and white wool keep their shading. The hue is kept.
+#define HI_KNEE 1.6
+#define HI_LIMIT 3.7
+vec3 tonemap_shoulder(vec3 c) {
+#if DIMENSION == 0
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak > HI_KNEE) {
+    float over = peak - HI_KNEE;
+    float span = HI_LIMIT - HI_KNEE;
+    c *= (HI_KNEE + over * span / (over + span)) / peak;
+  }
+#endif
+  return c;
+}
+
 // Extended Reinhard with white point 4, a smoothstep blend for the toe, and highlight desaturation (GRADE_CURVE 0).
 vec3 tonemap_film(vec3 c) {
   c = max(c, vec3(0.0));
   float l = luma(c);
+  c = tonemap_shoulder(c);
   vec3 y = c * (1.0 + c / 16.0) / (1.0 + c);
   y = min(y, vec3(1.0));
   vec3 s = y * y * (3.0 - 2.0 * y);
