@@ -6,30 +6,30 @@ Measured frame times of the five presets. Use them to compare the presets with e
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 3.24 ms | 308 | 251 |
-| Fast | 3.71 ms | 269 | 228 |
-| Balanced (recommended) | 5.11 ms | 196 | 169 |
-| Quality | 7.48 ms | 134 | 118 |
-| Ultra | 19.88 ms | 50 | 47 |
+| Low-end PC | 3.11 ms | 322 | 283 |
+| Fast | 3.25 ms | 308 | 281 |
+| Balanced (recommended) | 4.83 ms | 207 | 195 |
+| Quality | 7.28 ms | 137 | 131 |
+| Ultra | 19.72 ms | 51 | 48 |
 
 ## 1920x1080
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 2.33 ms | 429 | 336 |
-| Fast | 2.70 ms | 370 | 295 |
-| Balanced (recommended) | 3.79 ms | 264 | 221 |
-| Quality | 5.53 ms | 181 | 156 |
-| Ultra | 13.85 ms | 72 | 66 |
+| Low-end PC | 2.27 ms | 440 | 364 |
+| Fast | 2.50 ms | 400 | 339 |
+| Balanced (recommended) | 3.71 ms | 270 | 239 |
+| Quality | 5.58 ms | 179 | 167 |
+| Ultra | 13.89 ms | 72 | 68 |
 
-Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost almost all of the difference to Quality: the cloud pass takes about 12.6 ms of the 19.9 ms.
+Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost almost all of the difference to Quality: the cloud pass takes about 12.6 ms of the 19.7 ms.
 
 ## Method
 
 - Graphics card: AMD RX 9060 XT. Windows 11, Minecraft 26.3, Iris 1.11.7, Sodium and Voxy, with a minimal set of performance mods.
 - Scene: a hilltop in the Overworld at day, with clouds, trees, water and far terrain from Voxy. The camera stands still.
-- Each run waits 60 seconds after the world is ready, so the clouds and the shadow maps are settled, and then measures 60 seconds. One run per preset.
-- Run to run noise is about 0.3 ms. Differences below that are not real.
+- Each run waits 60 seconds after the world is ready, so the clouds and the shadow maps are settled, and then measures 60 seconds. Each number is the mean of two or more runs. A run whose 1% low collapses (another program disturbed the machine) is not counted.
+- Repeated runs of one preset agree within 0.2 ms. Smaller differences are not real.
 - The 1080p runs use a normal window with a 1920x1080 game area.
 - The first seconds after you join a world can be slower than these numbers.
 - Frame time is the mean over the measured minute. The 1% low is the average FPS of the slowest 1% of the frames.
