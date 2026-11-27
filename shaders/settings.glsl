@@ -2,8 +2,8 @@
 // include. It has no include guard on purpose: Iris only treats defines outside conditionals as options.
 
 // Lighting
-#define LIGHT_SUN_INTENSITY 1.0 //[0.5 0.75 1.0 1.25 1.5 2.0]
-#define LIGHT_AMBIENT_INTENSITY 1.25 //[0.5 0.75 1.0 1.25 1.5 2.0]
+#define LIGHT_SUN_INTENSITY 1.5 //[0.5 0.75 1.0 1.25 1.5 2.0]
+#define LIGHT_AMBIENT_INTENSITY 1.0 //[0.5 0.75 1.0 1.25 1.5 2.0]
 #define LIGHT_BLOCK_INTENSITY 1.0 //[0.5 0.75 1.0 1.25 1.5 2.0]
 #define HELD_LIGHT 1 //[0 1]
 #define FOLIAGE_SSS 1 //[0 1]
@@ -20,7 +20,7 @@
 #define CLOUD_SHADOWS 1 //[0 1 2]
 #define CLOUD_SHADOW_REACH 0 //[0 1 2]
 #define CLOUD_SHADOW_MAP 1 //[0 1]
-#define CLOUD_SHADOW_STRENGTH 0.6 //[0.3 0.45 0.6 0.75 0.9]
+#define CLOUD_SHADOW_STRENGTH 0.3 //[0.3 0.45 0.6 0.75 0.9]
 #define CLOUDS_AMOUNT 2 //[0 1 2 3]
 #define CLOUD_QUALITY 1 //[0 1 2 3]
 #define CLOUD_SUN_TINT 0.6 //[0.0 0.4 0.6 0.8 1.0 1.2 1.6 2.0 2.5]

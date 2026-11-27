@@ -10,6 +10,12 @@ vec3 water_extinction() {
   return vec3(0.30, 0.09, 0.05) * WATER_CLARITY;
 }
 
+// Water seen from above absorbs more than the underwater view, which keeps water_extinction(): a darker, bluer body, most
+// visible under a low warm sun.
+vec3 water_surface_extinction() {
+  return water_extinction() * 1.7;
+}
+
 // Camera under water only. The surface seen from above keeps water_extinction().
 #if UNDERWATER_VIS == 1
 #define UW_EXT_SCALE 0.5
@@ -59,7 +65,7 @@ vec3 uw_path_extinction() {
 }
 
 vec3 water_transmittance(float path) {
-  return exp(-water_extinction() * path);
+  return exp(-water_surface_extinction() * path);
 }
 
 // Single channel stand in for a transmittance, the weight the alpha blend of the water layer applies to the scene.

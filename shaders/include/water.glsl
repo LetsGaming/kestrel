@@ -185,7 +185,7 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   vec3 trans = water_transmittance(thick);
   float a_abs = 1.0 - water_trans_scalar(trans);
   float vdepth = thick * max(abs(dir.y), 0.15);
-  float deep = 1.0 - exp(-vdepth * water_extinction().g * 1.2);
+  float deep = 1.0 - exp(-vdepth * water_surface_extinction().g * 1.2);
   vec3 biome = srgb_to_linear(tint);
   biome /= max(max(biome.r, max(biome.g, biome.b)), 0.001);
 #if WATER_FAR_TEXTURE
@@ -248,7 +248,8 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   float dd = nh * nh * (a2 - 1.0) + 1.0;
   float ggx = a2 / (3.14159265 * dd * dd);
   float fh = water_schlick(max(dot(-dir, h), 0.0));
-  float spec = water_soft_cap(ggx * fh / (4.0 * max(ndv, 0.1)), 3.0);
+  // The cap falls toward a low sun, so the glint column on smooth water does not clip to flat white.
+  float spec = water_soft_cap(ggx * fh / (4.0 * max(ndv, 0.1)), mix(0.9, 3.0, smoothstep(0.08, 0.5, l.y)));
 #if WATER_GLINT_STABLE && WATER_FAR_TEXTURE
   float rel_len = length(rel);
   if (rel_len > 80.0) {
