@@ -48,7 +48,8 @@ void main() {
   float alpha = 0.5;
   vec4 hist = cur;
   if (valid) {
-    vec2 pp = uvp * vec2(hs) - 0.5;
+    // Motion from the sample pixel, added to the texel's own index: the sample pixel is not the texel centre.
+    vec2 pp = vec2(lp) + (uvp - taa_unjitter_uv((vec2(px) + 0.5) / res)) * res / float(NETHERVOL_DIV);
     ivec2 i0 = ivec2(floor(pp));
     vec2 f = pp - vec2(i0);
     vec4 a = texelFetch(colortex10, clamp(i0, ivec2(0), hs - 1), 0);
