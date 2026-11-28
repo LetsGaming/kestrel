@@ -44,8 +44,7 @@ const float CLOUD_HIST_W = 0.87;
 #else
 const float CLOUD_HIST_W = 0.92;
 #endif
-vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k) {
-  k = 0.0;
+vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid) {
   vec3 pv = mat3(gbufferPreviousModelView) * (dir * tmid + (cameraPosition - previousCameraPosition));
   vec4 pc = gbufferPreviousProjection * vec4(pv, 1.0);
   if (pc.w <= 0.0001) {
@@ -62,7 +61,7 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k)
   float moved = length(cameraPosition - previousCameraPosition);
   float turn_k = mix(1.0, 0.55, smoothstep(3.0, 24.0, shift_px)) * (1.0 - smoothstep(24.0, 60.0, shift_px));
   float near_k = 1.0 - smoothstep(300.0, 700.0, tcloud);
-  k = CLOUD_HIST_W * turn_k * (1.0 - near_k * smoothstep(1.5, 6.0, moved));
+  float k = CLOUD_HIST_W * turn_k * (1.0 - near_k * smoothstep(1.5, 6.0, moved));
   if (k <= 0.0) {
     return cur;
   }
@@ -73,7 +72,6 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid, out float k)
   vec4 h = mix(mix(texelFetch(colortex9, clamp(i0, ivec2(0), hi), 0), texelFetch(colortex9, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0), fr.x),
                mix(texelFetch(colortex9, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0), texelFetch(colortex9, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0), fr.x), fr.y);
   if (h.a <= 0.0 && h.r + h.g + h.b <= 0.0) {
-    k = 0.0;
     return cur;
   }
   h.a = saturate(h.a);
@@ -104,16 +102,8 @@ void main() {
     vec3 sky = fog_sky(sky_radiance(dir), dir);
     cl = cloud_layer(dir, sky);
   }
-#if CLOUD_DEBUG == 5
-  cl = vec4(vec3(0.2 * cloud_ign() + 0.0001), 0.0);
-#endif
 #if CLOUD_DENOISE
-  float hist_k;
-  cl = cloud_accumulate(dir, vec4(hdr_safe(cl.rgb), cl.a), tcloud, tmid, hist_k);
-#if CLOUD_DEBUG == 3
-  out_cloud = vec4(vec3(0.2 * hist_k + 0.0001), 0.0);
-  return;
-#endif
+  cl = cloud_accumulate(dir, vec4(hdr_safe(cl.rgb), cl.a), tcloud, tmid);
 #endif
 #endif
   out_cloud = vec4(hdr_safe(cl.rgb), cl.a);

@@ -25,11 +25,6 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     if (abs(n.y) < 0.9) {
       discard;
     }
-#if LODW_PROBE == 4
-    if (n.y < 0.9) {
-      discard;
-    }
-#endif
     n = vec3(0.0, 1.0, 0.0);
     lm.y = 1.0;
   }
@@ -59,18 +54,6 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     float sy = clamp(cam_h / max(dist, 1.0), 0.0, 0.6);
     vec2 hz = normalize(dir.xz + vec2(1e-6)) * sqrt(max(1.0 - sy * sy, 0.0));
     dir = vec3(hz.x, -sy, hz.y);
-#if LODW_PROBE == 5
-    float wy = floor((rel.y + cameraPosition.y) * 16.0 + 0.5) / 16.0;
-    wxz = cameraPosition.xz + dir.xz * ((cameraPosition.y - wy) / max(-dir.y, 0.02));
-#endif
-#if LODW_PROBE == 6
-    out_c3 = vec4(fract(dist / 64.0), fract(wxz / 8.0), 1.0);
-    return;
-#endif
-#if LODW_PROBE == 1
-    out_c3 = vec4(vec3(0.05, 0.15, 0.25) * 0.9, 0.9);
-    return;
-#endif
     float thick = water_lod_thick(dir, wxz);
     vec3 nw = n;
     float rough_floor = 0.2;
@@ -86,11 +69,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     }
 #endif
     float sky_w;
-#if LODW_PROBE == 3
-    vec3 tint_in = vec3(1.0);
-#else
     vec3 tint_in = parameters.tinting.rgb;
-#endif
     c = water_shade(nw, n, rel, dir, thick, 1.0, tint_in, lm, GB_FLAG_LOD, rough_floor, a, sky_w);
     c = water_far_grade(c, 1.0);
   } else
@@ -105,8 +84,6 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
       a = mix(a, 1.0, fres);
     }
   }
-#if LODW_PROBE != 7
   c = fog_apply(c, rel, dir);
-#endif
   out_c3 = vec4(hdr_safe(c * a), a);
 }

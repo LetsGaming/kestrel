@@ -137,32 +137,6 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
 layout(rgba8) uniform image3D lightfield;
 #endif
 
-#if DEBUG_VIEW == 24
-// Rows from the top, linear values before exposure: sky ambient for an up, a side and a down normal at sky light 1,
-// light_color, light_direction as 0.5 + 0.5 * dir, block light at light 1 for an up normal, sky radiance up and level.
-vec3 ambient_debug_panel(ivec2 p) {
-  int row = int(floor((1.0 - (float(p.y) + 0.5) / viewHeight) * 8.0));
-  vec3 up = vec3(0.0, 1.0, 0.0);
-  if (row == 0) {
-    return sky_ambient(up, 1.0);
-  } else if (row == 1) {
-    return sky_ambient(vec3(0.0, 0.0, 1.0), 1.0);
-  } else if (row == 2) {
-    return sky_ambient(-up, 1.0);
-  } else if (row == 3) {
-    return light_color();
-  } else if (row == 4) {
-    return light_direction() * 0.5 + 0.5;
-  } else if (row == 5) {
-    return block_light(1.0, up, vec3(0.0), 0);
-  } else if (row == 6) {
-    return sky_radiance(up);
-  } else {
-    return sky_radiance(vec3(0.0, 0.0, 1.0));
-  }
-}
-#endif
-
 layout(location = 0) out vec4 out_color;
 
 #if DIMENSION == 0
@@ -195,9 +169,6 @@ void main() {
     sky = nether_fog(sky, 256.0, dir);
 #endif
     col = sky + sun_disk(dir);
-#if DEBUG_VIEW == 15
-    col = sun_disk(dir);
-#endif
     col += vec3(blue(px, frameCounter) - 0.5) * min(luma(col) * 0.02, 0.00012);
 #ifdef CLOUDS_ACTIVE
 #ifdef CLOUD_BUFFERED
@@ -212,15 +183,6 @@ void main() {
     col = col * cl.a + cl.rgb;
 #endif
 #endif
-#if DEBUG_VIEW == 16
-    col = sky_radiance(dir);
-#elif DEBUG_VIEW == 17
-#ifdef CLOUDS_ACTIVE
-    col = sky_radiance(dir) * cl.a + cl.rgb;
-#else
-    col = sky_radiance(dir);
-#endif
-#endif
   } else {
     vec3 n;
     vec2 lm;
@@ -231,8 +193,8 @@ void main() {
     decode_gbuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0), n, lm, albedo, ao, material, flags);
     float ssao = 1.0;
 #if AO_QUALITY > 0
-    // ao_sky_term weights ssao by smoothstep(0.1, 0.7, sky light), exactly 0 for sky light <= 0.1. DEBUG_VIEW 20 shows ssao itself.
-    if (dist < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0 && (lm.y > 0.1 || DEBUG_VIEW == 20)) {
+    // ao_sky_term weights ssao by smoothstep(0.1, 0.7, sky light), exactly 0 for sky light <= 0.1.
+    if (dist < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0 && lm.y > 0.1) {
       vec3 vp = view_pos_from_depth(uv, depth);
       bool foliage = (flags & GB_FLAG_FOLIAGE) != 0;
       ssao = ao_curve(ao_filtered(px, mat3(gbufferModelView) * n, vp, foliage), dist);
@@ -262,88 +224,7 @@ void main() {
     nether_heat = (flags & GB_FLAG_EMISSIVE) != 0 ? 1.0 : smoothstep(0.35, 0.95, lm.x);
 #endif
     col = fog_apply(col, rel, dir);
-#if DEBUG_VIEW == 1
-    col = srgb_to_linear(albedo);
-#elif DEBUG_VIEW == 2
-    col = vec3(lm.y);
-#elif DEBUG_VIEW == 3
-    col = vec3(lm.x);
-#elif DEBUG_VIEW == 4
-    col = n * 0.5 + 0.5;
-#elif DEBUG_VIEW == 12
-#if AO_QUALITY > 0
-    col = vec3(texelFetch(colortex4, px >> 1, 0).r);
-#else
-    col = vec3(1.0);
-#endif
-#elif DEBUG_VIEW == 20
-    col = vec3(ssao);
-#elif DEBUG_VIEW == 5
-    col = block_light(1.0, 1.0, n, rel, flags) * 0.6;
-#elif DEBUG_VIEW == 6
-#ifdef LF_SAMPLE
-    col = lf_debug_raw(rel, n).rgb;
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#elif DEBUG_VIEW == 8
-#if defined(LF_ACTIVE) && !defined(LOD_PATH)
-    col = imageLoad(lightfield, (ivec3(floor(rel + (cameraPosition - floor(cameraPosition)) + n * 0.55)) + ivec3(floor(cameraPosition))) & LF_MASK).rgb;
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#elif DEBUG_VIEW == 9
-#if defined(LF_ACTIVE) && !defined(LOD_PATH)
-    {
-      ivec3 dbg_cell = (ivec3(floor(rel + (cameraPosition - floor(cameraPosition)) + n * 0.55)) + ivec3(floor(cameraPosition))) & LF_MASK;
-      imageStore(lightfield, dbg_cell, vec4(1.0, 0.0, 0.0, 1.0));
-      col = imageLoad(lightfield, dbg_cell).rgb;
-    }
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#elif DEBUG_VIEW == 10
-#ifdef LS_SAMPLE
-    col = ls_debug_raw(rel, n).rgb;
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#elif DEBUG_VIEW == 11
-#ifdef LS_SAMPLE
-    col = vec3(ls_debug_raw(rel, n).a);
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#elif DEBUG_VIEW == 7
-#ifdef LF_SAMPLE
-    col = vec3(lf_debug_raw(rel, n).a);
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#elif DEBUG_VIEW == 22
-    col = vec3(lm.x, lm.y, 0.0);
-#elif DEBUG_VIEW == 25
-    col = vec3(cloud_ground_shadow(rel));
-#elif DEBUG_VIEW == 31
-    col = vec3(1.0 - cloud_shadow_opacity(rel));
-#elif DEBUG_VIEW == 39 && DIMENSION == 0
-    col = vec3(cloudBuild);
-#elif DEBUG_VIEW == 37
-    col = vec3(0.8 * (1.0 - CLOUD_SHADOW_STRENGTH * cloud_shadow_opacity(rel)));
-#elif DEBUG_VIEW == 38
-#if defined(CS_MAP_ON)
-    col = cloud_shadow_debug_lookup(rel);
-#else
-    col = vec3(1.0, 0.0, 1.0);
-#endif
-#endif
   }
-#if DEBUG_VIEW == 24
-  col = ambient_debug_panel(px);
-#endif
-#if DEBUG_VIEW == 36 && defined(CS_MAP_ON)
-  col = cloud_shadow_debug_map(uv);
-#endif
   out_color = vec4(hdr_safe(col), 1.0);
 }
 

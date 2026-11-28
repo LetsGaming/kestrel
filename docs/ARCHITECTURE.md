@@ -62,7 +62,7 @@ The adaptive exposure state is in `exposurestate`. This is a persistent 1x1 imag
 
 - Red and green hold the 16 bit log2 gain.
 - Alpha 1 marks the state as valid. An image that was never written reads alpha 0.
-- Blue is free. With DEBUG_VIEW 14, it holds the low byte of `frameCounter`.
+- Blue is free.
 - Only `composite5` writes the image. It writes the fragment at (0, 0) with `imageStore`.
 - `composite4` reads the gain with `imageLoad`. It reads the value that `composite5` wrote one frame earlier.
 - EXPOSURE_MODE is 0 by default.

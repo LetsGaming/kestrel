@@ -110,43 +110,10 @@ void main() {
   vec4 tex4 = texture(gtexture, v_uv);
 #endif
   vec4 col = tex4 * v_color;
-#if HAND_DEBUG == 7 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
-  col.a = 1.0;
-#endif
   if (col.a < 0.004) {
     discard;
   }
   vec3 n = dot(v_normal, v_normal) > 0.01 ? normalize(v_normal) : vec3(0.0, 1.0, 0.0);
-#if HAND_DEBUG > 0 && HAND_DEBUG != 8 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
-  // Diagnostic output, see docs/DECISION_LOG.md L140. Yellow: hand translucent program. Orange: translucent entity program.
-  {
-    vec3 dbg = (GBUF_FLAGS & 2) != 0 ? vec3(1.0, 1.0, 0.0) : vec3(1.0, 0.5, 0.0);
-#if HAND_DEBUG == 2
-    dbg = col.rgb;
-#elif HAND_DEBUG == 3
-    dbg = fract(gl_FragCoord.y / 32.0) < 0.5 ? v_color.rgb : vec3(v_lm, 0.0);
-#elif HAND_DEBUG == 5
-    dbg = n * 0.5 + 0.5;
-#elif HAND_DEBUG == 9
-    // Thirds from the screen bottom: entityColor rgb times its alpha, vertex colour, raw texture colour.
-    float third9 = gl_FragCoord.y / viewHeight;
-    dbg = third9 < 0.3333 ? entityColor.rgb * entityColor.a : (third9 < 0.6667 ? v_color.rgb : tex4.rgb);
-#elif HAND_DEBUG == 10
-    dbg = vec3(v_uv, 0.0);
-#elif HAND_DEBUG == 11
-    ivec2 tsz = textureSize(gtexture, 0);
-    dbg = vec3(vec2(tsz) / 1024.0, ((tsz.x == 64 && (tsz.y == 64 || tsz.y == 32)) ? 1.0 : 0.0));
-#elif HAND_DEBUG == 12
-    dbg = texture(gtexture, vec2(0.25)).rgb;
-#elif HAND_DEBUG == 13
-    dbg = vec3(col.a);
-#endif
-#if HAND_DEBUG != 4
-    out_c3 = vec4(srgb_to_linear(dbg), 1.0);
-    return;
-#endif
-  }
-#endif
   float dist = length(v_rel);
   vec3 dir = v_rel / max(dist, 0.0001);
   // The first person arm is drawn by the translucent entity program in this Iris version (measured, L143). It is rendered
@@ -273,23 +240,7 @@ void main() {
     lit_flags |= GB_FLAG_NO_SHADOW;
     lit_lm = max(v_lm, vec2(eyeBrightnessSmooth) / 240.0);
   }
-  float lit_sun = 1.0;
-  vec3 lit = light_surface_vis(srgb_to_linear(col.rgb), n, lit_lm, 1.0, lit_flags, lit_rel, lit_sun);
-#if HAND_DEBUG == 8 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
-  {
-    // Thirds of the screen height: top sky light, middle sun term (n.l times sun visibility), bottom sky ambient luma.
-    float third = gl_FragCoord.y / viewHeight;
-    float g = lit_lm.y;
-    if (third < 0.6667) {
-      g = max(dot(n, light_direction()), 0.0) * lit_sun;
-    }
-    if (third < 0.3333) {
-      g = luma(sky_ambient(n, max(lit_lm.y, 0.1)));
-    }
-    out_c3 = vec4(vec3(g), 1.0);
-    return;
-  }
-#endif
+  vec3 lit = light_surface(srgb_to_linear(col.rgb), n, lit_lm, 1.0, lit_flags, lit_rel);
   if (fp_hand && (any(isnan(lit)) || any(isinf(lit)))) {
     lit = srgb_to_linear(col.rgb) * (0.3 + 0.7 * lit_lm.y);
   }
@@ -320,10 +271,6 @@ void main() {
     }
     lit = max(lit, vec3(0.0));
   }
-#if HAND_DEBUG == 4 && (defined(GBUF_ENTITY) || (GBUF_FLAGS & 2))
-  out_c3 = vec4((any(isnan(lit)) || any(isinf(lit))) ? vec3(0.0, 1.0, 0.0) : lit, 1.0);
-  return;
-#endif
   out_c3 = vec4(hdr_safe(lit * alpha), alpha);
 #if defined(GBUF_HAND_CLEAR)
   if (fp_hand) {

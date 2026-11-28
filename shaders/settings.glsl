@@ -56,7 +56,6 @@
 #define WATER_FAR_TEXTURE 1 //[0 1]
 #define WATER_GLINT_STABLE 1 //[0 1]
 #define WATER_HANDOVER_SOFT 1 //[0 1]
-#define LODW_PROBE 0 //[0 1 2 3 4 5 6 7]
 #define GLASS_REFLECTIONS 0 //[0 1]
 
 // Weather
@@ -98,9 +97,7 @@
 #define COMPAT_LABPBR 0 //[0 1]
 #define COMPAT_SHADOW_MANUAL_COMPARE 0 //[0 1]
 #define PROFILE_ID 2 //[0 1 2 3 4]
-#define DEBUG_VIEW 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 29 30 31 32 33 34 35 36 37 38 39]
 #define EYES_GLOW_GAIN 1.50 //[0.25 0.35 0.50 0.75 1.00 1.50 2.00]
-#define HAND_DEBUG 0 //[0 1 2 3 4 5 6 7 8 9 10 11 12 13]
 #define LITEMATICA_FIX 1 //[0 1]
 
 // Sky and night

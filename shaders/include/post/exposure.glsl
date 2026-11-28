@@ -97,9 +97,6 @@ void exposure_state_write() {
   bool valid = prev.a > 0.5;
   float e_prev = valid ? exposure_decode(prev) : 0.0;
   vec4 next = exposure_encode(exposure_step(e_prev, valid));
-#if DEBUG_VIEW == 14
-  next.b = float(frameCounter & 255) / 255.0;
-#endif
   imageStore(exposurestate, ivec2(0, 0), next);
 }
 #endif
@@ -139,47 +136,6 @@ float exposure_gain() {
 #endif
   return gain;
 }
-
-#if DEBUG_VIEW == 13
-vec3 exposure_debug_view() {
-#if EXPOSURE_MODE == 1
-  vec4 s = exposure_state_read();
-  if (s.a > 0.5) {
-    float e = exposure_decode(s);
-    float level = 0.25 + 0.75 * saturate((e - log2(EXPOSURE_MIN_GAIN)) / 1.0);
-    bool pinned = e < log2(EXPOSURE_MIN_GAIN) + 0.02;
-    return pinned ? vec3(1.0, 0.0, 0.0) * level : vec3(0.0, 1.0, 0.0) * level;
-  }
-#endif
-  return vec3(0.0, 0.0, 0.5);
-}
-#endif
-
-#if DEBUG_VIEW == 14
-// Top band: compile-time EXPOSURE_MODE. Middle: raw state alpha. Bottom: frame counter canary in the state blue channel.
-vec3 exposure_canary_view(ivec2 px) {
-  float third = float(px.y) / max(float(viewHeight), 1.0);
-#if EXPOSURE_MODE != 1
-  return vec3(1.0, 0.0, 0.0);
-#else
-  if (third >= 2.0 / 3.0) {
-    return vec3(0.0, 1.0, 0.0);
-  }
-  vec4 s = exposure_state_read();
-  if (third >= 1.0 / 3.0) {
-    if (s.a > 0.5) {
-      return vec3(0.0, 1.0, 0.0);
-    }
-    return s.a > 0.0 ? vec3(1.0, 1.0, 0.0) : vec3(0.0);
-  }
-  int seen = int(floor(s.b * 255.0 + 0.5));
-  if (seen == 0 && s.a == 0.0) {
-    return vec3(1.0, 0.0, 0.0);
-  }
-  return seen == ((frameCounter - 1) & 255) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 1.0, 0.0);
-#endif
-}
-#endif
 
 vec3 exposure_apply(vec3 c) {
   float gain = GRADE_EXPOSURE * uw_exposure_lift();

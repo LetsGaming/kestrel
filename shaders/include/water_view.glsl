@@ -624,11 +624,6 @@ vec3 uw_mirror_analytic(float ry, float path) {
   return sc * mix(1.25, 0.35, ry) * (1.0 - tx.g) + 0.9 * sc * tx;
 }
 
-#if DEBUG_VIEW == 34
-float uw_dbg_w = -1.0;
-vec3 uw_dbg_m = vec3(0.0);
-#endif
-
 // Mirror color of the water surface for a view ray dw (world, pointing up) that hits it after path blocks, from the
 // direction map. The reflected ray uses a calmed normal (35 percent of the ripple tilt); the full tilt only sets the blur
 // radius. One fixed point step moves the lookup to the direction under which the eye sees the floor point that the
@@ -717,10 +712,6 @@ vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
   col = mix(sc, water_soft_luma(col, 0.7), exp(-uw_path_extinction() * extra));
   float w = smoothstep(0.02, 0.8, conf) * smoothstep(0.0, 0.04, uv0.y);
   vec3 res = mix(ana, col, w);
-#if DEBUG_VIEW == 34
-  uw_dbg_w = w;
-  uw_dbg_m = res;
-#endif
   return mix(ana, res, wt);
 }
 #endif

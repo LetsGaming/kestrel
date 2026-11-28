@@ -19,12 +19,6 @@
 #define LS_SAMPLE 1
 uniform sampler3D lightvisTex;
 
-vec4 ls_debug_raw(vec3 rel, vec3 n) {
-  vec3 cam = floor(cameraPosition);
-  vec3 p = rel + (cameraPosition - cam) + n * 0.55;
-  return texelFetch(lightvisTex, (ivec3(floor(p)) + ivec3(cam)) & LF_MASK, 0);
-}
-
 // Multiplier in 0.1 to 1 for the block light of a surface: 1 where the volume has no data or at the window edge.
 float ls_shadow(vec3 rel, vec3 n) {
   vec3 cam = floor(cameraPosition);

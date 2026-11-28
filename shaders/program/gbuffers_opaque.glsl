@@ -96,26 +96,6 @@ void main() {
 #include "/include/sky/fog.glsl"
 #endif
 
-#if HAND_DEBUG >= 6
-// Program probe colours: hand magenta, eye layer cyan, other entity green, textured blue, textured_lit red, basic white.
-#if defined(GBUF_HAND_LIT)
-#define PROBE_RGB vec3(1.0, 0.0, 1.0)
-#elif defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
-#define PROBE_RGB vec3(0.0, 1.0, 1.0)
-#elif defined(GBUF_ENTITY)
-#define PROBE_RGB vec3(0.0, 1.0, 0.0)
-#elif defined(GBUF_PROBE) && GBUF_PROBE == 1
-#define PROBE_RGB vec3(0.0, 0.0, 1.0)
-#elif defined(GBUF_PROBE) && GBUF_PROBE == 2
-#define PROBE_RGB vec3(1.0, 0.0, 0.0)
-#elif defined(GBUF_NOTEX)
-#define PROBE_RGB vec3(1.0)
-#endif
-#endif
-#if (HAND_DEBUG > 0 && HAND_DEBUG < 6 && (defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY))) || (HAND_DEBUG >= 6 && defined(PROBE_RGB))
-#define HAND_DBG_ON 1
-#endif
-
 uniform sampler2D gtexture;
 #if defined(GBUF_ENTITY) && (GBUF_FLAGS & 4)
 #define EYES_GLOW_ON 1
@@ -203,9 +183,6 @@ void main() {
 #else
   alpha *= v_color.a;
 #endif
-#if HAND_DEBUG == 7 && defined(PROBE_RGB)
-  alpha = 1.0;
-#endif
 #if !defined(GBUF_NOTEX) && !(GBUF_FLAGS & 4)
   if (TEXTURE_SOFTNESS > 0.0) {
     // Two extra mips on a 16 px tile leave a 4 px wide footprint, so the sample stays inside one block texture.
@@ -266,24 +243,6 @@ void main() {
 #ifdef GBUF_ENTITY
   albedo = mix(albedo, entityColor.rgb, entityColor.a);
 #endif
-#ifdef HAND_DBG_ON
-  // Diagnostic output, see docs/DECISION_LOG.md L140 and L143. Entities pass through the deferred lighting and the grade,
-  // the hand only through the grade.
-#ifdef PROBE_RGB
-  vec3 dbg = PROBE_RGB;
-#else
-  vec3 dbg = vec3(1.0, 0.0, 1.0);
-#endif
-#if HAND_DEBUG == 2
-  dbg = tex.rgb;
-#elif HAND_DEBUG == 3
-  dbg = fract(gl_FragCoord.y / 32.0) < 0.5 ? v_color.rgb : vec3(v_lm, 0.0);
-#elif HAND_DEBUG == 4 && defined(GBUF_ENTITY)
-  dbg = albedo;
-#elif HAND_DEBUG == 5
-  dbg = n * 0.5 + 0.5;
-#endif
-#endif
 #ifdef GBUF_HAND_LIT
   vec3 nl = safe_normalize(n, vec3(0.0, 1.0, 0.0));
   // The hand sits inside the player body that the shadow map contains, so it uses the sky light fallback instead of the
@@ -292,21 +251,13 @@ void main() {
   vec2 hand_lm = max(v_lm, vec2(eyeBrightnessSmooth) / 240.0);
   vec3 lit = light_surface(srgb_to_linear(albedo), nl, hand_lm, 1.0, flags | GB_FLAG_NO_SHADOW, vec3(0.0));
   lit = fog_apply(lit, vec3(0.0), safe_normalize(v_rel, vec3(0.0, 0.0, -1.0)));
-#if HAND_DEBUG == 4
-  dbg = (any(isnan(lit)) || any(isinf(lit))) ? vec3(0.0, 1.0, 0.0) : (any(lessThan(lit, vec3(0.0))) ? vec3(0.0, 0.0, 1.0) : lit);
-#endif
   if (any(isnan(lit)) || any(isinf(lit))) {
     lit = srgb_to_linear(albedo) * (0.3 + 0.7 * hand_lm.y);
   }
   vec4 c1;
   vec4 c2;
-#ifdef HAND_DBG_ON
-  encode_gbuffer(n, hand_lm, dbg, 1.0, 0, flags | GB_FLAG_EMISSIVE, c1, c2);
-  out_c0 = vec4(HAND_DEBUG == 4 ? dbg : srgb_to_linear(dbg), 1.0);
-#else
   encode_gbuffer(n, hand_lm, albedo, 1.0, 0, flags, c1, c2);
   out_c0 = vec4(hdr_safe(lit), 1.0);
-#endif
   out_c1 = c1;
   out_c2 = c2;
   out_c3 = vec4(hdr_safe(lit), 1.0);
@@ -317,10 +268,6 @@ void main() {
   vec2 lm = v_lm;
 #ifdef GBUF_ENTITY
   lm = entity_light_fallback(lm, length(v_rel));
-#endif
-#ifdef HAND_DBG_ON
-  albedo = dbg;
-  flags |= GB_FLAG_EMISSIVE;
 #endif
 #ifdef GBUF_DRIFT
   albedo = drift_apply(albedo, int(v_emit_id + 0.5), v_rel + cameraPosition, safe_normalize(v_normal, vec3(0.0, 1.0, 0.0)), v_lm.y);

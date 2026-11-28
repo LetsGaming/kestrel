@@ -19,22 +19,13 @@
 #include "/include/sky/fog.glsl"
 #include "/include/sky/cloud_wind.glsl"
 
-// Internal diagnosis switch, not a menu option. 0 off. 1 density only (grey). 2 view optical depth (grey, 1 at depth 10).
-// 3 history weight of the accumulation (set in deferred_clouds). 5 the march jitter value (grey; with accumulation on it must average to flat grey, a visible static pattern means the
-// jitter does not change per frame). 6 weather core measure at the middle of the span. 7 sun transmittance of the light
-// march at the first lit sample. 8 sky occlusion tap at the first lit sample. Debug greys replace the sky behind them
-// (transmittance 0).
-#ifndef CLOUD_DEBUG
-#define CLOUD_DEBUG 0
-#endif
-
 #if DIMENSION == 0 && CLOUDS_AMOUNT > 0 && !defined(LOD_PATH)
 #define CLOUDS_ACTIVE 1
 #if CLOUD_SHADOWS > 0 && CLOUD_SHADOW_MAP > 0
 #define CS_MAP_ON 1
 #endif
 uniform float cloudHeight;
-#if CLOUD_EVOLUTION > 0 || DEBUG_VIEW == 39
+#if CLOUD_EVOLUTION > 0
 uniform float cloudBuild;
 #endif
 // 3D noise (shaders/textures/cloud_shape.bin 64 cubed, cloud_detail.bin 32 cubed; declared in shaders.properties). Only the volume reads them.
@@ -51,7 +42,6 @@ uniform sampler3D cloud_detail3d;
 #endif
 #endif
 #endif
-
 
 #ifdef CLOUDS_ACTIVE
 
@@ -712,36 +702,6 @@ float cloud_shadow_opacity(vec3 rel) {
   return m.y * below * edge;
 }
 
-#if DEBUG_VIEW == 36
-// The whole map over the screen with the lookup's texel convention (u to the first index, v to the second). Red is
-// 1 - exp(-tau), green is the coverage, blue is 1 where the texel is exactly zero in both channels.
-vec3 cloud_shadow_debug_map(vec2 uv) {
-  vec2 m = texelFetch(colortex13, clamp(ivec2(uv * CSM_SIZE), ivec2(0), ivec2(int(CSM_SIZE) - 1)), 0).rg;
-  return vec3(1.0 - exp(-m.x), m.y, (m.x == 0.0 && m.y == 0.0) ? 1.0 : 0.0);
-}
-#endif
-
-#if DEBUG_VIEW == 38
-// The lookup of cloud_shadow_opacity without the sun and rain gates, plus the raw texel nearest to the lookup point.
-// Red is 1 - opacity (what the lighting multiplies in). Green is 1 - coverage of the nearest texel. Blue is 1 when that
-// texel is empty (both channels zero) and 0 otherwise. Red and green should agree under a working lookup; red 1 with
-// blue 1 means the map is empty at the lookup point; red 1 with blue 0 means the lookup math removes a filled texel.
-vec3 cloud_shadow_debug_lookup(vec3 rel) {
-  vec3 l = sun_dir_world();
-  vec3 p = cameraPosition + rel;
-  vec2 sl = cloud_slab();
-  float plane = sl.x + CSM_PLANE * sl.y;
-  vec2 xz = p.xz;
-  vec2 d = p.xz - cameraPosition.xz;
-  for (int i = 0; i < 2; i++) {
-    xz = p.xz + l.xz * ((plane - dot(d, d) * (0.5 / CLOUD_EARTH_R) - p.y) / max(l.y, 0.05));
-    d = xz - cameraPosition.xz;
-  }
-  vec2 f = (xz - cloud_shadow_map_origin()) * (1.0 / CSM_TEXEL) + 0.5 * CSM_SIZE - 0.5;
-  vec2 m = texelFetch(colortex13, clamp(ivec2(floor(f + 0.5)), ivec2(0), ivec2(int(CSM_SIZE) - 1)), 0).rg;
-  return vec3(1.0 - cloud_shadow_opacity(rel), 1.0 - m.y, (m.x == 0.0 && m.y == 0.0) ? 1.0 : 0.0);
-}
-#endif
 #endif
 
 #ifndef CS_MAP_WRITE
@@ -1039,12 +999,6 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   if (!cloud_span(dir, t0, t1)) {
     return none;
   }
-#if CLOUD_DEBUG == 6
-  {
-    vec3 pm = cameraPosition + dir * (0.5 * (t0 + t1));
-    return vec4(vec3(cloud_weather4(pm.xz, frameTimeCounter, true).w * 0.4 + 0.0001), 0.0);
-  }
-#endif
   vec2 sl = cloud_slab();
   float y1 = sl.x + sl.y;
   float cy = cameraPosition.y;
@@ -1115,8 +1069,6 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   float od_view = 0.0;
   float od_light = 0.0;
   float od_up = 0.0;
-  float dbg_l = 0.0;
-  float dbg_u = 0.0;
   float dmax = 0.0;
   int n_lit = 0;
   vec3 acc = vec3(0.0);
@@ -1250,8 +1202,6 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     acc += trans * (1.0 - tr) * l;
     if (hit_t == 0.0) {
       hit_t = t_here;
-      dbg_l = exp(-odl);
-      dbg_u = sky_occ;
     }
     od_view += ext;
     trans *= tr;
@@ -1265,15 +1215,6 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   if (a < 0.003) {
     return none;
   }
-#if CLOUD_DEBUG == 1
-  return vec4(vec3(saturate(dmax / CLOUD_SIGMA)) * 0.2 + 0.0001, 0.0);
-#elif CLOUD_DEBUG == 2
-  return vec4(vec3(saturate(od_view * 0.1)) * 0.2 + 0.0001, 0.0);
-#elif CLOUD_DEBUG == 7
-  return vec4(vec3(dbg_l) * 0.4 + 0.0001, 0.0);
-#elif CLOUD_DEBUG == 8
-  return vec4(vec3(dbg_u) * 0.4 + 0.0001, 0.0);
-#endif
   vec3 rgb0 = acc / a;
   // Soft shoulder: above a luma of 1 the cloud colour is compressed, so lit tops keep a gradation instead of clipping to white.
   // The golden weight measures the largest channel instead of the luma, so a warm colour is compressed as a whole and
