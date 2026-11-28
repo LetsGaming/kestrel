@@ -22,9 +22,10 @@ const UNIFORM_TYPES = {
   frameCounter: 'int', isEyeInWater: 'int', moonPhase: 'int', worldTime: 'int', worldDay: 'int',
 };
 
-export function voxyHeader(dim) {
-  const inc = /#include\s+"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'shaders', dim, 'voxy.json'), 'utf8'));
-  const json = JSON.parse(fs.readFileSync(path.join(ROOT, 'shaders', inc[1].replace(/^\//, '')), 'utf8'));
+// opaqueInputs feeds the fragment parameters from stage inputs, so an optimiser cannot fold branches away.
+export function voxyHeader(dim, { shaders = path.join(ROOT, 'shaders'), opaqueInputs = false } = {}) {
+  const inc = /#include\s+"([^"]+)"/.exec(fs.readFileSync(path.join(shaders, dim, 'voxy.json'), 'utf8'));
+  const json = JSON.parse(fs.readFileSync(path.join(shaders, inc[1].replace(/^\//, '')), 'utf8'));
   const decls = (json.uniforms ?? []).map(u => {
     if (!UNIFORM_TYPES[u]) throw new Error(`${dim}/voxy.json: uniform ${u} has no type in tools/check_voxy.mjs`);
     return `uniform ${UNIFORM_TYPES[u]} ${u};`;
@@ -33,7 +34,9 @@ export function voxyHeader(dim) {
     ...decls,
     'struct VoxyFragmentParameters { vec4 sampledColour; vec4 tinting; uint face; uint customId; vec2 lightMap; };',
     'void voxy_emitFragment(VoxyFragmentParameters parameters);',
-    'void main() { voxy_emitFragment(VoxyFragmentParameters(vec4(1.0), vec4(1.0), 0u, 0u, vec2(0.0))); }',
+    opaqueInputs
+      ? 'in vec4 kxColour; in vec4 kxTint; flat in uint kxFace; flat in uint kxId; in vec2 kxLight; void main() { voxy_emitFragment(VoxyFragmentParameters(kxColour, kxTint, kxFace, kxId, kxLight)); }'
+      : 'void main() { voxy_emitFragment(VoxyFragmentParameters(vec4(1.0), vec4(1.0), 0u, 0u, vec2(0.0))); }',
   ].join(' ');
 }
 
