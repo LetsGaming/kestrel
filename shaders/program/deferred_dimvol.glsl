@@ -41,12 +41,7 @@ void main() {
     float t_end = depth < 1.0 ? min(dist, DIMVOL_MAX_DIST) : DIMVOL_MAX_DIST;
     float jit = blue(lp, dimvol_frame_index());
     vec3 v = dimvol_march(dir, t_end, jit);
-#if DEBUG_VIEW != 30
     v /= 1.0 + max(v.r, max(v.g, v.b)) * DIMVOL_SOFT_CAP * 4.0;
-#endif
-#if DEBUG_VIEW == 30
-    v = vec3(v.r);
-#endif
     res_out = vec4(hdr_safe(v), depth < 1.0 ? dimvol_depth_key(-vp.z) : DIMVOL_MAX_DIST);
   }
 #endif

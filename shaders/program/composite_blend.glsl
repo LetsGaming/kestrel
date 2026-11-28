@@ -216,39 +216,9 @@ void main() {
   }
 #endif
 #ifdef UWMAP_ACTIVE
-#if DEBUG_VIEW == 34
-  uw_dbg_w = -1.0;
-#endif
   if (isEyeInWater == 1 && t.a > 0.02) {
     t.rgb = uw_map_mirror_px(spx, t);
   }
-#if DEBUG_VIEW == 32 || DEBUG_VIEW == 33
-  {
-    ivec2 hs = textureSize(colortex14, 0);
-    vec4 mv = texelFetch(colortex14, min(ivec2((vec2(px) + 0.5) / vec2(viewWidth, viewHeight) * vec2(hs)), hs - 1), 0);
-    scene = DEBUG_VIEW == 32 ? mv.rgb : vec3(mv.a);
-    t = vec4(0.0);
-  }
-#endif
-#if DEBUG_VIEW == 35
-  {
-    ivec2 hs = textureSize(colortex14, 0);
-    int band = px.y / hs.y;
-    if (px.x < hs.x && band < 3) {
-      ivec2 m = ivec2(px.x, px.y - band * hs.y);
-      vec4 mv = texelFetch(colortex14, m, 0);
-      float dd = texelFetch(colortex15, m, 0).r;
-      scene = band == 0 ? (mv.a > 0.0 ? vec3(1.0 - mv.a, mv.a, 0.0) : vec3(0.0, 0.0, 0.3)) : (band == 1 ? mv.rgb : vec3(dd / 16.0));
-      t = vec4(0.0);
-    }
-  }
-#endif
-#if DEBUG_VIEW == 34
-  if (isEyeInWater == 1 && uw_dbg_w >= 0.0) {
-    scene = (((px.x >> 4) + (px.y >> 4)) & 1) == 0 ? uw_dbg_m : vec3(uw_dbg_w);
-    t = vec4(0.0);
-  }
-#endif
 #endif
 #if UW_PHYS && !UW_SKYVIEW && (UNDERWATER_MIRROR == 2 || UNDERWATER_MIRROR == 4) && defined(SSR_ACTIVE)
   if (isEyeInWater == 1 && t.a > 0.02) {
@@ -274,19 +244,6 @@ void main() {
     float d_e = texelFetch(depthtex1, px, 0).r;
     vec3 rel_e = view_to_world_rel(view_pos_from_depth((vec2(px) + 0.5) / res_e, d_e >= 1.0 ? 1.0 : d_e));
     scene += nether_embers(normalize(rel_e), d_e >= 1.0 ? 1.0e4 : length(rel_e));
-  }
-#endif
-#if defined(DIMVOL_ACTIVE) && (DEBUG_VIEW == 29 || DEBUG_VIEW == 30)
-  scene = dimvol_upsample(px) * (DEBUG_VIEW == 29 ? 8.0 : 1.0);
-  t.a = 0.0;
-  t.rgb = vec3(0.0);
-#endif
-#if defined(NETHERVOL_ACTIVE) && (DEBUG_VIEW == 29 || DEBUG_VIEW == 30)
-  {
-    vec4 nv = nethervol_fetch(px);
-    scene = DEBUG_VIEW == 29 ? nv.rgb * 8.0 : vec3(nv.a);
-    t.a = 0.0;
-    t.rgb = vec3(0.0);
   }
 #endif
   out_color = vec4(hdr_safe(scene * (1.0 - t.a) + t.rgb), 1.0);

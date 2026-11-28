@@ -265,9 +265,6 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
     spec = mix(spec, water_soft_cap(spec, 1.5 * spec_ref + 0.01), cap_k);
   }
 #endif
-#if defined(LOD_PATH) && LODW_PROBE == 2
-  spec = 0.0;
-#endif
   float gate = smoothstep(0.0, 0.06, l.y) * (1.0 - 0.8 * rainStrength) * smoothstep(0.75, 0.97, lm.y) * step(0.0, dot(n_geo, l));
   float glint_k = spec * gate * shore;
 #if REFLECTIONS < 2 && !defined(LOD_PATH)

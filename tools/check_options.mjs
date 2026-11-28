@@ -13,7 +13,7 @@ export const REQUIRED_PROFILES = ['Low', 'Lean', 'Balanced', 'High', 'Ultra'];
 // Options that are defined and settable from the options file but listed on no screen, on purpose.
 // They are debug switches, internal markers and expert tuning values that would only confuse players.
 export const HIDDEN_OPTIONS = [
-  'DEBUG_VIEW', 'HAND_DEBUG', 'LODW_PROBE', 'PROFILE_ID', 'EYES_GLOW_GAIN',
+  'PROFILE_ID', 'EYES_GLOW_GAIN',
   'CLOUD_SUN_TINT', 'CLOUD_SUN_STRENGTH', 'SUNSET_WARMTH',
   'CLOUD_SHADOW_MAP',
   'TAA_BLEND', 'GRADE_CURVE', 'WATER_HANDOVER_SOFT',

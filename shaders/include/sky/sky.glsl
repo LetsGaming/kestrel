@@ -372,12 +372,9 @@ vec3 sun_disk(vec3 d) {
   }
 
   vec3 m = -s;
-  // Both moon terms are exactly 0 for m.y <= -0.2 (vis_m and the side smoothstep). DEBUG_VIEW 15 returns from inside the block.
+  // Both moon terms are exactly 0 for m.y <= -0.2 (vis_m and the side smoothstep).
   vec3 moon_out = vec3(0.0);
-#if DEBUG_VIEW != 15
-  if (m.y > -0.2)
-#endif
-  {
+  if (m.y > -0.2) {
     float xm = max(1.0 - dot(d, m), 0.0);
     float mrr2 = xm / mr2;
     float mrr = sqrt(mrr2);
@@ -407,10 +404,6 @@ vec3 sun_disk(vec3 d) {
       vec2 q = vec2(dot(o, u), dot(o, v)) / moon_rad;
       float zq = sqrt(max(1.0 - dot(q, q), 0.0));
       float alb = moon_albedo(q);
-#if DEBUG_VIEW == 15
-      bool bad = !(alb >= 0.0 && alb <= 1.0);
-      return disc > 0.5 ? (bad ? vec3(1.0, 0.0, 1.0) : vec3(alb)) : vec3(0.0);
-#endif
       // The bright limb points toward the horizon where the sun is; moonPhase picks the side and the thickness.
       vec2 gp = vec2(-u.y, -v.y);
       gp = dot(gp, gp) > 0.0004 ? normalize(gp) : vec2(1.0, 0.0);

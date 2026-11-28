@@ -102,11 +102,6 @@ bool lf_near(vec3 rel, vec3 n) {
   return texelFetch(lightfieldTex, c & LF_MASK, 0).a > 0.02;
 }
 #endif
-vec4 lf_debug_raw(vec3 rel, vec3 n) {
-  vec3 cam = floor(cameraPosition);
-  vec3 p = rel + (cameraPosition - cam) + n * 0.55;
-  return texelFetch(lightfieldTex, (ivec3(floor(p)) + ivec3(cam)) & LF_MASK, 0);
-}
 #endif
 
 #ifdef LF_HAND_LIGHT
