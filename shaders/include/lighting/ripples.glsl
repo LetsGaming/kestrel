@@ -6,8 +6,7 @@
 // Returns (dh/dx, dh/dz, crest). Two jittered cell layers of about 2.2 blocks, three ring phases per cell, each with its
 // own center and an on/off gate scaled by rain. Rings stay below 0.4 cell radius, so none crosses a cell border. The
 // crest is a thin bright line on the ring front. A fast flicker of tiny splash dots adds a faint shimmer.
-// RAIN_RING_SOFT 1 uses wider rings (about 0.14 block front, 0.5 block wavelength), a smooth onset, a smaller final radius
-// so the tail stays inside the cell, lower slope gain and fewer splash dots.
+// The rings are wide (about 0.14 block front, 0.5 block wavelength) and start smoothly.
 vec3 wet_ripples(vec2 wp, float t, float rain) {
   vec2 s = vec2(0.0);
   float crest = 0.0;
@@ -23,17 +22,10 @@ vec3 wet_ripples(vec2 wp, float t, float rain) {
       float on = step(hash12(cj + ivec2(53, 11)), 0.25 + 0.75 * rain);
       float age = fract(t * 0.8 + h0 + float(j) * 0.3333);
       float r = length(d);
-#if RAIN_RING_SOFT == 1
       float x = r - age * 0.32;
       float fade = (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.12, age) * on;
       s += d / max(r, 0.001) * (cos(x * 26.0) * exp(-x * x * 130.0) * fade);
       crest += exp(-x * x * 300.0) * fade;
-#else
-      float x = r - age * 0.4;
-      float fade = (1.0 - age) * (1.0 - age) * on;
-      s += d / max(r, 0.001) * (cos(x * 60.0) * exp(-x * x * 500.0) * fade);
-      crest += exp(-x * x * 1100.0) * fade;
-#endif
     }
   }
   vec2 q = wp * 5.0;
@@ -41,17 +33,9 @@ vec3 wet_ripples(vec2 wp, float t, float rain) {
   ivec2 qc = ivec2(qi);
   float ph = t * 5.0 + hash12(qc) * 7.0;
   int tick = int(floor(ph));
-#if RAIN_RING_SOFT == 1
   float spl = step(hash12(qc + ivec2(tick * 37, tick * 11)), 0.02 * rain) * (1.0 - fract(ph));
-#else
-  float spl = step(hash12(qc + ivec2(tick * 37, tick * 11)), 0.05 * rain) * (1.0 - fract(ph));
-#endif
   crest += spl * (1.0 - smoothstep(0.0, 0.22, length(q - qi - 0.5))) * 0.5;
-#if RAIN_RING_SOFT == 1
   return vec3(s * 0.55, crest);
-#else
-  return vec3(s * 0.7, crest);
-#endif
 }
 
 #endif

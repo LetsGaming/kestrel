@@ -91,13 +91,11 @@ test('the pack hides the confusing options, hides five underwater options, keeps
   });
   const placed = new Set([...r.screens.values()].flat());
   for (const h of ['CLOUD_SHADOW_MAP',
-    'TAA_BLEND', 'GRADE_CURVE', 'WATER_HANDOVER_SOFT']) {
+    'TAA_BLEND']) {
     assert.ok(HIDDEN_OPTIONS.includes(h), h);
     assert.ok(!placed.has(h), h);
   }
-  const uwHidden = ['UNDERWATER_CONSISTENT', 'UNDERWATER_WINDOW_FILTER', 'UNDERWATER_DEPTH_TINT', 'UNDERWATER_FOG_MODEL', 'UNDERWATER_MAP_SMOOTH'];
-  for (const h of uwHidden) assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h), h);
-  for (const o of r.options.values()) if (o.name.startsWith('UNDERWATER_') && !uwHidden.includes(o.name)) assert.ok(!HIDDEN_OPTIONS.includes(o.name) && placed.has(o.name), o.name);
+  for (const o of r.options.values()) if (o.name.startsWith('UNDERWATER_')) assert.ok(!HIDDEN_OPTIONS.includes(o.name) && placed.has(o.name), o.name);
   assert.equal(r.screens.get('WATER_UNDER')[0], 'UNDERWATER_COMFORT');
   assert.equal(r.screens.get('COMFORT')[0], 'UNDERWATER_COMFORT');
   assert.equal(r.lang.get('value.UNDERWATER_MAP_RES.512'), 'High (recommended)');
@@ -148,8 +146,7 @@ test('the pack hides the options that all three raters of the second panel named
   const r = analyze(packFiles());
   const placed = new Set([...r.screens.values()].flat());
   const hidden = ['EXPOSURE_ADAPT_TIME', 'GRADE_COMPRESS', 'DIMVOL_SMOOTH',
-    'SHADOW_FADE_START', 'SHADOW_DISTORT_K', 'TAA_SHARPEN',
-    'WATER_GLINT_STABLE'];
+    'SHADOW_FADE_START', 'TAA_SHARPEN'];
   for (const h of hidden) assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h), h);
   assert.ok(!HIDDEN_OPTIONS.includes('UNDERWATER_MAP_RES') && placed.has('UNDERWATER_MAP_RES'));
   for (const v of ['LIGHT_SHADOWS', 'COLORED_LIGHT_QUALITY', 'COLORED_LIGHT_REDSTONE_WIRE']) assert.ok(!HIDDEN_OPTIONS.includes(v) && placed.has(v), v);
@@ -182,7 +179,7 @@ test('stage 2a: the baked options are gone, the merged options exist and the new
   assert.deepEqual([0, 1, 2].map(v => r.lang.get(`value.EDGE_SMOOTHING.${v}`)), ['Off', 'Fast', 'Smooth']);
   assert.deepEqual([0, 1, 2].map(v => r.lang.get(`value.SHADOW_SOFTNESS.${v}`)), ['Sharp', 'Normal', 'Soft']);
   assert.deepEqual(['0.5', '0.75', '1.0', '1.5', '2.0'].map(v => r.lang.get(`value.NIGHT_BRIGHTNESS.${v}`)), ['Very dark', 'Dark', 'Normal', 'Bright', 'Very bright']);
-  for (const h of ['GRADE_DESAT', 'GRADE_TOE', 'HAZE_KEEP_COLOR', 'PUDDLE_LOOK', 'RAIN_RING_SOFT', 'COMPAT_SHADOW_MANUAL_COMPARE']) {
+  for (const h of ['GRADE_DESAT', 'GRADE_TOE', 'HAZE_KEEP_COLOR', 'COMPAT_SHADOW_MANUAL_COMPARE']) {
     assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h) && r.options.has(h), h);
   }
   assert.ok(placed.has('EDGE_SMOOTHING') && placed.has('EXPOSURE_MODE') && placed.has('NIGHT_BRIGHTNESS') && placed.has('SHADOW_SOFTNESS'));

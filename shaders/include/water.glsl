@@ -43,13 +43,8 @@ vec2 water_static_slope(vec2 wp, float fp, out float lost) {
   const float wl1 = 11.0;
   const float a0 = 0.05;
   const float a1 = 0.035;
-#if WATER_GLINT_STABLE
   float w0 = 1.0 - smoothstep(0.17, 0.33, fp / wl0);
   float w1 = 1.0 - smoothstep(0.17, 0.33, fp / wl1);
-#else
-  float w0 = 1.0 - smoothstep(0.2, 0.5, fp / wl0);
-  float w1 = 1.0 - smoothstep(0.2, 0.5, fp / wl1);
-#endif
   lost = length(vec2((1.0 - w0) * a0, (1.0 - w1) * a1));
   vec2 s = vec2(0.0);
   if (w0 > 0.001) {
@@ -74,13 +69,11 @@ float water_lod_swell_in(float dist) {
   return smoothstep(260.0, 700.0, dist);
 }
 
-#if WATER_GLINT_STABLE
 // Share of the swell tilt that stays at a distance: the swell tilt moves the sun glint lobe across the pixels, so beyond 110
 // blocks only half of it stays at 220. Both water passes use it, so the handover matches.
 float water_swell_keep(float dist) {
   return mix(1.0, 0.5, smoothstep(110.0, 220.0, dist));
 }
-#endif
 
 // Water body depth of the far model. A slow noise varies it so the body of the water reads as patches of deeper and
 // shallower water.
@@ -106,11 +99,7 @@ vec3 water_far_grade(vec3 c, float k) {
 float water_edge_k = 0.0;
 
 float water_lod_k_eff(float dist) {
-#if WATER_HANDOVER_SOFT
   return max(water_lod_k(dist), water_edge_k);
-#else
-  return water_lod_k(dist);
-#endif
 }
 
 #ifndef LOD_PATH
@@ -231,7 +220,7 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   }
 #else
   vec3 sky = sky_radiance(rd);
-#if defined(LOD_PATH) && WATER_HANDOVER_SOFT && WATER_FAR_TEXTURE && DIMENSION == 0 && REFLECTIONS > 0
+#if defined(LOD_PATH) && WATER_FAR_TEXTURE && DIMENSION == 0 && REFLECTIONS > 0
   sky = fog_sky(sky, rd);
 #endif
 #endif
@@ -250,7 +239,7 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   float fh = water_schlick(max(dot(-dir, h), 0.0));
   // The cap falls toward a low sun, so the glint column on smooth water does not clip to flat white.
   float spec = water_soft_cap(ggx * fh / (4.0 * max(ndv, 0.1)), mix(0.9, 3.0, smoothstep(0.08, 0.5, l.y)));
-#if WATER_GLINT_STABLE && WATER_FAR_TEXTURE
+#if WATER_FAR_TEXTURE
   float rel_len = length(rel);
   if (rel_len > 80.0) {
     // Level around the pixel: the glint of the flat surface with a slightly wider lobe. A single pixel stays within 1.5 of

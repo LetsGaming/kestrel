@@ -74,12 +74,8 @@ vec3 uw_map_mirror_px(ivec2 px, vec4 t) {
   float pc = clamp(path, 0.25, 80.0);
   float wt = smoothstep(0.04, 0.1, t.a);
   vec3 m = wt > 0.0 ? uw_map_mirror(px, dw, uw_normal(dw, pc), pc, wt) : uw_mirror_analytic(max(dw.y, 0.05), pc);
-  float off = (degrees(acos(clamp(dw.y, -1.0, 1.0))) - 48.6) / 4.0;
-#if UW_NAT || UW_AVG
-#elif UNDERWATER_WINDOW_FILTER
+#if !UW_NAT && !UW_AVG
   m += uw_scatter() * (3.0 * uw_rim(dw.y));
-#else
-  m += uw_scatter() * (3.0 * exp(-off * off) * step(0.0, off));
 #endif
   return m * t.a;
 }

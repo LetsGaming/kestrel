@@ -21,9 +21,7 @@ float wet_vnoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-#if WETNESS_QUALITY >= 2 || PUDDLE_LOOK == 1
 #include "/include/lighting/ripples.glsl"
-#endif
 
 // Returns (wet, puddle, rim, depth), all 0 to 1. a is the sRGB albedo. Wet scales the darkening, puddle marks standing
 // water, rim is a wide wet band that also covers the puddle, depth is 0 at the puddle edge and 1 in the deep center.
@@ -56,18 +54,10 @@ vec4 wet_amount(vec3 a, vec3 n, float sky_lm, vec3 rel, float dist, int flags) {
         vec2 wp = rel.xz + cameraPosition.xz;
         float m = wet_vnoise(wp * 0.085) * 0.55 + wet_vnoise(wp * 0.23 + 31.7) * 0.3 + wet_vnoise(wp * 0.45 + 77.3) * 0.15;
         float lum = luma(a);
-#if PUDDLE_LOOK == 1
         float bias = lum > 0.02 ? clamp(0.18 * (0.38 - lum), -0.04, 0.04) : 0.0;
-#else
-        float bias = lum > 0.02 ? clamp(0.5 * (0.38 - lum), -0.12, 0.12) : 0.0;
-#endif
         float field = m + (wet_vnoise(wp * 0.4 + 11.9) - 0.5) * 0.3 + bias;
         float thr = 0.76 - 0.22 * lvl;
-#if PUDDLE_LOOK == 1
         p = smoothstep(thr, thr + 0.2, field) * gate;
-#else
-        p = smoothstep(thr, thr + 0.09, field) * gate;
-#endif
         depth = smoothstep(thr + 0.03, thr + 0.3, field);
         rim = smoothstep(thr - 0.14, thr, field) * gate;
       }
@@ -108,7 +98,6 @@ vec3 wet_shade(vec3 col, vec3 n, vec3 rel, vec3 dir, float dist, float sun_vis, 
   vec3 nn = n;
   float crest = 0.0;
   vec2 wxz = rel.xz + cameraPosition.xz;
-#if WETNESS_QUALITY >= 2 || PUDDLE_LOOK == 1
 #if WETNESS_QUALITY >= 2
   const float RIP_GAIN = 1.0;
 #else
@@ -120,14 +109,11 @@ vec3 wet_shade(vec3 col, vec3 n, vec3 rel, vec3 dir, float dist, float sun_vis, 
     nn = normalize(vec3(-rp.x * rip, 1.0, -rp.y * rip));
     crest = rp.z * rip;
   }
-#endif
-#if PUDDLE_LOOK == 1
   if (p > 0.003) {
     float t = frameTimeCounter * 0.07;
     vec2 g = vec2(wet_vnoise(wxz * 0.9 + t) - 0.5, wet_vnoise(wxz * 0.9 + 17.3 - t) - 0.5);
     nn = normalize(nn + vec3(g.x, 0.0, g.y) * (0.06 * p));
   }
-#endif
   float rough = mix(mix(0.45, 0.28, rim), mix(0.2, 0.07, depth), p);
   if (p > 0.003) {
     rough = clamp(rough * (0.75 + 0.5 * wet_vnoise(wxz * 3.1 + 5.3)), 0.04, 0.6);

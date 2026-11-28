@@ -56,14 +56,9 @@ Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
    - `coolHue = (0.90, 0.98, 1.12) / luma`
    - A suggested value is 0.66. This is a cool shade grade in post only, because post has no sun visibility for each pixel.
 3. `tonemap_apply` (needs `GRADE_FILM`, else it clamps):
-   - `GRADE_CURVE 0` in the Overworld first applies a highlight shoulder: a peak above 1.6 approaches 3.7, so sunlit snow and other white blocks do not clip.
-   - `GRADE_CURVE 0` (default): extended Reinhard with white point 4, a smoothstep toe blend `GRADE_TOE` and a highlight desaturation `GRADE_DESAT`.
-   - `GRADE_CURVE 1` (film curve):
-     1. Soften above luma 2 (`k = 0.5`).
-     2. Desaturate by `smoothstep(1, 4, luma) * GRADE_DESAT`.
-     3. Apply per channel `xa = x^1.45; y = xa / (xa^0.97 * 1.121794 + 0.315454)`. An input of 0.18 gives 0.2002. An input of 16 gives 1.0.
-     4. Apply the toe: `mix(y, x, (1 - GRADE_TOE) * (1 - smoothstep(0, 0.1, luma)))`. This blends toward gamma below luma 0.1. At 0.1 the curve is within 1 percent of identity, so the blend is continuous.
-   - A higher `GRADE_TOE` gives deeper darks in both curves.
+   - The Overworld first applies a highlight shoulder: a peak above 1.6 approaches 3.7, so sunlit snow and other white blocks do not clip.
+   - Then extended Reinhard with white point 4, a smoothstep toe blend `GRADE_TOE` and a highlight desaturation `GRADE_DESAT`.
+   - A higher `GRADE_TOE` gives deeper darks.
 4. `grade_compress` (GRADE_COMPRESS, default 0.6) works on the tonemapped linear color. It uses an HSV style `s = (max - min) / max` and `w = smoothstep(0.35, 0.85, luma)`. The cap is `mix(1.0, 0.42, w)`. The soft knee is at 0.6 of the cap with an exponential approach. The chroma scales about luma by `mix(1, s2 / s, GRADE_COMPRESS)`. Luma stays the same. This limits very saturated bright colors.
 5. `grade_saturation` (GRADE_SATURATION, default 1.0, in `color.glsl`). Then `grade_vibrance` (`amt = 1 + (GRADE_VIBRANCE - 1) * (1 - s)`, default 1.0). There is no contrast control.
 6. `linear_to_display`: `pow(1/2.2)` by default. With `GRADE_SRGB` it uses exact sRGB (`color.glsl`).
@@ -71,8 +66,6 @@ Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
    - The peak is 1 LSB (1/255) at display luma 0.45 and above.
    - The peak is 2 LSB at display luma 0.10 and below. A smoothstep blends the two.
    - It is the only dither in the pipeline. colortex2 is RGBA8, and TAA and FXAA read it. `composite5` adds no dither.
-
-A film style option set is `GRADE_CURVE=1 GRADE_SHADE=0.66 GRADE_VIBRANCE=1.1 EXPOSURE_MODE=1`.
 
 ## TAA (TAA_ENABLED, default off)
 
@@ -110,7 +103,6 @@ A film style option set is `GRADE_CURVE=1 GRADE_SHADE=0.66 GRADE_VIBRANCE=1.1 EX
 | EXPOSURE_ADAPT_TIME | 0.8 | 0.4 to 3 s | |
 | EXPOSURE_NIGHT_GAIN | 2.3 | 1 to 3 | |
 | EXPOSURE_FLOOR | 0.0025 | 0 to 0.01 | |
-| GRADE_CURVE | 0 | 0 classic, 1 film | needs GRADE_FILM |
 | GRADE_SHADE | 0.0 | 0 to 0.8 | suggested 0.66 |
 | GRADE_VIBRANCE | 1.0 | 1.0 to 1.2 | suggested 1.1 |
 | GRADE_COMPRESS | 0.6 | 0 to 1 | |

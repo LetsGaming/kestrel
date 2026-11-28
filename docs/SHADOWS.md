@@ -17,7 +17,6 @@ This file describes the shadow map passes, the receiver function, the distance f
 | SHADOW_DISTANCE | 128 | 64 96 128 160 192 | blocks; ortho half extent |
 | SHADOW_FADE_START | 80 (Low, Lean 65) | 50 to 80 | percent of the distance where the fade starts |
 | SHADOW_SOFTNESS | 0 | 0 Sharp, 1 Normal, 2 Soft | near field kernel (see "Filter") |
-| SHADOW_DISTORT_K | 30 | 30 40 50 | distortion strength (see "Filter") |
 | CONTACT_SHADOWS | 1 | 0 1 | small shadows near the player |
 | FAR_SHADE | 2 | 0 1 2 | shading of land beyond the shadow map |
 | SHADOW_ENTITIES | 0 | 0 1 | `shadowEntities` in shaders.properties |
@@ -82,4 +81,4 @@ FAR_SHADE 2 adds the valley term in the AO pass and in `surface.glsl`. `SUN_FAR_
 ## Filter
 
 - `SHADOW_SOFTNESS` sets the kernel radius in shadow texels near the player (0.9, 1.2 or 1.5). It also sets how the radius grows toward the rim of the map. The radius at the rim is the same for every softness, so the shadow never visibly stops. With 6 taps, the growth is 3.33, 2.25 or 1.6. With 4 taps, the growth is 2.0, 1.25 or 0.8. Four taps cannot cover a wide kernel without grain.
-- `SHADOW_DISTORT_K` 30, 40 or 50 sets `SHADOW_DISTORT` to 0.30, 0.40 or 0.50 for the shadow vertex stage and the receiver.
+- `SHADOW_DISTORT` is 0.30 for the shadow vertex stage and the receiver.

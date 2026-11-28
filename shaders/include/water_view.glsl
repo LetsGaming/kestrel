@@ -23,12 +23,8 @@ float uw_window(float c) {
 #if UNDERWATER_WINDOW > 0
 const float UW_CRIT = 0.6612;
 
-// Weight of the window: 0.5 at the critical angle, about one degree wide (about three with UNDERWATER_WINDOW_FILTER).
-#if UNDERWATER_WINDOW_FILTER
+// Weight of the window: 0.5 at the critical angle, about three degrees wide.
 #define UW_EDGE_HALF 0.02
-#else
-#define UW_EDGE_HALF 0.007
-#endif
 float uw_window_edge(float c) {
   return smoothstep(UW_CRIT - UW_EDGE_HALF, UW_CRIT + UW_EDGE_HALF, c);
 }
@@ -174,7 +170,7 @@ vec3 uw_ambient(float ry, float h) {
 #endif
 }
 
-#if UNDERWATER_WINDOW_FILTER && !UW_NAT
+#if !UW_NAT
 // Bright band of the water surface seen from below around the critical angle, where the reflectance reaches 1 and the
 // surface shows the lit water column at grazing incidence. cy is the view direction y (the cosine to the surface normal).
 float uw_rim(float cy) {
@@ -246,12 +242,8 @@ vec4 uw_surface_below_phys(vec3 dir, float dist) {
 #else
   vec3 nw = uw_normal(dir, d);
   float f = 1.0 - uw_transmission(max(dot(dir, nw), 0.0));
-#if UNDERWATER_WINDOW_FILTER
   vec3 m = uw_mirror(dir, nw, d) + uw_scatter() * (3.0 * uw_rim(dir.y));
   return vec4(m * f, f);
-#else
-  return vec4(uw_mirror(dir, nw, d) * f, f);
-#endif
 #endif
 }
 #endif
@@ -360,10 +352,8 @@ vec4 uw_map_sample(vec3 rd, float f) {
   vec4 c = skymap_bspline(rd) * 0.3;
   c += 0.2 * (skymap_bilinear4(skymap_uv(normalize(rd + te * rad))) + skymap_bilinear4(skymap_uv(normalize(rd - te * rad))));
   c += 0.15 * (skymap_bilinear4(skymap_uv(normalize(rd + ta * tau))) + skymap_bilinear4(skymap_uv(normalize(rd - ta * tau))));
-#if UW_FILT
   c = c * 0.5 + 0.125 * (skymap_bilinear4(skymap_uv(normalize(rd + te * (0.5 * rad)))) + skymap_bilinear4(skymap_uv(normalize(rd - te * (0.5 * rad))))
                        + skymap_bilinear4(skymap_uv(normalize(rd + ta * (0.5 * tau)))) + skymap_bilinear4(skymap_uv(normalize(rd - ta * (0.5 * tau)))));
-#endif
   return c;
 }
 #endif
@@ -403,10 +393,8 @@ vec3 uw_sky_pixel(ivec2 px, vec3 dir) {
   if (tir) {
 #if UW_NAT
     rd = normalize(dir - cc * nw) + 0.2 * smoothstep(0.0, 0.15, UW_CRIT - cc) * nw;
-#elif UW_FILT
-    return uw_ambient(dir.y, 2.0);
 #else
-    return vec3(0.0);
+    return uw_ambient(dir.y, 2.0);
 #endif
   }
   vec3 rn = normalize(rd);
@@ -642,36 +630,22 @@ vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
     return ana;
   }
   vec2 uvr = uw_map_uv(r);
-  ivec2 hs = textureSize(colortex14, 0);
-#if UW_FILT
   vec2 dc0 = uw_map_dc(uvr);
   float c0 = dc0.y;
   float fb = clamp(mix(6.0, dc0.x, smoothstep(0.05, 0.4, c0)), 0.5, 64.0);
-#else
-  ivec2 p0 = ivec2(min(int(uvr.x * float(hs.x)), hs.x - 1), min(int(uvr.y * float(hs.y)), hs.y - 1));
-  float c0 = texelFetch(colortex14, p0, 0).a;
-  float fb = clamp(mix(6.0, texelFetch(colortex15, p0, 0).r, smoothstep(0.05, 0.4, c0)), 0.5, 64.0);
-#endif
   float fl = h + fb;
   vec2 hz = dw.xz * path + r.xz * (fl / ry);
   vec3 dd = vec3(hz.x, -fb, hz.y);
   float len = length(dd);
   vec2 uvd = uw_map_uv(dd / len);
-#if UW_FILT
   float tp = smoothstep(0.05, 0.4, uw_map_dc(uvd).y);
-#else
-  ivec2 pd = ivec2(min(int(uvd.x * float(hs.x)), hs.x - 1), min(int(uvd.y * float(hs.y)), hs.y - 1));
-  float tp = smoothstep(0.05, 0.4, texelFetch(colortex14, pd, 0).a);
-#endif
   float dux = uvd.x - uvr.x;
   vec2 uv0 = vec2(uvr.x + (dux - floor(dux + 0.5)) * tp, mix(uvr.y, uvd.y, tp));
   len = mix(fb / ry, len, tp);
 
   float slope = length(nw.xz) / max(nw.y, 0.2);
   float rad = clamp(0.8 * slope, 0.05, 0.2);
-#if UNDERWATER_MAP_SMOOTH
   rad = max(rad, 0.16 * 4.0 * c0 * (1.0 - c0));
-#endif
 #if TAA_ENABLED
   float phi = 6.2831853 * blue(px, frameCounter);
   const int TAPS = 2;
@@ -692,7 +666,6 @@ vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
   acc /= float(TAPS);
   float conf = acc.a;
   vec3 col = acc.rgb / max(acc.a, 0.0001);
-#if UNDERWATER_MAP_SMOOTH
   {
     float du2 = 0.3 / (max(cel, 0.2) * 6.2831853);
     float dv2 = 0.7 * 0.3 / (UW_MAP_EL1 - UW_MAP_EL0);
@@ -706,7 +679,6 @@ vec3 uw_map_mirror(ivec2 px, vec3 dw, vec3 nw, float path, float wt) {
     col = mix(ccol, col, smoothstep(0.05, 0.5, conf));
     conf = max(conf, co.a * 0.7);
   }
-#endif
   float extra = max(path + fl / ry - len, 0.0);
   vec3 sc = uw_scatter();
   col = mix(sc, water_soft_luma(col, 0.7), exp(-uw_path_extinction() * extra));

@@ -34,9 +34,8 @@ Hidden options have no button. They work from the options file. `HIDDEN_OPTIONS`
 | Group | Options |
 |---|---|
 | Internal markers (not for players) | `PROFILE_ID`, `COMPAT_SHADOW_MANUAL_COMPARE` (a compatibility switch for GPUs where shadows look fully lit or fully dark), `LIGHT_SHADOWS` (the Darker Room Corners test feature, on in the Quality preset) |
-| Set by the preset, one value is right | `CLOUD_SHADOW_MAP`, `COLORED_LIGHT_QUALITY`, `SHADOW_FADE_START`, `SHADOW_DISTORT_K`, `HAZE_KEEP_COLOR`, `DIMVOL_SMOOTH` |
-| Look tuners with a tested default | `CLOUD_SUN_TINT`, `CLOUD_SUN_STRENGTH`, `SUNSET_WARMTH`, `EYES_GLOW_GAIN`, `GRADE_TOE`, `GRADE_DESAT`, `GRADE_CURVE`, `GRADE_COMPRESS`, `EXPOSURE_ADAPT_TIME` |
-| Fixes that are on by default (a switch only to compare) | `UNDERWATER_CONSISTENT`, `UNDERWATER_DEPTH_TINT`, `UNDERWATER_MAP_SMOOTH`, `UNDERWATER_WINDOW_FILTER`, `UNDERWATER_FOG_MODEL`, `WATER_GLINT_STABLE`, `WATER_HANDOVER_SOFT`, `PUDDLE_LOOK`, `RAIN_RING_SOFT` |
+| Set by the preset, one value is right | `CLOUD_SHADOW_MAP`, `COLORED_LIGHT_QUALITY`, `SHADOW_FADE_START`, `HAZE_KEEP_COLOR`, `DIMVOL_SMOOTH` |
+| Look tuners with a tested default | `CLOUD_SUN_TINT`, `CLOUD_SUN_STRENGTH`, `SUNSET_WARMTH`, `EYES_GLOW_GAIN`, `GRADE_TOE`, `GRADE_DESAT`, `GRADE_COMPRESS`, `EXPOSURE_ADAPT_TIME` |
 | Only matters with a mode that is off in every preset | `TAA_BLEND`, `TAA_SHARPEN` (TAA needs `EDGE_SMOOTHING` 2) |
 
 `TAA_BLEND`, `TAA_SHARPEN` and `EXPOSURE_ADAPT_TIME` have tooltips and preset values, but no button. If you turn on TAA or eye adaptation, you cannot change these options in the menu.
