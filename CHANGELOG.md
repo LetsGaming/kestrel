@@ -3,6 +3,7 @@
 ## Unreleased (current)
 
 ### Added
+- Drifting sand and snow: low streamers move over open desert sand and snowfields with the wind, stronger in rain and storms. The new Drifting Snow and Sand option (Off, Subtle, Strong) is on from Balanced up.
 - Lit redstone ore, copper torches and copper lanterns now give colored light. Copper bulbs and lanterns tint softly by oxidation stage.
 - Powered redstone wire glows red in the dark. The new Redstone Wire Glow option on the Colored Light page turns it off.
 - Weak colored lights, such as the redstone torch, are now clearly visible. The redstone lamp keeps the natural warm light.

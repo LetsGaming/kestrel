@@ -11,7 +11,10 @@
 #define GBUF_EMITTER 1
 #include "/include/emitter.glsl"
 #endif
-#if defined(GBUF_TERRAIN) && (EMITTER_GLOW > 0 || AO_QUALITY > 0 || FOLIAGE_WAVING > 0)
+#if defined(GBUF_TERRAIN) && DRIFT_SAND_SNOW > 0 && DIMENSION == 0
+#define GBUF_DRIFT 1
+#endif
+#if defined(GBUF_TERRAIN) && (EMITTER_GLOW > 0 || AO_QUALITY > 0 || FOLIAGE_WAVING > 0 || defined(GBUF_DRIFT))
 #define GBUF_MC_ID 1
 #endif
 #if defined(GBUF_TERRAIN) && FOLIAGE_WAVING > 0
@@ -27,7 +30,7 @@
 #endif
 #include "/include/compat/labpbr.glsl"
 
-#if defined(GBUF_LABPBR) || defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY)
+#if defined(GBUF_LABPBR) || defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY) || defined(GBUF_DRIFT)
 #define GBUF_NEED_REL 1
 #endif
 
@@ -154,6 +157,9 @@ void main() {
   out_c3 = vec4(hdr_safe(srgb_to_linear(v_color.rgb) * a), a);
 }
 #else
+#ifdef GBUF_DRIFT
+#include "/include/drift.glsl"
+#endif
 #ifdef GBUF_HAND_LIT
 // The hand is lit here and also written to colortex3 with alpha 1. colortex11 gets the hand mask in alpha, so the
 // composite pass skips the water layer under it. colortex1 and colortex2 also get the real gbuffer data, so
@@ -315,6 +321,9 @@ void main() {
 #ifdef HAND_DBG_ON
   albedo = dbg;
   flags |= GB_FLAG_EMISSIVE;
+#endif
+#ifdef GBUF_DRIFT
+  albedo = drift_apply(albedo, int(v_emit_id + 0.5), v_rel + cameraPosition, safe_normalize(v_normal, vec3(0.0, 1.0, 0.0)), v_lm.y);
 #endif
   encode_gbuffer(n, lm, albedo, ao, material, flags, c1, c2);
   out_c1 = c1;

@@ -32,6 +32,7 @@ Ultra is a maximum quality preset for strong graphics cards. Its finest clouds c
 - Repeated runs of one preset agree within 0.2 ms. Smaller differences are not real.
 - The 1080p runs use a normal window with a 1920x1080 game area.
 - The benchmark limits the Iris Max Shadow Render Distance to about the shadow distance of the preset. At the Iris default of 32 chunks, Balanced takes about 0.2 ms more. The other presets are not measured at 32 chunks.
+- The benchmark scene has no sand or snow. In a desert view, Drifting Snow and Sand takes about 0.2 ms more at Balanced.
 - The first seconds after you join a world can be slower than these numbers.
 - Frame time is the mean over the measured minute. The 1% low is the average FPS of the slowest 1% of the frames.
 

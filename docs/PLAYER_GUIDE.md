@@ -73,6 +73,7 @@ Options with the cost "none" do not raise your frame rate. Do not change them fo
 ## Weather
 
 - **Wet Weather** sets puddles and rain ripples. **Puddle Amount** sets how much flat ground heavy rain covers.
+- **Drifting Snow and Sand** moves low streamers over open sand in deserts and badlands, and over snow where snow falls. It is on from Balanced up.
 - **Rain Style** gives each drop its own length, width and brightness.
 - **Rainy Sky Color** darkens the sky and the clouds in rain.
 

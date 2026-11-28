@@ -67,6 +67,7 @@
 #define RAIN_SKY_TINT 1 //[0 1 2]
 #define RAIN_RING_SOFT 1 //[0 1]
 #define LIGHTNING_FLASH 0 //[0 1 2]
+#define DRIFT_SAND_SNOW 1 //[0 1 2]
 #define FOLIAGE_WAVING 1 //[0 1 2]
 #define FOLIAGE_WAVE_SPEED 0.75 //[0.5 0.75 1.0 1.25 1.5]
 
