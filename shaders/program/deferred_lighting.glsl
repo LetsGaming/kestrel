@@ -35,7 +35,6 @@ uniform sampler2D colortex9;
 // Reads the reduced size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. 3 by 3 taps,
 // weighted by the distance to the pixel and by the difference between each tap transmittance and the bilinear
 // transmittance, so thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
-#if CLOUD_DENOISE
 // The accumulated buffer gets a 2 by 2 bilinear blend. The transmittance term only protects bright thin edges, and its
 // floor keeps every tap in the blend so no dither pattern survives. No depth term is needed: the cloud color never
 // depends on scene depth. Past about 250 blocks an extra ring of 8 taps widens with the cloud distance (t0 is the
@@ -102,35 +101,6 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   }
   return acc / max(ws, 0.0001);
 }
-#else
-vec4 cloud_half_sample(vec2 uv, vec3 dir) {
-  ivec2 hs = textureSize(colortex9, 0);
-  vec2 pf = uv * vec2(viewWidth, viewHeight) / CLOUD_BUF_DIV;
-  ivec2 c0 = ivec2(floor(pf));
-  ivec2 lo = ivec2(0);
-  ivec2 hi = hs - 1;
-  vec2 fb = pf - 0.5 - floor(pf - 0.5);
-  ivec2 b0 = ivec2(floor(pf - 0.5));
-  float ta = texelFetch(colortex9, clamp(b0, lo, hi), 0).a;
-  float tb = texelFetch(colortex9, clamp(b0 + ivec2(1, 0), lo, hi), 0).a;
-  float tc = texelFetch(colortex9, clamp(b0 + ivec2(0, 1), lo, hi), 0).a;
-  float td = texelFetch(colortex9, clamp(b0 + ivec2(1, 1), lo, hi), 0).a;
-  float t_ref = mix(mix(ta, tb, fb.x), mix(tc, td, fb.x), fb.y);
-  vec4 acc = vec4(0.0);
-  float ws = 0.0;
-  for (int oy = -1; oy <= 1; oy++) {
-    for (int ox = -1; ox <= 1; ox++) {
-      ivec2 tc2 = c0 + ivec2(ox, oy);
-      vec4 t = texelFetch(colortex9, clamp(tc2, lo, hi), 0);
-      vec2 dp = vec2(tc2) + 0.5 - pf;
-      float w = exp(-1.6 * dot(dp, dp) - 8.0 * abs(t.a - t_ref));
-      acc += t * w;
-      ws += w;
-    }
-  }
-  return acc / max(ws, 0.0001);
-}
-#endif
 #endif
 
 #if defined(LF_ACTIVE) && !defined(LOD_PATH)

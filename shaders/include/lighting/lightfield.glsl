@@ -3,7 +3,7 @@
 
 // Colored light hue field. Window of 128 x 64 x 128 voxels centered on floor(cameraPosition), addressed as a torus:
 // image index = world cell & LF_MASK. Voxel codes in lightvoxel: 0 empty, 1..LF_TABLE_COUNT table emitter (wire ids from LF_WIRE_FIRST only with COLORED_LIGHT_REDSTONE_WIRE),
-// 65..79 generic emitter (light level + 64), 255 opaque. lightfield holds rgb = max-normalized hue, a = level 0..1.
+// 64..79 decodes as a generic emitter of level code - 64 but nothing writes it, 255 opaque. lightfield holds rgb = max-normalized hue, a = level 0..1.
 
 #if COLORED_LIGHT_ENABLE == 1 && DIMENSION == 0
 #define LF_ACTIVE 1

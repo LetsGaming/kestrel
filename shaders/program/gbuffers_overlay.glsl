@@ -4,7 +4,7 @@
 #include "/include/math.glsl"
 
 // Overlay programs write colortex2 only, with blending set in shaders.properties, and keep the flag bits in alpha.
-// GBUF_GLINT adds the enchantment glint to the stored albedo, GBUF_DAMAGE multiplies the crack texture into it.
+// GBUF_GLINT adds the enchantment glint to the stored albedo. Without it (damaged block) the blend multiplies the crack texture into it.
 
 #ifdef STAGE_VERTEX
 

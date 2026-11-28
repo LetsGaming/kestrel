@@ -10,9 +10,6 @@ const DEFAULT_SEED = 1337;
 
 const BLUE_SIZE = 256;
 const BLUE_SIGMA = 1.5;
-const MOON_TILE = 128;
-const MOON_COLS = 4;
-const MOON_ROWS = 2;
 
 function parseArgs(argv) {
   const opts = { check: false, seed: DEFAULT_SEED };
@@ -191,91 +188,6 @@ function genBlueNoise(seed) {
   return encodePng(BLUE_SIZE, BLUE_SIZE, 3, rgb);
 }
 
-function genBlueNoiseRgba(seed) {
-  const rgba = new Uint8Array(BLUE_SIZE * BLUE_SIZE * 4);
-  for (let c = 0; c < 4; c++) {
-    const g = voidAndCluster(BLUE_SIZE, BLUE_SIGMA, subSeed(seed, 1 + c));
-    for (let i = 0; i < g.length; i++) rgba[4 * i + c] = g[i];
-  }
-  return encodePng(BLUE_SIZE, BLUE_SIZE, 4, rgba);
-}
-
-function smoothstep(a, b, x) {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-}
-
-function genMoonPhases(seed) {
-  const rng = makeRng(subSeed(seed, 200));
-  const lattice = 64;
-  const grid = new Float64Array(lattice * lattice);
-  for (let i = 0; i < grid.length; i++) grid[i] = rng();
-  const g = (a, b) => grid[(((b % lattice) + lattice) % lattice) * lattice + (((a % lattice) + lattice) % lattice)];
-  const vnoise = (x, y) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const fx = x - xi;
-    const fy = y - yi;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    const top = g(xi, yi) + (g(xi + 1, yi) - g(xi, yi)) * sx;
-    const bot = g(xi, yi + 1) + (g(xi + 1, yi + 1) - g(xi, yi + 1)) * sx;
-    return top + (bot - top) * sy;
-  };
-
-  const craters = [];
-  for (let i = 0; i < 48; i++) {
-    const a = rng() * Math.PI * 2;
-    const d = Math.sqrt(rng()) * 0.95;
-    craters.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.025 + 0.1 * rng() * rng() });
-  }
-
-  const albedo = (x, y) => {
-    let a = 0.62;
-    a += 0.22 * (vnoise(x * 2.2 + 8, y * 2.2 + 8) - 0.5);
-    a -= 0.2 * smoothstep(0.52, 0.72, vnoise(x * 1.3 + 31, y * 1.3 + 17));
-    a += 0.1 * (vnoise(x * 9 + 3, y * 9 + 5) - 0.5);
-    for (const c of craters) {
-      const d = Math.hypot(x - c.x, y - c.y) / c.r;
-      if (d < 1) a -= 0.16 * (1 - d * d);
-      else if (d < 1.25) a += 0.08 * (1 - (d - 1) / 0.25);
-    }
-    return Math.min(Math.max(a, 0), 1);
-  };
-
-  const w = MOON_TILE * MOON_COLS;
-  const h = MOON_TILE * MOON_ROWS;
-  const px = new Uint8Array(w * h * 4);
-  const earthshine = 0.035;
-  for (let k = 0; k < MOON_COLS * MOON_ROWS; k++) {
-    const ox = (k % MOON_COLS) * MOON_TILE;
-    const oy = Math.floor(k / MOON_COLS) * MOON_TILE;
-    const ang = (-k * Math.PI) / 4;
-    const lx = Math.sin(ang);
-    const lz = Math.cos(ang);
-    for (let j = 0; j < MOON_TILE; j++) {
-      for (let i = 0; i < MOON_TILE; i++) {
-        const x = ((i + 0.5) / MOON_TILE) * 2 - 1;
-        const y = ((j + 0.5) / MOON_TILE) * 2 - 1;
-        const r = Math.hypot(x, y);
-        const cover = Math.min(Math.max((1 - r) * (MOON_TILE / 2), 0), 1);
-        if (cover <= 0) continue;
-        const nz = Math.sqrt(Math.max(1 - r * r, 0));
-        const ndl = x * lx + nz * lz;
-        const lit = smoothstep(-0.04, 0.06, ndl) * (0.35 + 0.65 * Math.min(Math.max(ndl, 0) * 1.4, 1));
-        const a = albedo(x, y);
-        const v = Math.min(a * lit + earthshine * a, 1);
-        const o = ((oy + j) * w + ox + i) * 4;
-        px[o] = Math.round(v * 255);
-        px[o + 1] = Math.round(v * 0.975 * 255);
-        px[o + 2] = Math.round(v * 0.93 * 255);
-        px[o + 3] = Math.round(cover * 255);
-      }
-    }
-  }
-  return encodePng(w, h, 4, px);
-}
-
 function sha256(buf) {
   return createHash('sha256').update(buf).digest('hex');
 }
@@ -283,8 +195,6 @@ function sha256(buf) {
 function generateAll(seed) {
   const jobs = [
     ['blue_noise.png', genBlueNoise],
-    ['blue_noise_rgba.png', genBlueNoiseRgba],
-    ['moon_phases.png', genMoonPhases],
   ];
   return jobs.map(([name, fn]) => {
     const t0 = Date.now();

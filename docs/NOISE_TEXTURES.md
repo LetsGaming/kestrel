@@ -2,7 +2,7 @@
 
 This file describes the generated noise textures in `shaders/textures/`. It explains how to regenerate them and how Iris loads them, including 3D textures.
 
-`tools/gen_noise.mjs` generates the 2D textures. `tools/gen_cloud_noise.mjs` generates the 3D cloud noise. Both tools use their own PRNG and no third party data. The output is deterministic: the same seed gives the same bytes.
+`tools/gen_noise.mjs` generates the 2D blue noise texture. `tools/gen_cloud_noise.mjs` generates the 3D cloud noise. Both tools use their own PRNG and no third party data. The output is deterministic: the same seed gives the same bytes.
 
 ## Regenerate and verify
 
@@ -19,13 +19,9 @@ The default seed is 1337. Unknown flags throw an error. The default run takes ab
 | File | Format | Notes |
 | --- | --- | --- |
 | `blue_noise.png` | 256x256, 8 bit RGB, R=G=B | Void-and-cluster, sigma 1.5, toroidal, kernel truncated at 8 texels (5 sigma). The rank maps to `floor(rank * 256 / 65536)`. Every value 0..255 occurs exactly 256 times. |
-| `blue_noise_rgba.png` | 256x256, 8 bit RGBA | Four independent blue noise textures. Each has its own seed, and none equals `blue_noise.png`. Each is exactly flat. |
-| `moon_phases.png` | 512x256 RGBA, 4x2 atlas of 128x128 tiles | Straight (not premultiplied) alpha. Transparent black outside the disk. Antialiased rim. |
 | `cloud_shape.bin` | raw 64x64x64 RGBA8, 1048576 bytes | R: Perlin-Worley (Perlin fbm, 3 octaves, mixed with Worley). G, B, A: Worley at 4, 8 and 16 cells per axis (value `1 - F1`, stretched to 0..255). |
 | `cloud_detail.bin` | raw 32x32x32 RGBA8, 131072 bytes | R, G, B: Worley at 3, 6 and 12 cells. A: billow Perlin. Ignore A. It is not 255. |
 | `*.bin.mcmeta` | `{"texture":{"blur":true,"clamp":false}}` | Linear filter, repeat wrap (see below). |
-
-The moon tiles are in row major order. Tile 0 is at the top left. The order is: 0 full, 1 waning gibbous, 2 last quarter, 3 waning crescent, 4 new, 5 waxing crescent, 6 first quarter, 7 waxing gibbous. Waxing phases are lit on the right. Waning phases are lit on the left. The new moon tile keeps a very faint earthshine, so the disk stays visible.
 
 The cloud volume in `shaders/include/sky/clouds.glsl` reads the `.bin` files. Both files tile. Their lattices are periodic, and `tools/test/gen_cloud_noise.test.mjs` tests this. The layout is `((z * n + y) * n + x) * 4 + channel`. Index x changes fastest.
 
@@ -43,8 +39,7 @@ Repeat the `texture.<stage>.<sampler>` line for every stage that samples the tex
 
 ## Statistics (seed 1337)
 
-- Blue noise histogram: the minimum count is 256 and the maximum count is 256, so the histogram is exactly flat. All four RGBA channels are also flat. R=G=B in `blue_noise.png`.
-- RGBA channel cross correlation (6 pairs): between -0.0009 and 0.0107.
+- Blue noise histogram: the minimum count is 256 and the maximum count is 256, so the histogram is exactly flat. R=G=B in `blue_noise.png`.
 - Spectrum, DFT of four 64x64 crops, DC removed: the energy within frequency radius 6 is 0.024 percent of the total for blue noise. For white noise it is 2.86 percent. The absolute low-frequency energy ratio blue/white is 0.0086. This is about 21 dB lower.
 - Worley 3D tileability: the absolute difference between neighboring voxels (max / mean), at the wrapped edge and in the interior:
 
