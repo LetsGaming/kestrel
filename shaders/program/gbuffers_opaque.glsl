@@ -14,7 +14,7 @@
 #if defined(GBUF_TERRAIN) && DRIFT_SAND_SNOW > 0 && DIMENSION == 0
 #define GBUF_DRIFT 1
 #endif
-#if defined(GBUF_TERRAIN) && (EMITTER_GLOW > 0 || AO_QUALITY > 0 || FOLIAGE_WAVING > 0 || defined(GBUF_DRIFT))
+#if defined(GBUF_TERRAIN) && (EMITTER_GLOW > 0 || AO_QUALITY > 0 || FOLIAGE_SSS > 0 || FOLIAGE_WAVING > 0 || defined(GBUF_DRIFT))
 #define GBUF_MC_ID 1
 #endif
 #if defined(GBUF_TERRAIN) && FOLIAGE_WAVING > 0
@@ -257,7 +257,7 @@ void main() {
     flags |= block_emitter_flags(int(v_emit_id + 0.5), tex.rgb);
   }
 #endif
-#if defined(GBUF_MC_ID) && AO_QUALITY > 0
+#if defined(GBUF_MC_ID) && (AO_QUALITY > 0 || FOLIAGE_SSS > 0)
   int emit_id = int(v_emit_id + 0.5);
   if (emit_id >= BLOCK_ID_FOLIAGE_MIN && emit_id <= BLOCK_ID_FOLIAGE_MAX) {
     flags |= GB_FLAG_FOLIAGE;

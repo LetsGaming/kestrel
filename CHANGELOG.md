@@ -59,6 +59,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Fast, Balanced and the other presets without corner shading light leaves again: shaded trees no longer turn near black. Glowing Leaves had no effect there since corner shading was switched off. It costs about 0.1 ms in dense forest.
 - Quality preset: the straight vertical seam in the clouds is gone. It costs about 0.2 ms.
 - Redstone blocks and powered redstone wire now give a red glow under open sky as well as indoors, and the glow is stronger. It shows clearly at night and indoors and only faintly by day.
 - Sunlit snow, quartz and other white blocks no longer turn into flat white in daylight. Very bright areas are now compressed gently.
