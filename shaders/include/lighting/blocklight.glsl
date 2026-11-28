@@ -89,6 +89,19 @@ float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {
   lvl = lsum / max(wsum, 0.0001);
   return clamp(asum * 3.0, 0.0, 1.0) * fade;
 }
+#if COLORED_LIGHT_REDSTONE_WIRE == 1
+// One lookup of the cell in front of the surface: true when any emitter reaches it. Redstone blocks and wire give no
+// vanilla block light, so open ground has no other sign of them.
+bool lf_near(vec3 rel, vec3 n) {
+  vec3 cam = floor(cameraPosition);
+  ivec3 c = ivec3(floor(rel + (cameraPosition - cam) + n * 0.55)) + ivec3(cam);
+  ivec3 w = c - (ivec3(cam) - LF_HALF);
+  if (any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE))) {
+    return false;
+  }
+  return texelFetch(lightfieldTex, c & LF_MASK, 0).a > 0.02;
+}
+#endif
 vec4 lf_debug_raw(vec3 rel, vec3 n) {
   vec3 cam = floor(cameraPosition);
   vec3 p = rel + (cameraPosition - cam) + n * 0.55;
@@ -136,8 +149,8 @@ vec3 block_light(float lm_block, float lm_sky, vec3 n_world, vec3 rel, int flags
   float lm_eff = lm_block;
 #ifdef LF_SAMPLE
 #if COLORED_LIGHT_REDSTONE_WIRE == 1
-  // Redstone wire lights the field but not the vanilla lightmap, so dark places must read the field too.
-  if ((flags & GB_FLAG_LOD) == 0 && (lm_block > 0.02 || lm_sky < LF_DARK_SKY)) {
+  // Redstone wire and blocks light the field but not the vanilla lightmap, so places near an emitter must read it too.
+  if ((flags & GB_FLAG_LOD) == 0 && (lm_block > 0.02 || lm_sky < LF_DARK_SKY || lf_near(rel, n_world))) {
 #else
   if ((flags & GB_FLAG_LOD) == 0 && lm_block > 0.02) {
 #endif

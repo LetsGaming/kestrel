@@ -47,7 +47,7 @@ Each vertex of the shadow pass computes its block center. It writes one byte int
 - **Intensity.** The warm curve is `1.6 * lm^2.4 * LIGHT_BLOCK_INTENSITY`, with `lm = level / 15` straight from the vertex light. The colored curve is `2.2 * l^3.6 * LIGHT_BLOCK_INTENSITY`, where `l = max(lm, field level)`. The pixel gets `mix(warm, colored, w)`.
 - **Level boost.** The compute pass adds a boost to the table level of an emitter. The boost is 3 levels for table levels of 8 or more. Below level 8 it grows to 4.5 levels at level 7: `3 + 1.5 * clamp((level - 3) / 4, 0, 1)`. The boost keeps weak colored lights (redstone torch, candles, magma, weak copper bulbs) visible against the steep colored curve. Levels of 15 stay at 15.
 - **Hue.** The shader uses 8 `texelFetch` calls with manual trilinear weights and torus wrap. It samples at `rel + n * 0.55`. The normal offset keeps the sample in the air voxel in front of a wall. The field level weights the hue, so empty or opaque voxels do not pull the color to black. The blend weight is `w = clamp(3 * weighted level sum, 0, 1) * fade`.
-- **Where the field is read.** A pixel reads the field when its vanilla block light is above 0.02. With `COLORED_LIGHT_REDSTONE_WIRE` on, pixels with sky light below 0.5 read it too, because powered wire gives no vanilla light.
+- **Where the field is read.** A pixel reads the field when its vanilla block light is above 0.02. With `COLORED_LIGHT_REDSTONE_WIRE` on, pixels with sky light below 0.5 read it too, and so does any pixel whose own cell in the field holds light (`lf_near`, one `texelFetch`). Redstone blocks and wire give no vanilla light, so without this they would show nothing under open sky.
 - **Tint.** `mix(white, hue, COLORED_LIGHT_SATURATION)`. The default saturation is 1.0. The tint is scaled so that its luminance moves toward the luminance of the warm default light: the scale factor is clamped to 0.7 to 1.4 and applied at 35 percent. Colors change hue, not brightness.
 - **Distance fade.** `t = clamp((|p| / COLORED_LIGHT_DISTANCE - 0.6) / 0.4, 0, 1)`, where `p` is the sample position relative to the camera. `fade = 1 - smoothstep(t)`. The color fades to the warm default between 60 and 100 percent of the distance, so the edge is not visible.
 - **Warm default (no field).** The shader uses the warm default in these cases:
@@ -99,9 +99,9 @@ The compute pass normalizes each color by its largest channel. The levels are va
 | 35 | lit redstone ore, lit deepslate redstone ore | 1.00 0.26 0.14 | 9 |
 | 36 | copper torch, copper wall torch | 0.97 0.74 0.38 | 14 |
 | 37 to 40 | copper lantern (unoxidized, exposed, weathered, oxidized, waxed too) | same tints as the copper bulbs | 15 |
-| 41 | redstone block (a pack effect, vanilla gives no light) | 1.00 0.22 0.12 | 8 |
-| 42 | powered redstone wire, power 8 to 15 | 1.00 0.10 0.05 | 6 |
-| 43 | powered redstone wire, power 1 to 7 | 1.00 0.10 0.05 | 4 |
+| 41 | redstone block (a pack effect, vanilla gives no light) | 1.00 0.07 0.04 | 11 |
+| 42 | powered redstone wire, power 8 to 15 | 1.00 0.10 0.05 | 9 |
+| 43 | powered redstone wire, power 1 to 7 | 1.00 0.10 0.05 | 6 |
 
 The levels are the table levels before the boost. The copper tints stay close to the warm default and only lean a little toward the stage hue (warm orange, amber, light gold, pale gold), so every stage still reads as a warm light and the stages differ only slightly. Vanilla redstone wire gives no light, so the wire glow is a pack effect only.
 
@@ -142,6 +142,6 @@ In `shaders.properties`, `iris.features.required` is inside `#ifdef COLORED_LIGH
 
 - The flood fill compute pass runs at half rate by default.
 - The voxelization stores run inside the shadow pass. Every vertex of an emitter block stores one byte. Powered redstone wire adds stores for every powered wire block in range, about as many as a torch per block.
-- With redstone wire glow on, dark pixels (sky light below 0.5) also read the field.
+- With redstone wire glow on, dark pixels (sky light below 0.5) also read the field, and every other pixel without vanilla block light makes one lookup to find whether an emitter reaches it.
 - The deferred lighting pass pays 8 `texelFetch` calls plus ALU work on every lit pixel.
 - When you turn colored light off, the fetches, the stores and the compute work stop.
