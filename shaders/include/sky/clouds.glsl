@@ -217,7 +217,7 @@ const int CLOUD_LIGHT_EVERY = 2;
 const float CLOUD_COV_LOD_FP = 18.0;
 const int CLOUD_SHORT_TAPS = 0;
 const float CLOUD_STEP_JITTER = 0.3;
-const float CLOUD_CLEAR_SKIP = 3.0;
+const float CLOUD_CLEAR_SKIP = 2.0;
 #else
 // Fast tier (CLOUD_QUALITY 1): one ray per 4 by 4 screen pixels (CLOUD_BUF_DIV above and the size of colortex9 in
 // shaders.properties). Edit this block to move along the speed and quality balance. Cov lod fp is the footprint in blocks
