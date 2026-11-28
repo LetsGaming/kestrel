@@ -297,7 +297,7 @@ void moon_basis(vec3 m, out vec3 u, out vec3 v) {
 
 // Moon surface albedo in disc plane coordinates q (unit radius). Highlands with fine grain, dark maria from a smooth
 // low frequency mask, and craters from a jittered grid with a dark floor and a bright rim. Computed in float for the
-// few hundred pixels of the disc only; the pack does not bind textures/moon_phases.png.
+// few hundred pixels of the disc only.
 float moon_hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);

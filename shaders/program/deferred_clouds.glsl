@@ -26,7 +26,7 @@ int cloud_frame_index() {
 
 layout(location = 0) out vec4 out_cloud;
 
-#if CLOUD_DENOISE && defined(CLOUD_BUFFERED)
+#ifdef CLOUD_BUFFERED
 uniform sampler2D colortex9;
 
 // Blends the history of colortex9 (kept between frames, read in the same pass that writes it) into the new sample. The
@@ -102,9 +102,7 @@ void main() {
     vec3 sky = fog_sky(sky_radiance(dir), dir);
     cl = cloud_layer(dir, sky);
   }
-#if CLOUD_DENOISE
   cl = cloud_accumulate(dir, vec4(hdr_safe(cl.rgb), cl.a), tcloud, tmid);
-#endif
 #endif
   out_cloud = vec4(hdr_safe(cl.rgb), cl.a);
 }

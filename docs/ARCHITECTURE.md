@@ -96,9 +96,8 @@ Other facts:
 
 `include/noise.glsl` holds these functions:
 
-- `ign(ivec2 px, int frame)`
 - `blue(ivec2 px, int frame)`: fragment stage only. It reads the blue noise texture with a golden ratio offset for each frame. When `NOISE_BLUE_TEXTURE` is off, it uses a hash.
-- `hash12`, `hash13` and `hash_u`
+- `hash12` and `hash_u`
 
 ### Lighting
 
@@ -132,12 +131,12 @@ The flags are in the alpha byte of colortex2. The byte has 8 bits. `encode_gbuff
 | 2 | 4 | `GB_FLAG_EMISSIVE` | used (emissive blocks, entities, labPBR emission) | yes |
 | 3 | 8 | `GB_FLAG_FOLIAGE` | used (block ids 101 to 113, set in `gbuffers_opaque.glsl`, read by AO, leaf light, shadow) | yes |
 | 4 | 16 | `GB_FLAG_LOD` | used (Voxy and other LOD pixels) | yes |
-| 5 | 32 | `GB_FLAG_TRANSLUCENT_BEHIND` | free: defined, never read and never written | no |
+| 5 | 32 | none | free | no |
 | 6 | 64 | `GB_FLAG_METAL` | used (labPBR metal, `COMPAT_LABPBR` only) | yes |
 | 7 | 128 | `GB_FLAG_EMITTER` | used (strong emitter classes, HDR boost in `surface.glsl`) | yes |
 | 8 | 256 | `GB_FLAG_NO_SHADOW` | shader local, ORed in before `light_surface`; the `& 255` drops it | no |
 
-Seven of the eight stored bits are in use. Bit 5 is free. You can reuse its define.
+Seven of the eight stored bits are in use. Bit 5 is free.
 
 With `COMPAT_LABPBR`, colortex1 stores the lightmap with 6 bits per channel. This makes room for 4 bits of material. Colortex1 has no free bits in that case.
 

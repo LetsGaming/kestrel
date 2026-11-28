@@ -11,7 +11,6 @@
 #define BLOCK_ID_FOLIAGE_MIN 101
 #define BLOCK_ID_FOLIAGE_MAX 113
 #define GB_FLAG_LOD 16
-#define GB_FLAG_TRANSLUCENT_BEHIND 32
 #define GB_FLAG_METAL 64
 #define GB_FLAG_EMITTER 128
 // Shader local, never stored: light_surface skips the shadow map and cloud shadow lookups (the water body at REFLECTIONS below 2).

@@ -31,10 +31,6 @@ void main() {
     return;
   }
 
-#ifdef LF_TEST
-  imageStore(lightfield, idx, vec4(float(w.x & 15) / 15.0, float(w.z & 15) / 15.0, float(w.y & 15) / 15.0, 1.0));
-  return;
-#endif
   uint code = imageLoad(lightvoxel, idx).r;
   if (code == LF_VOXEL_OPAQUE) {
     imageStore(lightfield, idx, vec4(0.0));

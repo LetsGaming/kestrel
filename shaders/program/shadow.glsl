@@ -55,11 +55,6 @@ void lf_voxelize(vec3 rel) {
   if (id >= 1 && id <= LF_VOXEL_MAX) {
     code = uint(id);
   }
-#ifdef LF_GENERIC_EMITTERS
-  else if (at_midBlock.w > 1.5 && at_midBlock.w < 15.5) {
-    code = LF_VOXEL_GENERIC + uint(at_midBlock.w + 0.5);
-  }
-#endif
 #ifdef LF_SOLID_WRITE
   else {
     vec3 d = rel - center;

@@ -15,16 +15,6 @@ float hash12(ivec2 p) {
   return float(h >> 8) * (1.0 / 16777216.0);
 }
 
-float hash13(ivec3 p) {
-  uint h = hash_u(uint(p.x) * 1973u ^ hash_u(uint(p.y) * 9277u ^ hash_u(uint(p.z) + 26699u)));
-  return float(h >> 8) * (1.0 / 16777216.0);
-}
-
-float ign(ivec2 px, int frame) {
-  vec2 p = vec2(px) + 5.588238 * float(frame % 64);
-  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
-
 #ifdef STAGE_FRAGMENT
 float blue(ivec2 px, int frame) {
   float b = texelFetch(noisetex, px & ivec2(255), 0).r;
