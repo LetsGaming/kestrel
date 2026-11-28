@@ -146,8 +146,6 @@ All of these options are on the Underwater page. They change nothing above water
 - **Dancing Sunlight** (default on). Moving patches of sunlight on the bottom. They show only by day and only while you are under water.
 - **Sunlight Strength** (default Soft). How strongly the patches brighten and darken the bottom.
 
-Five more underwater options have no button. They work from the options file: UNDERWATER_CONSISTENT, UNDERWATER_WINDOW_FILTER, UNDERWATER_DEPTH_TINT, UNDERWATER_FOG_MODEL and UNDERWATER_MAP_SMOOTH.
-
 ## Litematica
 
 - Without an addon, the see-through ghost block mode of Litematica stays invisible. A shader pack cannot fix this. Keep **Litematica Support** on in this case.

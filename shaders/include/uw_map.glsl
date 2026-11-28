@@ -32,12 +32,6 @@ vec3 uw_map_dir(vec2 uv) {
 uniform sampler2D colortex14;
 uniform sampler2D colortex15;
 
-ivec2 uw_map_px(vec3 d) {
-  ivec2 hs = textureSize(colortex14, 0);
-  vec2 uv = uw_map_uv(d);
-  return ivec2(min(int(uv.x * float(hs.x)), hs.x - 1) , min(int(uv.y * float(hs.y)), hs.y - 1));
-}
-
 // Bilinear sample with the azimuth wrapped. Returns the color times the confidence in rgb and the confidence in a, so
 // texels without data do not darken the average.
 vec4 uw_map_bilinear(vec2 uv) {
@@ -45,9 +39,6 @@ vec4 uw_map_bilinear(vec2 uv) {
   vec2 pf = uv * vec2(hs) - 0.5;
   ivec2 b0 = ivec2(floor(pf));
   vec2 f = pf - vec2(b0);
-#if !UNDERWATER_MAP_SMOOTH
-  f = f * f * (3.0 - 2.0 * f);
-#endif
   int x0 = (b0.x % hs.x + hs.x) % hs.x;
   int x1 = (x0 + 1) % hs.x;
   int y0 = clamp(b0.y, 0, hs.y - 1);

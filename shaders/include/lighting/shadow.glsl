@@ -72,13 +72,7 @@ const float shadowIntervalSize = 2.0;
 
 // Radial distortion k: r' = r / (r * (1 - k) + k) on the shadow clip xy. Texel density relative to the
 // undistorted map is 1/k at the center and k at the rim (r = 1 is the shadow distance).
-#if SHADOW_DISTORT_K == 40
-#define SHADOW_DISTORT 0.40
-#elif SHADOW_DISTORT_K == 50
-#define SHADOW_DISTORT 0.50
-#else
 #define SHADOW_DISTORT 0.30
-#endif
 #define SHADOW_DIST_F float(SHADOW_DISTANCE)
 #define SHADOW_FADE_A (float(SHADOW_FADE_START) * 0.01)
 #define SHADOW_FADE_B min(0.98, max(1.0 - 16.0 / SHADOW_DIST_F, SHADOW_FADE_A + 0.15))

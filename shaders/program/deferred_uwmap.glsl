@@ -22,13 +22,8 @@ layout(location = 1) out vec4 out_depth;
 // (eight taps over the texel footprint, so a texel does not flicker with single pixels) and keeps its history elsewhere.
 // The history is read along the direction that showed the same point from the previous eye position (one fixed point
 // step with the stored depth). The map is cleared whenever the eye is not under water or jumped.
-#if UNDERWATER_MAP_SMOOTH
 #define UW_EDGE_FADE 0.13
 #define UW_FILL_RATE 0.12
-#else
-#define UW_EDGE_FADE 0.05
-#define UW_FILL_RATE 1.0
-#endif
 
 void main() {
 #ifdef UWMAP_ACTIVE
@@ -47,18 +42,9 @@ void main() {
   if (h.a > 0.001) {
     float len = d.y < -0.02 ? clamp(hd / -d.y, 0.5, 160.0) : 160.0;
     vec3 dn = normalize(d * len + dlt);
-    ivec2 q = uw_map_px(dn);
-#if UNDERWATER_MAP_SMOOTH
     vec4 hb = uw_map_bilinear(uw_map_uv(dn));
     h = vec4(hb.rgb / max(hb.a, 0.0001), hb.a);
-#else
-    h = texelFetch(colortex14, q, 0);
-#endif
-#if UW_FILT && UNDERWATER_MAP_SMOOTH
     hd = uw_map_dc(uw_map_uv(dn)).x;
-#else
-    hd = texelFetch(colortex15, q, 0).r;
-#endif
     h.a *= 1.0 - 0.04 * smoothstep(0.02, 0.4, spd);
   }
 

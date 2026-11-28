@@ -39,13 +39,7 @@ vec3 water_surface_extinction() {
 #define UW_NIGHT_SPAN 0.85
 #endif
 
-// UNDERWATER_FOG_MODEL 1 multiplies the extinction by 1.8 at every VIS value, so VIS 0, 1 and 2 give 1.8, 0.9 and 0.59
-// times the water extinction. The mirror, the window and the fog all read this one function.
-#if UNDERWATER_FOG_MODEL == 1
-vec3 uw_extinction() {
-  return water_extinction() * (UW_EXT_SCALE * 1.8);
-}
-#else
+// The mirror, the window and the fog all read this one function.
 vec3 uw_extinction() {
 #if UNDERWATER_VIS == 0
   return water_extinction();
@@ -53,15 +47,10 @@ vec3 uw_extinction() {
   return water_extinction() * UW_EXT_SCALE;
 #endif
 }
-#endif
 
-// Extinction for the extra path of the mirror. UNDERWATER_CONSISTENT 1 uses the same extinction as the fog, 0 the full strength one.
+// Extinction for the extra path of the mirror, the same as the fog.
 vec3 uw_path_extinction() {
-#if UNDERWATER_CONSISTENT
   return uw_extinction();
-#else
-  return water_extinction();
-#endif
 }
 
 vec3 water_transmittance(float path) {
@@ -77,18 +66,9 @@ float water_trans_scalar(vec3 t) {
 // offset caps the slope at three times it, so normals and refraction share one amplitude.
 #define WATER_SLOPE_BASE 0.11
 
-// Blue-green light that water scatters into the view. With UNDERWATER_FOG_MODEL 1 it is twice as bright and always
-// follows the absorption to the eye depth (the depth tint, so UNDERWATER_DEPTH_TINT adds nothing on top of it).
-
+// Blue-green light that water scatters into the view.
 vec3 uw_scatter() {
-  vec3 s = vec3(0.015, 0.085, 0.115) * (UW_NIGHT_FLOOR + UW_NIGHT_SPAN * day_factor());
-#if UNDERWATER_FOG_MODEL == 1
-  s *= 2.0;
-#endif
-#if (UNDERWATER_DEPTH_TINT || UNDERWATER_FOG_MODEL == 1) && !defined(LOD_PATH)
-  s *= exp(-uw_extinction() * ((1.0 - uwSky) * 9.0));
-#endif
-  return s;
+  return vec3(0.015, 0.085, 0.115) * (UW_NIGHT_FLOOR + UW_NIGHT_SPAN * day_factor());
 }
 
 vec3 fog_color_at(vec3 dir) {
@@ -248,11 +228,7 @@ vec3 fog_apply(vec3 color, vec3 pos, vec3 dir) {
   if (isEyeInWater == 1) {
     vec3 ext = uw_extinction();
     vec3 t = exp(-ext * dist);
-#if UNDERWATER_FOG_MODEL == 1
-    return color * t + uw_scatter() * (1.0 - t);
-#else
     return color * t * exp(-ext * UW_EXT_FIXED) + uw_scatter() * (1.0 - t.g);
-#endif
   }
 #if DIMENSION == -1
   return nether_fog(color, dist, dir);

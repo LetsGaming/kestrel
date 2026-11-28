@@ -29,7 +29,7 @@ vec3 tonemap_shoulder(vec3 c) {
   return c;
 }
 
-// Extended Reinhard with white point 4, a smoothstep blend for the toe, and highlight desaturation (GRADE_CURVE 0).
+// Extended Reinhard with white point 4, a smoothstep blend for the toe, and highlight desaturation.
 vec3 tonemap_film(vec3 c) {
   c = max(c, vec3(0.0));
   float l = luma(c);
@@ -42,35 +42,8 @@ vec3 tonemap_film(vec3 c) {
   return mix(y, vec3(luma(y)), d);
 }
 
-// Per channel film curve: 0.18 in gives about 0.20 out, white at 16, per channel highlight desaturation (GRADE_CURVE 1).
-vec3 tonemap_curve(vec3 c) {
-  vec3 xa = pow(max(c, vec3(0.0)), vec3(1.45));
-  return xa / (pow(xa, vec3(0.97)) * 1.121794 + 0.315454);
-}
-
-vec3 tonemap_soften(vec3 c) {
-  float l = luma(c);
-  if (l > 2.0) {
-    c *= (2.0 + (l - 2.0) * 0.5) / l;
-  }
-  return c;
-}
-
-vec3 tonemap_film_candidate(vec3 c) {
-  c = tonemap_soften(max(c, vec3(0.0)));
-  float l = luma(c);
-  c = mix(c, vec3(l), smoothstep(1.0, 4.0, l) * GRADE_DESAT);
-  vec3 y = tonemap_curve(c);
-  float toe = (1.0 - grade_toe_amount()) * (1.0 - smoothstep(0.0, 0.1, l));
-  return mix(y, c, toe);
-}
-
 vec3 tonemap_apply(vec3 c) {
-#if GRADE_CURVE == 1
-  return saturate(tonemap_film_candidate(c));
-#else
   return tonemap_film(c);
-#endif
 }
 
 // Soft cap on the chroma of bright, strongly saturated colors (cherry leaves). Works on tonemapped linear color and

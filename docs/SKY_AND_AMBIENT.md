@@ -120,4 +120,4 @@ Water reflects `sky_radiance` (mirrored above the horizon) and a one octave vers
 
 ## Uniforms
 
-`sky.glsl` declares `moonPhase` (int) behind `#ifndef LOD_PATH`. `moonPhase` is in the `uniforms` list of `shaders/program/voxy.json` and `shaders_forward/program/voxy.json`. If `uniforms.glsl` ever declares `moonPhase`, remove the declaration from `sky.glsl`.
+`sky.glsl` declares `moonPhase` (int) behind `#ifndef LOD_PATH`. `moonPhase` is in the `uniforms` list of `shaders/program/voxy.json`. If `uniforms.glsl` ever declares `moonPhase`, remove the declaration from `sky.glsl`.

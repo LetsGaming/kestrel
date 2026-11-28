@@ -201,23 +201,19 @@ void main() {
     float a;
     float sky_w;
     // Toward the LOD range the body model of the LOD water takes over (see voxy_translucent.glsl) so no border shows.
-#if WATER_HANDOVER_SOFT
     // The loaded chunks end near far: over the last 48 to 20 blocks the chunk water takes the LOD water model, so nothing
     // changes where the Voxy water begins.
     water_edge_k = smoothstep(far - 48.0, far - 20.0, dist);
-#endif
     float lod_k = water_lod_k_eff(dist);
     thick = mix(thick, water_lod_thick(dir, v_rel.xz + cameraPosition.xz), lod_k);
     float shore_k = mix(smoothstep(0.0, 0.4, thick), 1.0, lod_k);
     vec2 w_lm = v_lm;
     int w_flags = 0;
-#if WATER_HANDOVER_SOFT
     // The LOD water takes sky light 1.0 and the LOD light model; the chunk water joins it over the same range.
     w_lm.y = mix(v_lm.y, 1.0, lod_k);
     if (lod_k > 0.999) {
       w_flags = GB_FLAG_LOD;
     }
-#endif
     vec3 c = water_shade(nw, n, v_rel, dir, thick, shore_k, v_color.rgb, w_lm, w_flags,
                          water_rough_floor(dist, dir.y) + 2.0 * far_lost, a, sky_w);
     c = water_far_grade(c, lod_k);
