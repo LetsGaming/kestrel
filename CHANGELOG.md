@@ -59,11 +59,11 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
-- Fast, Balanced and the other presets without corner shading light leaves again: shaded trees no longer turn near black. Glowing Leaves had no effect there since corner shading was switched off. It costs about 0.1 ms in dense forest.
+- Presets without corner shading now light leaves: shaded trees no longer turn near black. In Fast and Balanced, Glowing Leaves had no effect since corner shading was switched off, and Low-end PC never had it. It costs about 0.1 ms in dense forest at Balanced.
 - Quality preset: the straight vertical seam in the clouds is gone. It costs about 0.2 ms.
 - Redstone blocks and powered redstone wire now give a red glow under open sky as well as indoors, and the glow is stronger. It shows clearly at night and indoors and only faintly by day.
 - Sunlit snow, quartz and other white blocks no longer turn into flat white in daylight. Very bright areas are now compressed gently.
-- The Iris Max Shadow Render Distance slider is no longer locked. At its default of 32 chunks, Balanced takes about 0.2 ms more; lower the slider to get that back.
+- The Iris Max Shadow Render Distance slider is no longer locked. At its default of 32 chunks, Balanced takes about 0.5 ms more; lower the slider to get that back.
 - Balanced preset: a straight vertical seam no longer appears in the clouds. It costs about 0.1 ms.
 - Nether Atmosphere at its highest level: the haze no longer drifts a few pixels down and to the left.
 - Quality preset: clouds are sharp again. A buffer size rounding error smeared them upward, most at the top of the screen.
