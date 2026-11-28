@@ -78,7 +78,7 @@ A preset sets every option except Calm Underwater. Calm Underwater is an accessi
 
 | Feature | Low-end PC | Fast | Balanced | Quality | Ultra |
 |---|---|---|---|---|---|
-| Frame time at 1440p | 3.34 ms | 3.34 ms | 4.82 ms | 7.52 ms | 15.91 ms |
+| Frame time at 1440p | 3.12 ms | 3.34 ms | 5.12 ms | 7.52 ms | 15.91 ms |
 | Clouds | Flat | Flat | Fast 3D | Detailed 3D | Ultra 3D |
 | Cloud shadows | Off | Off | Simple | Detailed | Detailed |
 | Changing clouds | Off | Off | Slow | Slow | Slow |
@@ -109,9 +109,9 @@ Frame times at 2560x1440 on an AMD RX 9060 XT (one scene, mean of repeated runs)
 
 | Preset | Frame time | Average FPS |
 |---|---|---|
-| Low-end PC | 3.34 ms | 300 |
+| Low-end PC | 3.12 ms | 321 |
 | Fast | 3.34 ms | 299 |
-| Balanced (recommended) | 4.82 ms | 207 |
+| Balanced (recommended) | 5.12 ms | 195 |
 | Quality | 7.52 ms | 133 |
 | Ultra | 15.91 ms | 63 |
 

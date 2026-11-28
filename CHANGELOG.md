@@ -63,7 +63,7 @@
 - Quality preset: the straight vertical seam in the clouds is gone. It costs about 0.2 ms.
 - Redstone blocks and powered redstone wire now give a red glow under open sky as well as indoors, and the glow is stronger. It shows clearly at night and indoors and only faintly by day.
 - Sunlit snow, quartz and other white blocks no longer turn into flat white in daylight. Very bright areas are now compressed gently.
-- The Iris Max Shadow Render Distance slider is no longer locked. At its default of 32 chunks, Balanced takes about 0.5 ms more; lower the slider to get that back.
+- The Iris Max Shadow Render Distance slider is no longer locked. At its default of 32 chunks, Balanced takes about 0.2 ms more than at 8 chunks, its own shadow distance; lower the slider to get that back.
 - Balanced preset: a straight vertical seam no longer appears in the clouds. It costs about 0.1 ms.
 - Nether Atmosphere at its highest level: the haze no longer drifts a few pixels down and to the left.
 - Quality preset: clouds are sharp again. A buffer size rounding error smeared them upward, most at the top of the screen.
