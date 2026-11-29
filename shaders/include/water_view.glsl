@@ -155,6 +155,10 @@ const float UW_COMB_FLOOR_MIN = 0.12;
 const vec3 UW_COMB_TINT_IN = vec3(0.60, 0.90, 1.00);
 const vec3 UW_COMB_TINT_OUT = vec3(0.36, 0.66, 0.86);
 const float UW_COMB_HALO_POWER = 10.0;
+// The sky fades into the water colour as the wet path to the surface grows, so the surface does not read as a distant sky.
+const float UW_COMB_VEIL_MAX = 0.85;
+const float UW_COMB_VEIL_START = 1.5;
+const float UW_COMB_VEIL_DENSITY = 0.09;
 const float UW_COMB_SLOPE_MAX = 0.4;
 // Largest height of the wave field below (sum of slope amplitude over wave number, e = 1 at every crest).
 const float UW_COMB_H_MAX = 0.207;
@@ -300,6 +304,7 @@ vec3 uw_combined_apply(vec3 sky, vec3 dir, vec3 nw, vec2 wg, float wh, float pat
   float halo = pow(max(dot(dir, sd), 0.0), UW_COMB_HALO_POWER) * smoothstep(0.05, 0.3, sd.y) * (1.0 - rainStrength);
   col += vec3(0.10, 0.20, 0.18) * (halo * UW_COMB_HALO * exp(-h / 8.0));
   col = col * exp(-0.055 * h) + uw_scatter() * (0.5 * (1.0 - exp(-0.15 * h)));
+  col = mix(col, uw_ambient(-0.3, h), UW_COMB_VEIL_MAX * (1.0 - exp(-max(p - UW_COMB_VEIL_START, 0.0) * UW_COMB_VEIL_DENSITY)));
 #if UW_CALM
   return uw_calm_cap(col);
 #else
