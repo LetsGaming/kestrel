@@ -88,7 +88,7 @@ Frame order: shadow, shadowcomp, prepare, opaque gbuffers, deferred, translucent
 | `composite1`, `composite2` | all | `composite_bloom.glsl` (`BLOOM_PASS 1`, `2`) | always | colortex6, 7 |
 | `composite3` | all | `composite_bloom.glsl` (`BLOOM_PASS 3`) | `BLOOM_QUALITY == 2` | colortex8 |
 | `composite4` | all | `composite_grade.glsl` | always | colortex2 (display encoded, dithered) |
-| `composite5` | all | `composite_taa.glsl` | always | colortex5, 3, image `exposurestate` |
+| `composite5` | all | `composite_taa.glsl` | `EDGE_SMOOTHING > 0` or `EXPOSURE_MODE 1` | colortex5, 3, image `exposurestate` |
 | `final` | all | `final.glsl` | always | screen |
 
 The program switches are the `program.<dim>/<name>.enabled = false` lines in `shaders.properties`. `composite4` and `composite5` are `#version 430` in all dimensions. See POST.md for the post passes.
