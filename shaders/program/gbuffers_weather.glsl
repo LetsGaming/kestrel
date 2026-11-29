@@ -5,8 +5,14 @@
 #include "/include/color.glsl"
 #include "/include/noise.glsl"
 #include "/include/sky/cloud_wind.glsl"
+#if !TAA_ENABLED && defined(STAGE_FRAGMENT)
+#define frameCounter 0
+#endif
+#include "/include/sky/fog.glsl"
 
 #ifdef STAGE_VERTEX
+
+#include "/include/lighting/ambient.glsl"
 
 in vec3 vaPosition;
 in vec4 vaColor;
@@ -14,10 +20,14 @@ in vec2 vaUV0;
 in ivec2 vaUV2;
 
 out vec2 v_uv;
-out vec2 v_lm;
 out vec4 v_color;
 out vec3 v_rel;
 out vec2 v_key;
+// Light and haze are smooth over the 15 blocks where weather shows, so they are computed once per vertex. The haze is
+// affine in the colour: haze(c) = v_haze_add + c * v_haze_mul.
+out vec3 v_light;
+out vec3 v_haze_mul;
+out vec3 v_haze_add;
 
 // Streaks lean along the cloud drift (sky/cloud_wind.glsl). Clouds move against it, so a drop higher up sits upwind of
 // the drop below it.
@@ -33,26 +43,27 @@ void main() {
   gl_Position = projectionMatrix * (gbufferModelView * vec4(rel, 1.0));
   gl_Position.xy += taa_jitter_ndc() * gl_Position.w;
   v_uv = vaUV0;
-  v_lm = clamp(vec2(vaUV2) / 240.0, 0.0, 1.0);
+  vec2 lm = clamp(vec2(vaUV2) / 240.0, 0.0, 1.0);
   v_color = vaColor;
   v_rel = rel;
+  v_light = sky_ambient(vec3(0.0, 1.0, 0.0), lm.y) * 1.6 + vec3(1.0, 0.62, 0.32) * (0.5 * lm.x * lm.x * lm.x);
+  float dist = length(rel);
+  vec3 dir = rel / max(dist, 0.0001);
+  v_haze_add = fog_world(vec3(0.0), dist, dir);
+  v_haze_mul = fog_world(vec3(1.0), dist, dir) - v_haze_add;
 }
 
 #else
 
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
-#include "/include/lighting/ambient.glsl"
-#include "/include/sky/fog.glsl"
-
 uniform sampler2D gtexture;
 
 in vec2 v_uv;
-in vec2 v_lm;
 in vec4 v_color;
 in vec3 v_rel;
 in vec2 v_key;
+in vec3 v_light;
+in vec3 v_haze_mul;
+in vec3 v_haze_add;
 
 layout(location = 0) out vec4 out_c3;
 
@@ -79,11 +90,8 @@ void main() {
   if (alpha < 0.004) {
     discard;
   }
-  vec3 dir = v_rel / max(dist, 0.0001);
-  vec3 amb = sky_ambient(vec3(0.0, 1.0, 0.0), v_lm.y) * 1.6;
-  vec3 blk = vec3(1.0, 0.62, 0.32) * (0.5 * v_lm.x * v_lm.x * v_lm.x);
-  vec3 lit = srgb_to_linear(tex.rgb * v_color.rgb) * (amb + blk);
-  lit = fog_apply(lit, v_rel, dir);
+  vec3 lit = srgb_to_linear(tex.rgb * v_color.rgb) * v_light;
+  lit = effect_fog(v_haze_add + lit * v_haze_mul, dist);
   out_c3 = vec4(hdr_safe(lit * alpha), alpha);
 }
 
