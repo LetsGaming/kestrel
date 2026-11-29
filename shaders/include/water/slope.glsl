@@ -90,7 +90,7 @@ vec2 water_slope_range(vec2 wp, float t, float fp, float dist, int i0, int i1) {
   }
   vec2 acc = vec2(0.0);
   for (int i = 0; i < 2; i++) {
-    acc += (i == 0 ? 1.0 - k : k) * water_slope_range_t(wp, i == 0 ? t + 3600.0 : t, fp, dist, i0, i1);
+    acc += wrap_weight(k, i) * water_slope_range_t(wp, wrap_time(t, i), fp, dist, i0, i1);
   }
   return acc;
 }

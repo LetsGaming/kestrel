@@ -9,9 +9,14 @@ float far_fade(float d, float a, float b) {
   float t = clamp((d - a) / (b - a), 0.0, 1.0);
   return 1.0 - t * t * (3.0 - 2.0 * t);
 }
-// frameTimeCounter wraps at 3600 s. A time rate in rad/s rounded to a whole number of cycles per 3600 s keeps a sine of
+const float WRAP_PERIOD = 3600.0;
+// A field that is not periodic over WRAP_PERIOD blends two time bases after the wrap, in a loop over i 0 to 1 so that the
+// field is compiled once. i 0 is the old base with weight 1 - k, i 1 the new one with weight k.
+float wrap_time(float t, int i) { return i == 0 ? t + WRAP_PERIOD : t; }
+float wrap_weight(float k, int i) { return i == 0 ? 1.0 - k : k; }
+// frameTimeCounter wraps at WRAP_PERIOD. A time rate in rad/s rounded to a whole number of cycles per 3600 s keeps a sine of
 // time continuous at the wrap. The rounding moves a rate by at most 0.5 cycle per 3600 s, 0.00087 rad/s.
-float wrap_rate(float r) { return 6.2831853 * floor(r * (3600.0 / 6.2831853) + 0.5) / 3600.0; }
+float wrap_rate(float r) { return 6.2831853 * floor(r * (WRAP_PERIOD / 6.2831853) + 0.5) / WRAP_PERIOD; }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 // Zero length input returns fallback instead of NaN.

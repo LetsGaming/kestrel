@@ -201,7 +201,7 @@ vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
   }
   vec4 acc = vec4(0.0);
   for (int i = 0; i < 2; i++) {
-    acc += (i == 0 ? 1.0 - k : k) * cloud_weather_lod_t(xz, i == 0 ? t + 3600.0 : t, lod);
+    acc += wrap_weight(k, i) * cloud_weather_lod_t(xz, wrap_time(t, i), lod);
   }
   return acc;
 }
@@ -236,7 +236,7 @@ float cloud_plane_thick(vec2 xz, float t) {
   }
   float d = 0.0;
   for (int i = 0; i < 2; i++) {
-    d += (i == 0 ? 1.0 - k : k) * cloud_plane_thick_t(xz, i == 0 ? t + 3600.0 : t);
+    d += wrap_weight(k, i) * cloud_plane_thick_t(xz, wrap_time(t, i));
   }
   return d;
 }
