@@ -153,10 +153,10 @@ float cloud_density(vec3 p, float t, float fp, int lod, out float hf, out float 
   hf = 0.0;
   skip = 1.0;
   for (int i = 0; i < 2; i++) {
-    float wi = i == 0 ? 1.0 - k : k;
+    float wi = wrap_weight(k, i);
     float h2;
     float s2;
-    d += wi * cloud_density_t(p, i == 0 ? t + 3600.0 : t, fp, lod, h2, s2);
+    d += wi * cloud_density_t(p, wrap_time(t, i), fp, lod, h2, s2);
     hf += wi * h2;
     skip = min(skip, s2);
   }

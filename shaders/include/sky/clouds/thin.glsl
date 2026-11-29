@@ -111,7 +111,7 @@ vec4 cloud_cirrus(vec3 dir, vec3 sky) {
   }
   vec4 acc = vec4(0.0);
   for (int i = 0; i < 2; i++) {
-    acc += (i == 0 ? 1.0 - k : k) * cloud_cirrus_t(dir, sky, i == 0 ? frameTimeCounter + 3600.0 : frameTimeCounter);
+    acc += wrap_weight(k, i) * cloud_cirrus_t(dir, sky, wrap_time(frameTimeCounter, i));
   }
   return acc;
 }
@@ -123,7 +123,7 @@ vec4 cloud_alto(vec3 dir, vec3 sky) {
   }
   vec4 acc = vec4(0.0);
   for (int i = 0; i < 2; i++) {
-    acc += (i == 0 ? 1.0 - k : k) * cloud_alto_t(dir, sky, i == 0 ? frameTimeCounter + 3600.0 : frameTimeCounter);
+    acc += wrap_weight(k, i) * cloud_alto_t(dir, sky, wrap_time(frameTimeCounter, i));
   }
   return acc;
 }
