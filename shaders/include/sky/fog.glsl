@@ -44,8 +44,8 @@ vec3 fog_scatter(float dist, vec3 dir, vec3 fc, out vec3 lin) {
   float wet = 1.0 + rainStrength * 6.0;
   float haze = FOG_DENSITY * wet;
   float y0 = cameraPosition.y;
-  float airR = fog_airmass(y0, dir.y, d, 62.0, 150.0);
-  float airM = fog_airmass(y0, dir.y, d, 62.0, 40.0);
+  float airR = fog_airmass(y0, dir.y, d, SEA_LEVEL, 150.0);
+  float airM = fog_airmass(y0, dir.y, d, SEA_LEVEL, 40.0);
   vec3 od = haze * (0.00025 * vec3(0.31, 0.67, 1.0) * airR + 0.0002 * airM);
   vec3 t = exp(-od);
   vec3 sd = sun_dir_world();

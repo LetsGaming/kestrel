@@ -8,6 +8,12 @@
 // Moon disc luminance gain on the albedo (0 to 1). The disc is exposed at about 1.1 (maria) to 2.5 (highlands), above
 // the bloom knee so it glows, and the tonemap maps that to display 0.77 and 0.92, so the surface contrast survives.
 #define MOON_DISC_GAIN 3.6
+// Orange with a luma of 1: times a luma it gives an orange of the same brightness.
+#define LUMA_ORANGE vec3(1.508, 0.905, 0.452)
+// Cool grey of the sky and the clouds in rain.
+#define RAIN_GREY_TINT vec3(0.88, 0.95, 1.05)
+// Light that the lava puts into the Nether air.
+#define NETHER_LAVA_GLOW vec3(1.0, 0.48, 0.14)
 
 #ifndef LOD_PATH
 #ifndef FW_TIME_DECLARED
@@ -36,13 +42,13 @@ vec3 nether_palette() {
   float l = max(luma(c), 0.0001);
   c = mix(vec3(l), c, 0.70);
   float cold = 1.0 - saturate((c.r / max(max(c.g, c.b), 0.0001) - 1.0) * 2.0);
-  c = mix(c, vec3(1.508, 0.905, 0.452) * luma(c), 0.3 * cold);
+  c = mix(c, LUMA_ORANGE * luma(c), 0.3 * cold);
   return c * ((0.028 + 1.2 * l / (1.0 + 5.0 * l)) / l);
 }
 
 // Luma matched orange of the lava lit air.
 vec3 nether_warm() {
-  return vec3(1.508, 0.905, 0.452) * luma(nether_palette()) * 1.25;
+  return LUMA_ORANGE * luma(nether_palette()) * 1.25;
 }
 
 // Mean height of a ray of length dist, clamped to the Nether column. Sky pixels use dist 192.
@@ -124,7 +130,7 @@ vec3 sky_radiance(vec3 d) {
   // Luma preserving pull toward orange for the lower sky at a low sun, in every azimuth. The day factor keeps it off at night.
   float sw = SUNSET_WARMTH * day * smoothstep(-0.10, 0.04, sy) * (1.0 - smoothstep(0.20, 0.42, sy));
   float wt = saturate(sw * exp(-e * 2.4) * mix(0.55, 1.0, az01 * az01) * 2.0);
-  c = mix(c, vec3(1.508, 0.905, 0.452) * luma(c), wt);
+  c = mix(c, LUMA_ORANGE * luma(c), wt);
 
   float cs = max(dot(d, s), 0.0);
   float mie = pow(cs, 12.0) * 0.18 + pow(cs, 120.0) * 0.5;
@@ -134,7 +140,7 @@ vec3 sky_radiance(vec3 d) {
   float rk = rainStrength;
   float dk = rk * (0.3 + 0.7 * day);
 #if RAIN_SKY_TINT == 1
-  vec3 rc = vec3(luma(c)) * vec3(0.88, 0.95, 1.05) * mix(1.0, 0.62, dk);
+  vec3 rc = vec3(luma(c)) * RAIN_GREY_TINT * mix(1.0, 0.62, dk);
   return mix(c, rc, saturate(rk * 0.85));
 #else
   vec3 rc = vec3(luma(c)) * vec3(0.86, 0.94, 1.08) * mix(1.0, 0.42, dk);

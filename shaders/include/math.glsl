@@ -9,6 +9,8 @@ float far_fade(float d, float a, float b) {
   float t = clamp((d - a) / (b - a), 0.0, 1.0);
   return 1.0 - t * t * (3.0 - 2.0 * t);
 }
+// World height of the Overworld sea. The haze densities are constant below it.
+#define SEA_LEVEL 62.0
 const float WRAP_PERIOD = 3600.0;
 // A field that is not periodic over WRAP_PERIOD blends two time bases after the wrap, in a loop over i 0 to 1 so that the
 // field is compiled once. i 0 is the old base with weight 1 - k, i 1 the new one with weight k.

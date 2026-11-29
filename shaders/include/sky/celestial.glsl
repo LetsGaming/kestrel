@@ -20,15 +20,18 @@ vec3 end_island_dir(out float dist) {
 }
 #endif
 
+// Fixed direction of the End key light. END_KEY_LIGHT 2 turns it toward the main island far from the origin.
+#define END_KEY_DIR vec3(-0.25, 0.75, 0.62)
+
 vec3 sun_dir_world() {
 #if DIMENSION == 0
   return normalize(mat3(gbufferModelViewInverse) * sunPosition);
 #elif DIMENSION == 1 && END_KEY_LIGHT == 2
   float idist;
   vec3 idir = end_island_dir(idist);
-  return normalize(mix(normalize(vec3(-0.25, 0.75, 0.62)), idir, smoothstep(80.0, 250.0, idist)));
+  return normalize(mix(normalize(END_KEY_DIR), idir, smoothstep(80.0, 250.0, idist)));
 #elif DIMENSION == 1 && END_KEY_LIGHT
-  return normalize(vec3(-0.25, 0.75, 0.62));
+  return normalize(END_KEY_DIR);
 #else
   return normalize(vec3(0.35, 0.8, 0.45));
 #endif

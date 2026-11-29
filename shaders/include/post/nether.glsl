@@ -56,7 +56,7 @@ float nethervol_density(vec3 p, float tm) {
 // near a lava lit surface.
 vec3 nethervol_color(float h, float glow) {
   vec3 c = mix(nether_warm() * 2.4, nether_palette() * 0.6, smoothstep(50.0, 100.0, h));
-  return (c + vec3(1.0, 0.48, 0.14) * (1.4 * glow)) * NETHER_INTENSITY;
+  return (c + NETHER_LAVA_GLOW * (1.4 * glow)) * NETHER_INTENSITY;
 }
 
 // Lava lit weight of the surface behind a texel (same rule as nether_heat in the lighting pass).

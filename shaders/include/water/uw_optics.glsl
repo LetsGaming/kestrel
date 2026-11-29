@@ -9,6 +9,8 @@
 
 // Cosine of the critical angle.
 const float UW_CRIT = 0.6612;
+// The critical angle in radians, acos(UW_CRIT).
+const float UW_CRIT_ANGLE = 0.8483;
 const float UW_N = 1.333;
 
 // Unpolarised Fresnel transmission from water to air. c is the cosine of the angle to the surface normal on the water
@@ -27,7 +29,7 @@ float uw_transmission(float c) {
 // The window edge is the Fresnel transmission averaged over the tilt of the surface, not a tuned smooth step. The tilt is
 // gaussian with standard deviation sigma (radians), so the edge widens by itself with rain, with the wet path and with
 // Calm. Only the long waves (10, 7 and 5 blocks) tilt the normal, so the edge cannot flicker.
-// gauss_cdf is the Abramowitz and Stegun 7.1.26 erf. The closed form below differs from the numeric average by 0.12 at
+// uw_gauss_cdf is the Abramowitz and Stegun 7.1.26 erf. The closed form below differs from the numeric average by 0.12 at
 // most, with the edge width within 10 percent.
 float uw_gauss_cdf(float x) {
   float t = 1.0 / (1.0 + 0.3275911 * abs(x) * 0.70710678);
@@ -47,7 +49,7 @@ float uw_avg_sigma(float path) {
 // Window weight (share of light that leaves the water) at cosine c to the surface normal.
 float uw_window_avg(float c, float sigma) {
   float tin = uw_transmission(max(c, UW_CRIT + 0.01));
-  return tin * (1.0 - uw_gauss_cdf((acos(clamp(c, 0.0, 1.0)) - 0.8483) / (1.1 * sigma)));
+  return tin * (1.0 - uw_gauss_cdf((acos(clamp(c, 0.0, 1.0)) - UW_CRIT_ANGLE) / (1.1 * sigma)));
 }
 
 // Light that the water column scatters into a ray with vertical component ry, seen from vertical depth h below the
