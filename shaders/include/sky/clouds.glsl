@@ -660,7 +660,7 @@ vec4 cloud_shadow_map_texel(ivec2 px) {
   vec2 xz = cloud_shadow_map_origin() + (vec2(px) + 0.5 - 0.5 * CSM_SIZE) * CSM_TEXEL;
   vec2 sl = cloud_slab();
   vec2 wxz = xz + CLOUD_WIND_DIR * (0.04 * CSM_PLANE * sl.y);
-  float cov = smoothstep(0.02, 0.5, cloud_weather_lod(wxz, frameTimeCounter, 1).x);
+  float cov = smoothstep(0.02, 0.5, cloud_weather_lod(wxz, frameTimeCounter, CLOUD_SHADOWS > 1 ? 2 : 1).x);
   return vec4(0.0, cov, 0.0, 0.0);
 }
 #else
