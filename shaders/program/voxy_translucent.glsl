@@ -45,10 +45,14 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     // View bobbing moves the matrices of this pass against the picture, so the ray rebuilt from the depth is off by degrees and the
     // reflection at a grazing angle flips between blue and pale. A flat water pixel has its elevation from the distance and the
     // camera height above the sea instead, and neither changes with the bob.
+    // Water away from sea level keeps the ray from the depth. The weight is soft so that no seam shows on a raised lake.
+    float off_sea = abs(cameraPosition.y + rel.y - 62.89);
+    float tol = 4.0 + 0.08 * dist;
+    float sea_k = 1.0 - smoothstep(0.75 * tol, tol, off_sea);
     float cam_h = max(cameraPosition.y - 62.89, 2.0);
     float sy = clamp(cam_h / max(dist, 1.0), 0.0, 0.6);
     vec2 hz = normalize(dir.xz + vec2(1e-6)) * sqrt(max(1.0 - sy * sy, 0.0));
-    dir = vec3(hz.x, -sy, hz.y);
+    dir = normalize(mix(dir, vec3(hz.x, -sy, hz.y), sea_k));
     float thick = water_lod_thick(dir, wxz);
     vec3 nw = n;
     float rough_floor = 0.2;
