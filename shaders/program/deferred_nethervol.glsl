@@ -23,6 +23,7 @@ layout(location = 0) out vec4 out_vol;
 // pair). rgb is in-scatter and a is optical depth over NETHERVOL_T0 to NETHERVOL_T1 along the ray of the texel centre.
 // Texels whose centre pixel is sky are not marched. The new value is blended into the reprojected history with an
 // alpha of 0.10 (0.40 on fast motion, 0.5 off screen), so the per frame jitter averages out even with TAA off.
+// Writer: deferred3 (this program). Readers: deferred3 (history) and composite (nethervol_apply).
 void main() {
   vec4 res_out = vec4(0.0);
 #ifdef NETHERVOL_ACTIVE

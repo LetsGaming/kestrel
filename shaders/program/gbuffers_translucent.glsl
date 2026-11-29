@@ -3,6 +3,7 @@
 #include "/include/post/taa.glsl"
 #include "/include/math.glsl"
 #include "/include/color.glsl"
+#include "/include/water/packed.glsl"
 
 #ifndef GBUF_FLAGS
 #define GBUF_FLAGS 0
@@ -207,7 +208,7 @@ void main() {
                          water_rough_floor(dist, dir.y) + 2.0 * far_lost, a, sky_w);
     c = water_far_grade(c, lod_k);
 #ifdef TRANS_SLOPE
-    out_slope = vec4(clamp(0.5 + sl, vec2(0.02), vec2(0.98)), sky_w, 1.0);
+    out_slope = water_pack(sl, sky_w);
 #endif
     c = fog_apply(c, v_rel, dir);
     out_c3 = vec4(hdr_safe(c * a), a);

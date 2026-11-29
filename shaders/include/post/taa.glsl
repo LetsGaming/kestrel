@@ -69,6 +69,8 @@ bool taa_reproject(vec2 uv0, float depth, out vec2 uv_prev, out float cur_dist, 
   return true;
 }
 
+// colortex5 (history, never cleared): rgb the resolved color, a the depth code (taa_depth_code). Writer and only reader:
+// composite5.
 vec4 taa_hist_texel(ivec2 q) {
   ivec2 top = ivec2(viewWidth, viewHeight) - ivec2(1);
   return texelFetch(colortex5, clamp(q, ivec2(1), top), 0);
@@ -123,7 +125,7 @@ void taa_resolve(ivec2 px, out vec3 hist_rgb, out float depth_code, out vec3 dis
   float depth = combined_depth(px);
   vec4 c4 = texelFetch(colortex2, px, 0);
   vec3 cur = c4.rgb;
-  int flags = int(c4.a * 255.0 + 0.5);
+  int flags = gb_flags(c4.a);
   bool is_hand = depth < 1.0 && (flags & GB_FLAG_HAND) != 0;
   bool is_entity = depth < 1.0 && (flags & GB_FLAG_ENTITY) != 0;
 

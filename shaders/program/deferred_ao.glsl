@@ -42,7 +42,7 @@ float ao_horizon(ivec2 px, vec2 off, vec3 vp, vec3 v, float radius, float bias, 
   float shc = dot(delta, v) / dl - bias;
   float w = saturate((radius - dl) / (radius * 0.4));
   float c = mix(low, shc, w);
-  if (c > hc && (int(texelFetch(colortex2, sp, 0).a * 255.0 + 0.5) & GB_FLAG_FOLIAGE) != 0) {
+  if (c > hc && (gb_flags(texelFetch(colortex2, sp, 0).a) & GB_FLAG_FOLIAGE) != 0) {
     c = mix(hc, c, AO_FOLIAGE_OCCLUDER);
   }
   return max(hc, c);
@@ -105,9 +105,9 @@ void main() {
   if (depth < 1.0) {
     vec3 vp = view_pos_from_depth(taa_unjitter_uv((vec2(px) + 0.5) / res), depth);
     z = -vp.z;
-    int flags = int(texelFetch(colortex2, px, 0).a * 255.0 + 0.5);
+    int flags = gb_flags(texelFetch(colortex2, px, 0).a);
     if (length(vp) < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0) {
-      vec3 vn = mat3(gbufferModelView) * oct_decode(texelFetch(colortex1, px, 0).xy * 2.0 - 1.0);
+      vec3 vn = mat3(gbufferModelView) * gb_normal(texelFetch(colortex1, px, 0));
       // 3x3 period pattern: the 3x3 filter window of the lit pass sees all nine slice angles and ray offsets once, so no
       // per pixel noise survives the filter. TAA adds a golden step per frame (frameCounter is 0 without TAA).
       int cell = (hp.x % 3) + 3 * (hp.y % 3);

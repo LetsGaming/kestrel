@@ -52,7 +52,7 @@ Then `composite` to `composite5` run. The LDR output goes to colortex2, so the d
 | colortex6 to colortex8 | RGBA16F | 1/2 to 1/32 (bloom) | | composite1 to composite3 | composite1 to composite4 |
 | colortex9 | RGBA16F | 1/2 | | deferred1 (clouds) | deferred2 |
 | colortex10 | RGBA16F | 1/2 or 1/4 | | deferred3 (light shafts) | composite |
-| colortex11 | RGBA8 | 1 | | gbuffers_water (water slope in rg, sky reflection weight in b) | composite |
+| colortex11 | RGBA8 | 1 | | gbuffers_water (water slope in rg, sky reflection weight in b, hand mask in a; see `include/water/packed.glsl`) | composite |
 | noisetex | `textures/blue_noise.png` 256x256 | fixed | | | composite4 |
 
 The adaptive exposure state is in `exposurestate`. This is a persistent 1x1 image. It is declared as `image.exposurestate` in `shaders.properties` and as `layout(rgba8) uniform image2D` in GLSL. It is never cleared. `composite4` and `composite5` use `#version 430` in all three dimensions.

@@ -1,23 +1,22 @@
 #ifndef INCLUDE_WATER_REFRACT
 #define INCLUDE_WATER_REFRACT 1
 
-// The refracted view of the scene behind a water surface, and the colortex11 sampler with its hand mask. Include after settings.glsl and uniforms.glsl.
+// The refracted view of the scene behind a water surface, and the colortex11 sampler. Include after settings.glsl and uniforms.glsl.
 
 #include "/include/math.glsl"
 #include "/include/space.glsl"
 #include "/include/sky/skymap.glsl"
 #include "/include/water/optics.glsl"
+#include "/include/water/packed.glsl"
 
 #ifdef PASS_SCREEN
 #if DIMENSION == 0 && WATER_QUALITY >= 1
 #define REFRACT_ACTIVE 1
 
-// Wave slope written by the water program: 0.5 plus the slope in both channels, 0 where there is no water.
 uniform sampler2D colortex11;
 
-// Alpha of colortex11 is the hand mask: the first person arm and held items write 1.
 bool water_hand_px(ivec2 q) {
-  return texelFetch(colortex11, q, 0).a > 0.5;
+  return water_px_is_hand(texelFetch(colortex11, q, 0).a);
 }
 
 // Pixel of the opaque scene that is seen through the water at px. Returns px when there is no water or when
@@ -33,7 +32,7 @@ bool water_hand_px(ivec2 q) {
 ivec2 water_refract_px(ivec2 px, out vec3 tint) {
   tint = vec3(1.0);
   vec2 pk = texelFetch(colortex11, px, 0).rg;
-  if (pk.r < 0.01) {
+  if (pk.r < WATER_PK_MIN) {
     return px;
   }
   vec2 res = vec2(viewWidth, viewHeight);
@@ -49,7 +48,7 @@ ivec2 water_refract_px(ivec2 px, out vec3 tint) {
   if (WATER_REFRACTION <= 0.0) {
     return px;
   }
-  vec2 sl = pk - 0.5;
+  vec2 sl = water_unpack_slope(pk);
   sl /= max(1.0, length(sl) / (3.0 * WATER_SLOPE_BASE));
   float depth_w = thick * exp(-0.4 * thick);
   vec3 dv = mat3(gbufferModelView) * vec3(-sl.x, 0.0, -sl.y);
@@ -58,7 +57,7 @@ ivec2 water_refract_px(ivec2 px, out vec3 tint) {
   for (int i = 0; i < 2; i++) {
     ivec2 q = clamp(px + ivec2(floor(off * res + 0.5)), ivec2(0), ivec2(res) - 1);
     float dq = texelFetch(depthtex1, q, 0).r;
-    bool water_q = texelFetch(colortex11, q, 0).r >= 0.01;
+    bool water_q = texelFetch(colortex11, q, 0).r >= WATER_PK_MIN;
     water_q = water_q && !water_hand_px(q);
     bool sky_ok = (dq >= 1.0) == (d1 >= 1.0);
     bool behind = dq >= 1.0 || length(view_pos_from_depth((vec2(q) + 0.5) / res, dq)) >= dist0 - 0.2;

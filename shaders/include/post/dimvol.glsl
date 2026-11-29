@@ -2,8 +2,8 @@
 #define INCLUDE_DIMVOL 1
 
 // End glowing fog patches (END_AIR). One reduced size march pass (deferred3 in world1) writes colortex10; the composite
-// blend pass adds it with a depth aware upsample. It reuses the Overworld VL buffer, so the pass costs no extra memory.
-// The light is additive only. Include after settings.glsl and uniforms.glsl.
+// blend pass adds it with a depth aware upsample (rgb light, a capped view depth of the marched texel). It reuses the
+// Overworld VL buffer, so the pass costs no extra memory. The light is additive only. Include after settings.glsl and uniforms.glsl.
 
 #if !defined(LOD_PATH) && DIMENSION == 1 && END_AIR > 0
 #define DIMVOL_ACTIVE 1

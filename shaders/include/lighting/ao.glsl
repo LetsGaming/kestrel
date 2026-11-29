@@ -52,7 +52,8 @@ float ao_sky_term(float ssao, float ao_vertex, float sky_light) {
 uniform sampler2D colortex4;
 
 // colortex4 (half size): r visibility, g view depth of the full size texel 2p that the half texel p was traced from.
-// The sign of g marks foliage (GB_FLAG_FOLIAGE); sky stores +AO_SKY_Z.
+// The sign of g marks foliage (GB_FLAG_FOLIAGE); sky stores +AO_SKY_Z. Writer: deferred (deferred_ao). Reader: the lit
+// pass (deferred2).
 // 3x3 half texel window around the nearest half texel.
 // Terrain: spatial gaussian, then distance of each tap from the tangent plane of the shaded pixel, so a slope does not
 // reject its own neighbours and an edge rejects the other side.
