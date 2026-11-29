@@ -209,8 +209,10 @@ const float UW_COMB_H_MAX = 0.207;
 
 // Wave height field of the combined view: five sharpened sine waves (crest shape exp(sin x - 1)) whose directions are spread
 // around the whole circle, so the pattern has irregular cells overhead and, by perspective alone, rows near the horizon. It
-// depends only on the world hit point p, the time t and the pixel footprint fp (waves shorter than a pixel fade out), never on the view direction. grad is the slope (height gradient) of all waves, gdisp the slope of the three shortest ones: the refraction offset uses it so that the picture never shifts as a whole.
-void uw_wave_field(vec2 p, float t, float fp, out float hgt, out vec2 grad, out vec2 gdisp) {
+// depends only on the world hit point p, the time and the pixel footprint fp (waves shorter than a pixel fade out), never on the view direction. speed
+// scales the time; each wave rate is rounded by wrap_rate so the field does not jump when frameTimeCounter wraps.
+// grad is the slope (height gradient) of all waves, gdisp the slope of the three shortest ones: the refraction offset uses it so that the picture never shifts as a whole.
+void uw_wave_field(vec2 p, float speed, float fp, out float hgt, out vec2 grad, out vec2 gdisp) {
   hgt = 0.0;
   grad = vec2(0.0);
   gdisp = vec2(0.0);
@@ -219,7 +221,7 @@ void uw_wave_field(vec2 p, float t, float fp, out float hgt, out vec2 grad, out 
     float k = 0.9 * pow(1.45, fi);
     float ang = 2.399963 * (fi + 1.0) + 0.4;
     vec2 d = vec2(cos(ang), sin(ang));
-    float x = dot(p, d) * k - sqrt(k) * t + 6.2832 * fract(0.6180339887 * (fi + 1.0));
+    float x = dot(p, d) * k - wrap_rate(sqrt(k) * speed) * frameTimeCounter + 6.2832 * fract(0.6180339887 * (fi + 1.0));
     float e = exp(sin(x) - 1.0);
     float s = 0.075 * pow(0.93, fi) * (1.0 - smoothstep(1.26 / k, 3.14 / k, fp));
     hgt += s / k * e;

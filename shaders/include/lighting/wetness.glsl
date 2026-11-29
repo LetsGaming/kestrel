@@ -110,7 +110,9 @@ vec3 wet_shade(vec3 col, vec3 n, vec3 rel, vec3 dir, float dist, float sun_vis, 
     crest = rp.z * rip;
   }
   if (p > 0.003) {
-    float t = frameTimeCounter * 0.07;
+    // The value noise has no time period, so it drifts along a circle that closes when frameTimeCounter wraps.
+    float ta = frameTimeCounter * wrap_rate(0.05);
+    vec2 t = 2.0 * vec2(cos(ta), sin(ta));
     vec2 g = vec2(wet_vnoise(wxz * 0.9 + t) - 0.5, wet_vnoise(wxz * 0.9 + 17.3 - t) - 0.5);
     nn = normalize(nn + vec3(g.x, 0.0, g.y) * (0.06 * p));
   }

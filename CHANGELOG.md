@@ -55,6 +55,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- The surface waves seen from below with the Combined sky, and the shimmer on puddles, no longer jump once per hour of play.
 - Surface Visibility and Surface Motion now say in their tooltips that they do nothing with Sky From Below set to Clear sky.
 - Under water with Sky From Below set to Combined, the surface waves now stay fixed to the water surface when you move, and the finest ripples fade out earlier in the distance.
 - Light shafts no longer shimmer from frame to frame unless Smooth Jagged Edges is set to Smooth. The same holds for End Glowing Fog with Smooth End Fog off.
