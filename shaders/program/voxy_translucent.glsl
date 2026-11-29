@@ -59,7 +59,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
 #if WATER_FAR_TEXTURE
     if (n.y > 0.9) {
       float lost;
-      vec2 sl = water_static_slope(wxz, water_footprint_aa(dist, dir.y), lost) * water_static_fade(dist, dir.y) * water_lod_swell_in(dist);
+      vec2 sl = water_static_slope(wxz, water_footprint(dist, dir.y), lost) * water_static_fade(dist, dir.y) * water_lod_swell_in(dist);
       sl *= water_swell_keep(dist);
       nw = normalize(vec3(-sl.x, 1.0, -sl.y));
       rough_floor += 2.0 * lost * water_static_fade(dist, dir.y);
