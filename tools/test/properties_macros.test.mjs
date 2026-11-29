@@ -241,6 +241,8 @@ const PAIRS = [
     check: (p, m) => [`colortex10 ${p.sizes.get('colortex10')}, divisor ${num(m, 'DIMVOL_DIV')}`, sizeIs(p, 'colortex10', num(m, 'DIMVOL_DIV'))] },
   { title: 'composite3 (third bloom level) <-> BLOOM_LEVELS', dims: [-1, 0, 1], files: ['/settings.glsl', '/include/post/bloom.glsl'],
     check: (p, m, d) => [`composite3 enabled ${en(p, d, 'composite3')}, levels ${num(m, 'BLOOM_LEVELS')}`, en(p, d, 'composite3') === (num(m, 'BLOOM_LEVELS') === 3)] },
+  { title: 'composite5 (anti aliasing and exposure state) <-> TAA_ENABLED, AA_FXAA, EXPOSURE_MODE', dims: [-1, 0, 1], files: ['/settings.glsl'],
+    check: (p, m, d) => gate(p, m, d, 'composite5', ['TAA_ENABLED', 'AA_FXAA', 'EXPOSURE_MODE'].some(n => num(m, n) !== 0)) },
   { title: 'shadowcomp (colored light field) <-> LF_ACTIVE', dims: [0], files: LIGHTSHADOW,
     check: (p, m, d) => gate(p, m, d, 'shadowcomp', isOn(m, 'LF_ACTIVE')) },
   { title: 'shadowcomp1 (second field phase) <-> LF_PHASE1_ACTIVE', dims: [0], files: LIGHTSHADOW,
@@ -338,7 +340,7 @@ test('every properties gating line has a matching include macro for all profiles
 
 test('every program and buffer gate in shaders.properties is covered by a pair', () => {
   const propsText = read('shaders.properties');
-  const covered = new Set(['deferred1', 'deferred3', 'deferred4', 'prepare', 'composite3', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
+  const covered = new Set(['deferred1', 'deferred3', 'deferred4', 'prepare', 'composite3', 'composite5', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
     'colortex4', 'colortex6', 'colortex7', 'colortex8', 'colortex9', 'colortex10', 'colortex12', 'colortex13']);
   const seenPrograms = new Set(), seenBuffers = new Set();
   for (const line of propsText.split(/\r?\n/)) {
