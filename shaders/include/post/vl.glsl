@@ -126,10 +126,9 @@ vec3 vl_march(vec3 dir, float t_end, float jit) {
 
 uniform sampler2D colortex10;
 
-// Depth aware 4 tap upsample of colortex10 (rgb scatter, a capped view depth of the texel that was marched). The tap
-// center moves by a blue noise offset of up to half a texel, which turns the texel grid into fine noise instead of bands.
-// A tap marched deeper than this pixel is scaled by the squared depth ratio, so a thin pole in front of the sky does not
-// inherit the shaft light of the whole ray behind it. The floor term favors the tap closest in depth when all disagree.
+#include "/include/post/upsample.glsl"
+
+// colortex10 at full size (upsample_depth4).
 vec3 vl_upsample(ivec2 px) {
   vec2 res = vec2(viewWidth, viewHeight);
   float d = texelFetch(depthtex1, px, 0).r;
@@ -140,25 +139,7 @@ vec3 vl_upsample(ivec2 px) {
   if (zf <= VL_START) {
     return vec3(0.0);
   }
-  ivec2 hs = textureSize(colortex10, 0);
-  int jf = TAA_ENABLED == 1 ? frameCounter : 0;
-  vec2 jit = vec2(blue(px, jf), blue(px + ivec2(113, 71), jf)) - 0.5;
-  vec2 p = (vec2(px) + 0.5) / res * vec2(hs) - 0.5 + jit * 0.9;
-  ivec2 i0 = ivec2(floor(p));
-  vec2 f = p - vec2(i0);
-  vec3 sum = vec3(0.0);
-  float wsum = 0.0;
-  for (int k = 0; k < 4; k++) {
-    ivec2 o = ivec2(k & 1, k >> 1);
-    vec4 s = texelFetch(colortex10, clamp(i0 + o, ivec2(0), hs - 1), 0);
-    float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-    float rel = min(abs(s.a - zf) / (0.03 * zf + 0.1), 8.0);
-    float w = bw * exp2(-rel * 3.0) + 0.002 * exp2(-rel);
-    float deep = min(zf / max(s.a, 1.0), 1.0);
-    sum += s.rgb * (w * deep * deep);
-    wsum += w;
-  }
-  return sum / wsum;
+  return upsample_depth4(colortex10, px, res, zf);
 }
 
 #endif
