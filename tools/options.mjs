@@ -156,7 +156,7 @@ export const GROUPS = [
     { name: 'DIMVOL_SMOOTH', def: '1', values: '0 1 2', hidden: true,
       profiles: { LOW: '0', LEAN: '0' } },
   ] },
-  { comment: 'Post: anti-aliasing, exposure and grade candidates', options: [
+  { comment: 'Post: anti-aliasing, exposure and grade', options: [
     { name: 'EDGE_SMOOTHING', def: '0', values: '0 1 2' },
     { name: 'TAA_BLEND', def: '0.15', values: '0.08 0.1 0.15 0.2 0.3', slider: true, hidden: true },
     { name: 'TAA_SHARPEN', def: '0.15', values: '0.0 0.1 0.15 0.25 0.4', slider: true, hidden: true },
@@ -178,7 +178,7 @@ export const GROUPS = [
       profiles: { HIGH: '1', ULTRA: '1' } },
     { name: 'COLORED_LIGHT_REDSTONE_WIRE', def: '1', values: '0 1' },
   ] },
-  { comment: 'Volumetric light (Overworld only; rater note removed, see docs/archive/INDEX.md)', options: [
+  { comment: 'Volumetric light (Overworld only)', options: [
     { name: 'VL_QUALITY', def: '1', values: '0 1 2',
       profiles: { LOW: '0', LEAN: '0', HIGH: '2', ULTRA: '2' } },
     { name: 'VL_DENSITY', def: '1.0', values: '0.5 1.0 1.5 2.0', slider: true },

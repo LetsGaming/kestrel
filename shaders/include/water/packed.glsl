@@ -5,7 +5,7 @@
 // rg: 0.5 plus the water wave slope, clamped so that a water texel is never near 0. 0 where there is no water.
 // b: weight of the sky reflection part of the water color.
 // a: hand mask: the first person arm and held items write 1. The a of water_pack is only the blend weight for rgb:
-//    shaders.properties keeps the old alpha in gbuffers_water.
+//    shaders.properties keeps the destination alpha in gbuffers_water.
 // Writers: gbuffers_water (water_pack), the hand programs (mask), gbuffers_entities and gbuffers_entities_translucent
 // (clear). Readers: composite_blend, water/refract.glsl, ssr.glsl,
 // composite_bloom, deferred_lighting.

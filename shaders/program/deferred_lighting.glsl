@@ -32,14 +32,12 @@
 #ifdef CLOUD_BUFFERED
 uniform sampler2D colortex9;
 
-// Reads the reduced size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. 3 by 3 taps,
-// weighted by the distance to the pixel and by the difference between each tap transmittance and the bilinear
-// transmittance, so thin bright edges stay put and do not bleed into clear sky. The texels are premultiplied.
-// The accumulated buffer gets a 2 by 2 bilinear blend. The transmittance term only protects bright thin edges, and its
-// floor keeps every tap in the blend so no dither pattern survives. No depth term is needed: the cloud color never
-// depends on scene depth. Past about 250 blocks an extra ring of 8 taps widens with the cloud distance (t0 is the
-// distance to the slab along dir), weighted by transmittance and luma against the bilinear value, so distant clouds are
-// smooth even when the history weight is zero and near clouds stay sharp.
+// Reads the reduced size cloud buffer by hand, so it does not depend on the sampler filter of colortex9. The texels
+// are premultiplied. The base value is a 2 by 2 bilinear blend in which each tap is also weighted by the difference
+// between its transmittance and the bilinear transmittance, so thin bright edges stay put and do not bleed into clear
+// sky; the floor of that weight keeps every tap in the blend, so no dither pattern survives. No depth term is needed:
+// the cloud color never depends on scene depth. Far and night clouds get the wider resample below, so they are smooth
+// even when the history weight is zero.
 vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   ivec2 hs = textureSize(colortex9, 0);
   vec2 texels = vec2(viewWidth, viewHeight) / CLOUD_BUF_DIV;
@@ -62,9 +60,9 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
     return base;
   }
   // A dense 5 by 5 gaussian resample around the pixel position (distance measured to the true texel centres), only where the
-  // neighbourhood holds cloud. A sparse ring with a stride of two texels left a visible mosaic of 4 to 8 px at the edge,
+  // neighbourhood holds cloud. A sparse ring with a stride of two texels would show a mosaic of 4 to 8 px at the edge,
   // most of all at night, where the cloud against sky contrast is a few display levels. The width grows with the cloud
-  // distance and is never below the night value. The edge stops (alpha and luma) keep bright thin edges.
+  // distance (t0, to the slab along dir) and with the night. The edge stops (alpha and luma) keep bright thin edges.
   float night = sky_night_amount();
   float rad = max(2.2 * (2.0 / CLOUD_BUF_DIV) * smoothstep(250.0, 2400.0, t0), 2.2 * (2.0 / CLOUD_BUF_DIV) * night);
 #if CLOUD_QUALITY == 1

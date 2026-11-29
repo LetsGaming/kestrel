@@ -20,8 +20,8 @@ float uw_caustic_pattern(vec2 p, float t) {
 }
 
 // Gain on the direct sun light of a surface seen while the camera is under water. wxz is the world position of the
-// surface. The depth below the water surface comes from the sky light level (water removes about one level per block, a
-// hypothesis), so no water height is needed. The pattern is shifted along the horizontal part of the refracted sun
+// surface. The depth below the water surface comes from the sky light level (on the assumption that water removes about
+// one level per block), so no water height is needed. The pattern is shifted along the horizontal part of the refracted sun
 // direction by that depth. It fades out at the surface, below about twelve blocks, at night, at low sun and in rain.
 float uw_caustic_gain(vec2 wxz, float sky_lm) {
   float depth = (1.0 - sky_lm) * 15.0;

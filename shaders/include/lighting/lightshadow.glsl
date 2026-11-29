@@ -3,7 +3,7 @@
 
 #include "/include/lighting/lightfield.glsl"
 
-// Block light shadow volume (High tier prototype, docs/LIGHT_SHADOW_VOLUME.md). lightvis is RGBA8 over the same
+// Block light shadow volume (LIGHT_SHADOWS, docs/LIGHT_SHADOW_VOLUME.md). lightvis is RGBA8 over the same
 // 128 x 64 x 128 torus window as lightfield: rgb = direction toward the light * confidence * 0.5 + 0.5,
 // a = shadow factor (visibility times contact darkening), a = 0 marks an opaque voxel, an air voxel is never below 0.04.
 

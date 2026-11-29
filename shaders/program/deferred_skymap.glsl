@@ -37,7 +37,7 @@ void main() {
     k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
   }
   // Spread: bands of 8 rows, one band in four per frame while the camera is still. The updated texels use a lower history
-  // weight, so the averaged cloud jitter and the lag stay near a half rate update. Measured saving: 0.07 to 0.10 ms.
+  // weight, so the averaged cloud jitter and the lag stay near a half rate update.
   if (k > 0.4) {
     if ((((px.y >> 3) + frameCounter) & 3) != 0) {
       out_map = h;

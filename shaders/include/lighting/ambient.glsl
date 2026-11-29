@@ -98,7 +98,7 @@ vec3 sky_ambient(vec3 n, float sky_lm) {
   float shade_min = 0.05 * day_factor() * (1.0 - 0.6 * rainStrength) * s;
   amb += vec3(0.78, 0.92, 1.12) * (shade_min * LIGHT_AMBIENT_INTENSITY);
   // Flat share of the ambient. Direct light keeps its strength, so the sun to shade ratio on an upward face rises.
-  // Rain and night keep the old level: overcast light has no contrast to restore.
+  // The cut is weaker in rain and absent at night: overcast and night light have little contrast to restore.
   float flat_k = 0.38;
   amb *= mix(1.0, flat_k, day_factor() * (1.0 - 0.7 * rainStrength));
   amb *= mix(vec3(1.0), 2.0 * vec3(1.06, 0.98, 0.84), lowsun_k());

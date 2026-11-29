@@ -17,8 +17,7 @@ vec3 view_dir_to_world(vec3 d) {
 }
 
 #ifdef PASS_SCREEN
-// One depth for vanilla and LOD geometry. Voxy renders into the vanilla depth; a Distant Horizons path
-// merges its own depth texture here behind DH_PATH.
+// One depth for vanilla and LOD geometry: Voxy renders into the vanilla depth.
 float combined_depth(ivec2 px) {
   return texelFetch(depthtex0, px, 0).r;
 }

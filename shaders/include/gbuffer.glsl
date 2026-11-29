@@ -35,7 +35,7 @@ vec3 oct_decode(vec2 e) {
 
 // colortex1 RGBA8: normal octahedral x, y; block light; sky light.
 // colortex2 RGBA8: albedo rgb as sampled (sRGB encoded); alpha holds the flag bits.
-// Vanilla ambient occlusion stays baked into the vertex color; ao is kept in the signatures for later contracts.
+// Vanilla ambient occlusion stays baked into the vertex color; ao is in the signatures, is not stored and decodes as 1.
 // COMPAT_LABPBR 1: block and sky light use 6 bits each and the low 2 bits of both bytes carry material (0 to 15, the
 // labPBR smoothness). Off: material is not stored and the light values keep all 8 bits.
 void encode_gbuffer(vec3 n_world, vec2 lm, vec3 albedo, float ao, int material, int flags,

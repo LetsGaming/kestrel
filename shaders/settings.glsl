@@ -111,7 +111,7 @@
 #define END_AIR 1 //[0 1 2 3]
 #define DIMVOL_SMOOTH 1 //[0 1 2]
 
-// Post: anti-aliasing, exposure and grade candidates
+// Post: anti-aliasing, exposure and grade
 #define EDGE_SMOOTHING 0 //[0 1 2]
 #define TAA_BLEND 0.15 //[0.08 0.1 0.15 0.2 0.3]
 #define TAA_SHARPEN 0.15 //[0.0 0.1 0.15 0.25 0.4]
@@ -129,7 +129,7 @@
 #define LIGHT_SHADOWS 0 //[0 1]
 #define COLORED_LIGHT_REDSTONE_WIRE 1 //[0 1]
 
-// Volumetric light (Overworld only; rater note removed, see docs/archive/INDEX.md)
+// Volumetric light (Overworld only)
 #define VL_QUALITY 1 //[0 1 2]
 #define VL_DENSITY 1.0 //[0.5 1.0 1.5 2.0]
 #define VL_TWILIGHT 0 //[0 1 2]
