@@ -3,7 +3,7 @@
 #include "/include/math.glsl"
 #include "/include/color.glsl"
 #include "/include/space.glsl"
-#include "/include/water.glsl"
+#include "/include/water/surface.glsl"
 
 layout(location = 0) out vec4 out_c3;
 

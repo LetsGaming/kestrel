@@ -60,7 +60,7 @@ uniform int entityId;
 #endif
 #ifdef TRANS_REFLECT
 #include "/include/space.glsl"
-#include "/include/water.glsl"
+#include "/include/water/surface.glsl"
 uniform sampler2D depthtex1;
 #endif
 

@@ -1,11 +1,14 @@
-#ifndef INCLUDE_WATER
-#define INCLUDE_WATER 1
+#ifndef INCLUDE_WATER_SURFACE
+#define INCLUDE_WATER_SURFACE 1
+
+// Shading of the water layer seen from above: body colour, far water model, foam, reflection and glint (water_shade).
+// Include after settings.glsl and uniforms.glsl.
 
 #include "/include/lighting/surface.glsl"
 #include "/include/sky/clouds.glsl"
 #include "/include/sky/skymap.glsl"
 #ifndef LOD_PATH
-#include "/include/water_slope.glsl"
+#include "/include/water/slope.glsl"
 #endif
 
 #if WATER_FAR_TEXTURE
