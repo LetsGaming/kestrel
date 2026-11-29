@@ -125,7 +125,8 @@ vec3 dimvol_upsample(ivec2 px) {
   }
   return sum / wsum;
 #else
-  vec2 jit = vec2(blue(px, frameCounter), blue(px + ivec2(113, 71), frameCounter)) - 0.5;
+  int jf = TAA_ENABLED == 1 ? frameCounter : 0;
+  vec2 jit = vec2(blue(px, jf), blue(px + ivec2(113, 71), jf)) - 0.5;
   vec2 p = (vec2(px) + 0.5) / res * vec2(hs) - 0.5 + jit * 0.9;
   ivec2 i0 = ivec2(floor(p));
   vec2 f = p - vec2(i0);
