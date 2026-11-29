@@ -129,19 +129,10 @@ All of these options are on the Underwater page. They change nothing above water
 - **Sky From Below** (default Combined). The sky that you see when you look up under water.
   - Combined (recommended) shows the whole sky and a readable surface. See Surface Visibility.
   - Clear sky shows the whole sky and no visible surface. Low-end PC and Fast start with Clear sky.
-  - Natural has a soft edge. The view up is clearer when you swim closer to the surface.
-  - Wavy circle bends the sky with the waves and has a hard edge.
-  - Hard circle has a hard edge and a bright rim.
-  - Soft fade is the oldest look.
-  - Physical edge and Physical edge, clear near surface are tests.
-- **Surface Ripples.** How strong the ripples look from below. They work with Wavy circle and Natural.
-- **Surface From Below.** What the surface shows outside the sky circle. The default is Full mirror in Balanced, Quality and Ultra, Faint hint in Fast, and Flat dark in Low-end PC.
+- **Surface Ripples.** How strong the ripples look from below.
+- **Open Water Shading.** How the water around you is colored. The default is Depth shaded. Low-end PC uses Flat dark.
   - Flat dark is one color.
-  - Faint hint is the water color with a blurred trace of the scene.
-  - Screen mirror mirrors what is on the screen. It needs Water Reflections above Off.
-  - Full mirror keeps a memory of what you saw before. Look down for a moment first.
-  - Full and screen mirror uses both. It also needs Water Reflections above Off.
-- **Surface Mirror Detail** (default High). How sharp the full mirror looks. High looks very good and costs a little more. Low-end PC uses Normal. A change needs a shader reload.
+  - Depth shaded gets darker with depth and toward the floor.
 - **Underwater Range** (default Far). How far you can see when you swim. Short is the old look. Water Murkiness on the Water page still applies.
 - **Dancing Sunlight** (default on). Moving patches of sunlight on the bottom. They show only by day and only while you are under water.
 - **Sunlight Strength** (default Soft). How strongly the patches brighten and darken the bottom.

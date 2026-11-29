@@ -45,7 +45,3 @@ This file defines the terms that a reader of the KESTREL code needs: pack terms,
 - **Jitter**: the sub pixel offset of the projection for each frame (Halton 2, 3, period 16). The gbuffers vertex stage adds it. The shaders remove it when they rebuild positions from depth.
 - **labPBR**: a resource pack format with extra material textures next to the color texture. The `_n` texture holds normal xy, ambient occlusion and height. The `_s` texture holds smoothness, F0 or metal id, porosity and emission. KESTREL reads them with `COMPAT_LABPBR`.
 - **TPDF dither**: triangular probability density blue noise. `composite4` adds it before the 8 bit store.
-
-## Underwater
-
-- **Underwater direction map**: the fixed 256 by 64 maps in colortex14 and colortex15. `deferred5` writes them when `UNDERWATER_MIRROR` is 3. The maps are indexed by view direction. Colortex14 holds scene color with a confidence value. Colortex15 holds the hit depth below the eye. The underwater surface mirror reads them.
