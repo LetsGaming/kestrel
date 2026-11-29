@@ -6,7 +6,7 @@ This file describes the voxel light field that tints block light. It covers the 
 
 | File | Role |
 |---|---|
-| `shaders/block.properties` | Emitter ids 1 to 42 (the table index). Ids 43 to 99 are reserved. Ids from 100 are free. |
+| `shaders/block.properties` | Emitter ids 1 to 43 (the table index). Ids 44 to 99 are reserved. Ids from 100 are free. |
 | `shaders/item.properties` | The same ids for held items, so `heldItemId` indexes the table directly. |
 | `shaders/include/lighting/lightfield.glsl` | Window constants, voxel codes, the color and level table, `lf_emitter` and `lf_item_color`. |
 | `shaders/include/lighting/blocklight.glsl` | Block light curve, hue field sampling, handheld term and the `block_light` overloads. |
