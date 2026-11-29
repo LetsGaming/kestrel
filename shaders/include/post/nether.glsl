@@ -152,7 +152,7 @@ vec3 ember_layer(vec3 ro, vec3 rd, float scene_dist, float cell_size, int steps,
       float h3 = ember_hash(cell, salt + 3.0);
       float h4 = ember_hash(cell, salt + 4.0);
       float age = fract(tm / life + h4);
-      vec2 sway = 0.18 * cell_size * vec2(sin(tm * 1.1 + h1 * 6.2831853), sin(tm * 0.8 + h2 * 6.2831853));
+      vec2 sway = 0.18 * cell_size * vec2(sin(tm * wrap_rate(1.1) + h1 * 6.2831853), sin(tm * wrap_rate(0.8) + h2 * 6.2831853));
       vec3 c = (cell + vec3(0.25 + 0.5 * h1, 0.1 + 0.75 * age, 0.25 + 0.5 * h3)) * cell_size;
       c.xz += sway * 0.35;
       vec3 w = c - ro;
@@ -164,7 +164,7 @@ vec3 ember_layer(vec3 ro, vec3 rd, float scene_dist, float cell_size, int steps,
         float k = exp(-d2 / (r_eff * r_eff)) * (r * r) / (r_eff * r_eff);
         float halo = exp(-d2 / (16.0 * r_eff * r_eff)) * 0.06 * (r * r) / (r_eff * r_eff);
         float fade = smoothstep(0.0, 0.12, age) * (1.0 - age) * (1.0 - age);
-        float flick = 0.75 + 0.25 * sin(tm * 7.85 + h2 * 40.0);
+        float flick = 0.75 + 0.25 * sin(tm * wrap_rate(7.85) + h2 * 40.0);
         vec3 col = mix(vec3(1.0, 0.55, 0.16), vec3(0.6, 0.10, 0.02), age);
         acc += col * ((k + halo) * 5.0 * fade * flick);
       }

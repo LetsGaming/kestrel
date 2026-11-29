@@ -261,7 +261,7 @@ vec3 sky_stars(vec3 d) {
 #ifndef LOD_PATH
     float ph = 6.28 * sky_hash(id + 29.9);
     float amp = 1.0 + 0.6 * (1.0 - clamp(d.y, 0.0, 1.0));
-    tw = 1.0 - amp * (0.09 * sin(frameTimeCounter * 2.1 + ph) + 0.06 * sin(frameTimeCounter * 4.7 + ph * 1.7));
+    tw = 1.0 - amp * (0.09 * sin(frameTimeCounter * wrap_rate(2.1) + ph) + 0.06 * sin(frameTimeCounter * wrap_rate(4.7) + ph * 1.7));
 #endif
 #if DIMENSION == 0
     vec3 tint = mix(vec3(1.0, 0.80, 0.65), vec3(0.70, 0.80, 1.0), sky_hash(id + 5.5));
