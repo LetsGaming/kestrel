@@ -57,6 +57,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Copper torches and copper lanterns now glow at the flame, like other torches and lanterns. The copper frame stays normally lit.
 - Presets without corner shading now light leaves: shaded trees no longer turn near black. In Fast and Balanced, Glowing Leaves had no effect since corner shading was switched off, and Low-end PC never had it. It costs about 0.1 ms in dense forest at Balanced.
 - Quality preset: the straight vertical seam in the clouds is gone. It costs about 0.2 ms.
 - Redstone blocks and powered redstone wire now give a red glow under open sky as well as indoors, and the glow is stronger. It shows clearly at night and indoors and only faintly by day.
