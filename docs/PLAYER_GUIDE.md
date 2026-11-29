@@ -104,7 +104,7 @@ Options with the cost "none" do not raise your frame rate. Do not change them fo
 
 - **Distance Haze**, **Haze Starts At** and **Horizon Haze** (Sky and Clouds) set how far land fades into the air and how it melts into the sky. The lowest Distance Haze value turns the haze off.
 - **Moon Shading** draws the moon as a ball with phases.
-- **Cloud Shadows** (Clouds page) lets clouds shade the ground. **Cloud Shadow Range** and **Cloud Shadow Darkness** tune the shadows.
+- **Cloud Shadows** (Clouds page) lets clouds shade the ground. **Cloud Shadow Darkness** sets how dark the shadows are.
 
 ## Cloud height and tall builds
 

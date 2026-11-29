@@ -1,27 +1,15 @@
 #ifndef INCLUDE_CLOUDS
 #define INCLUDE_CLOUDS 1
 
-#if CLOUD_SHADOW_REACH > 0
-#define CS_FADE_A 1200.0
-#define CS_FADE_B 2000.0
-#else
-#define CS_FADE_A 350.0
-#define CS_FADE_B 700.0
-#endif
-#if CLOUD_SHADOW_MAP > 0 || CLOUD_SHADOW_REACH > 1
 #define CS_SUN_A 0.04
 #define CS_SUN_B 0.18
-#else
-#define CS_SUN_A 0.1
-#define CS_SUN_B 0.35
-#endif
 
 #include "/include/sky/fog.glsl"
 #include "/include/sky/cloud_wind.glsl"
 
 #if DIMENSION == 0 && CLOUDS_AMOUNT > 0 && !defined(LOD_PATH)
 #define CLOUDS_ACTIVE 1
-#if CLOUD_SHADOWS > 0 && CLOUD_SHADOW_MAP > 0
+#if CLOUD_SHADOWS > 0
 #define CS_MAP_ON 1
 #endif
 uniform float cloudHeight;
@@ -640,7 +628,6 @@ float cloud_reflect_alpha(vec2 xz) {
   return 1.0 - exp(-6.0 * cloud_plane_thick(xz, frameTimeCounter));
 }
 
-#if CLOUD_SHADOWS > 0
 #ifdef CS_MAP_ON
 // Cloud shadow map. A square of CSM_SIZE texels over CSM_WIDTH blocks in the cloud plane (world xz), centred on the camera
 // and snapped to the texel grid, so a texel always stays at the same world position and the shadows cannot swim. It is
@@ -717,44 +704,6 @@ float cloud_shadow_at(vec3 rel, float max_s) {
 
 float cloud_ground_shadow(vec3 rel) {
   return cloud_shadow_at(rel, CLOUD_SHADOW_STRENGTH);
-}
-#endif
-#else
-// Share of the sun that passes the cloud layer above the point at camera relative position rel (1 means no shadow).
-// The point is carried along the sun direction to the mid plane of the layer and looks up the same weather map as the
-// march (low frequency only: CLOUD_SHADOWS 1 drops the 190 block octave), so shadows sit under the clouds. The edge
-// widens with the distance to the plane and the distance to the camera. max_s is the strongest shadow. No shadow above
-// the layer, at a low sun or in rain. It fades out between CS_FADE_A and CS_FADE_B blocks (350 to 700, or 1200 to 2000
-// with CLOUD_SHADOW_REACH). Beyond 300 blocks the reach options read the cheap weather map.
-float cloud_shadow_at(vec3 rel, float max_s) {
-  vec3 l = sun_dir_world();
-  float dist = length(rel.xz);
-  float k = smoothstep(CS_SUN_A, CS_SUN_B, l.y) * (1.0 - cloud_state().rain) * (1.0 - smoothstep(CS_FADE_A, CS_FADE_B, dist));
-  if (k <= 0.0) {
-    return 1.0;
-  }
-  vec3 p = cameraPosition + rel;
-  vec2 sl = cloud_slab();
-  float mid = sl.x + 0.35 * sl.y;
-  float below = 1.0 - smoothstep(mid, sl.x + sl.y, p.y);
-  if (below <= 0.0) {
-    return 1.0;
-  }
-  float dy = mid - p.y;
-  vec2 xz = p.xz + l.xz * (dy / max(l.y, 0.1));
-#if CLOUD_SHADOW_REACH > 0
-  int wlod = dist > 300.0 ? 0 : (CLOUD_SHADOWS > 1 ? 2 : 1);
-  float c = cloud_weather_lod(xz, frameTimeCounter, wlod).x;
-#else
-  float c = cloud_weather(xz, frameTimeCounter, CLOUD_SHADOWS > 1).x;
-#endif
-  float soft = 0.2 + 0.25 * saturate(abs(dy) / sl.y) + 0.15 * saturate(dist / 2000.0);
-  return 1.0 - max_s * smoothstep(0.03, 0.03 + soft, c) * below * k;
-}
-
-// Ground shadow on the direct sun term. At most 0.6, so clear sun always keeps 40 percent.
-float cloud_ground_shadow(vec3 rel) {
-  return cloud_shadow_at(rel, 0.6);
 }
 #endif
 #endif

@@ -90,8 +90,7 @@ test('the pack hides the confusing options, hides five underwater options, keeps
     ledgerText: null,
   });
   const placed = new Set([...r.screens.values()].flat());
-  for (const h of ['CLOUD_SHADOW_MAP',
-    'TAA_BLEND']) {
+  for (const h of ['TAA_BLEND']) {
     assert.ok(HIDDEN_OPTIONS.includes(h), h);
     assert.ok(!placed.has(h), h);
   }

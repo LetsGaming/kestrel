@@ -15,8 +15,6 @@
 - New option Surface Visibility (Low, Medium, High) sets how strong the waves, the sun glitter, the cone edge and the darker water outside the cone are.
 - New option Surface Motion (Off, Calm, Normal) sets how fast the surface waves move. Calm is the default. Off freezes the pattern, so nothing moves. It is not changed by the profiles, like Comfort Mode.
 - Cloud Shadows (Off, Simple, Detailed) darken the ground under clouds. They come from a map of the cloud layer around the camera and reach about 1500 blocks, so far land and Voxy terrain get cloud shadows that move with the clouds. Balanced uses Simple. Quality and Ultra use Detailed. Low-end PC and Fast have them off. Cloud Shadow Darkness sets how dark they are.
-- Cloud Shadow Style (Basic, Wide, Wide and deep, Direct) works from the options file. The default is Wide. Wide and deep keeps a base shadow under every covered cloud and gets darker under thick cloud. Direct reads the clouds along the sun ray for each lit pixel and needs no map. Its shadow is stronger under cloud.
-- Cloud Shadow Range (Near, Far, Far, low sun) sets how far from the camera clouds shade the ground and how low the sun may be. Default is Near.
 - Cloud colour changes smoothly through dusk and dawn instead of jumping from white to pink. Small clouds in clear sky get inner structure, a flat base and a bright lit edge. Both are always on.
 - Thunderstorms look dark and heavy, with a lower, thicker, grey green cloud deck. The new Lightning Flash option (Off, Normal, Strong; on the Comfort Options page) lights clouds and sky when lightning strikes. It is off by default.
 - Leaves, grass, flowers, crops, vines, kelp, seagrass and lily pads sway in the wind, and their shadows move with them. Plants Swaying (Off, Normal, Strong) and Sway Speed set it. It is off at Low-end PC and Fast.
@@ -57,6 +55,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Cloud shadows turned on in the Low-end PC or Fast preset now look like the shadows in the other presets. They were about twice as dark and ignored Cloud Shadow Darkness.
 - Cloud Shadows set to Detailed now follows the small clouds again. It looked the same as Simple.
 - Copper torches and copper lanterns now glow at the flame, like other torches and lanterns. The copper frame stays normally lit.
 - Presets without corner shading now light leaves: shaded trees no longer turn near black. In Fast and Balanced, Glowing Leaves had no effect since corner shading was switched off, and Low-end PC never had it. It costs about 0.1 ms in dense forest at Balanced.
@@ -88,7 +87,6 @@
 ### Removed
 - Underwater menu: Sky From Below keeps only Clear sky and Combined (Soft fade, Hard circle, Wavy circle, Natural and both Physical edge values are gone). Surface Mirror Detail is gone. Surface From Below is now Open Water Shading with Flat dark and Depth shaded (Faint hint, Screen mirror, Full mirror and Full and screen mirror are gone). Underwater Wobble no longer has Sky only. Presets look the same.
 - The hidden Corner Dark By Lamps option is removed. Lamp and torch light stays free of ambient occlusion, as before.
-- The hidden Wide and deep and Direct cloud shadow styles are removed.
 - The hidden option for steadier far water glint is removed. It had no visible effect.
 - The hidden option for a different shadow bias on slopes is removed. It had no visible effect.
 - The hidden Hide Far Water Line and Big Waves Close Up options are removed. They had no visible effect.
