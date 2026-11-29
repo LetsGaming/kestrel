@@ -46,7 +46,7 @@ layout(location = 0) out vec4 out_c2;
 void main() {
   vec4 tex = texture(gtexture, v_uv) * v_color;
 #ifdef GBUF_GLINT
-  float pulse = 0.75 + 0.25 * sin(frameTimeCounter * 2.5);
+  float pulse = 0.75 + 0.25 * sin(frameTimeCounter * wrap_rate(2.5));
   out_c2 = vec4(tex.rgb * (0.55 * pulse), 0.0);
 #else
   if (tex.a < 0.1) {
