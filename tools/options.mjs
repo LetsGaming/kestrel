@@ -1,5 +1,5 @@
-// The only place where a pack option is defined. The settings block of shaders/settings.glsl and the profiles and
-// screens of shaders/shaders.properties are generated from this file.
+// The only place where a pack option is defined. The settings block of shaders/settings.glsl and the profiles,
+// screens and sliders of shaders/shaders.properties are generated from this file.
 //
 // To add an option: add it to a group, put it on a screen in SCREENS (or set hidden), run
 // node tools/gen_options.mjs --write, then add the lines that node tools/gen_options.mjs --skeleton prints to
