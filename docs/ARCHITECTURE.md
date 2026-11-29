@@ -31,7 +31,7 @@ This file describes the file layout, the pass list, the buffers and the shared i
 
 The passes before `composite` run in this order:
 
-1. `prepare` writes the cloud shadow map (256 by 256) into colortex13. It runs only when CLOUD_SHADOW_MAP is above 0.
+1. `prepare` writes the cloud shadow map (256 by 256) into colortex13. It runs only when clouds and cloud shadows are on.
 2. `deferred` (AO)
 3. `deferred1` (clouds)
 4. `deferred2` (lighting)
