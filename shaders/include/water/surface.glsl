@@ -144,7 +144,7 @@ float water_schlick(float c) {
 // Thin white edge where the water is shallow (vertical depth to the opaque pixel behind it below about 0.3 blocks),
 // broken up by two slow sines and lapping in and out. Fades out between 28 and 80 blocks. thick is the path length
 // behind the surface; 64 means nothing was found behind it. Only on top faces and not at grazing views: there the
-// vertical depth behind the surface is small everywhere (a tank wall, any far shore), which painted a white band.
+// vertical depth behind the surface is small everywhere (a tank wall, any far shore), which would paint a white band.
 float water_foam(vec3 rel, float thick, float dir_y, float top) {
   float vd = thick * abs(dir_y);
   float dist = length(rel);
@@ -201,8 +201,8 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
 #else
   // No shadow map lookup and no cloud shadow for the water body: it is dim and soft, and the glint below takes the real
   // shadow only where it can be seen.
-  // The sky light fallback is the only roof test here, so it is tightened: one leaf layer (light 14) keeps 0.76, light 12
-  // keeps 0.41. The shadow map no longer darkens the water body, and this dims roofed and enclosed water instead.
+  // The sky light fallback is the only roof test here, so it is steep: one leaf layer (light 14) keeps 0.76, light 12
+  // keeps 0.41. It dims roofed and enclosed water.
   float roof = lm.y * lm.y;
   vec3 diff = light_surface_vis(scatter, n_geo, vec2(lm.x, roof * roof), 1.0, flags | GB_FLAG_NO_SHADOW, rel, sun_vis);
 #endif
