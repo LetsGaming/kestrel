@@ -114,7 +114,7 @@ A buffer without a clear directive is cleared every frame.
 | colortex10 | RGBA16F | 0.25, or 0.5 at `VL_QUALITY 2` | dim -1: no; else yes | `deferred3` | `deferred3` (Nether), `composite` |
 | colortex11 | RGBA8 (dim 0) | 1 | yes | `gbuffers_water`, hand and entity programs | `composite`, `composite1`, `deferred2` |
 | colortex12 | RGBA16F (dim 0) | 0.12, or 0.15 at `REFLECTIONS 2` | no | `deferred4` | `deferred4`, `gbuffers_water`, `composite` |
-| colortex13 | RG16F (dim 0) | 256 x 256 texels | no | `prepare` | every program that calls the cloud shadow functions |
+| colortex13 | R16F (dim 0) | 256 x 256 texels | no | `prepare` | every program that calls the cloud shadow functions |
 
 colortex14 and colortex15 are free.
 
@@ -137,7 +137,7 @@ colortex14 and colortex15 are free.
 | colortex10, dim -1 | in-scattered light | a: optical depth | `post/nether.glsl` |
 | colortex11 | rg: 0.5 plus water slope (0 means no water), b: sky reflection weight | a: hand mask | `water/packed.glsl` |
 | colortex12 | sky radiance by direction | a: 1 valid, 0 stale | `sky/skymap.glsl` |
-| colortex13 | g: cloud coverage | r unused | `sky/clouds/shadow.glsl` |
+| colortex13 | r: cloud coverage | | `sky/clouds/shadow.glsl` |
 | `exposurestate` | rg: 16 bit log2 gain, b: unused | a: 1 valid | `post/exposure.glsl` |
 
 ### Images and textures

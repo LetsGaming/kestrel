@@ -11,8 +11,8 @@
 #ifdef CS_MAP_ON
 // Cloud shadow map. A square of CSM_SIZE texels over CSM_WIDTH blocks in the cloud plane (world xz), centred on the camera
 // and snapped to the texel grid, so a texel always stays at the same world position and the shadows cannot swim. It is
-// written once per frame by the prepare pass (program/prepare_cloudmap.glsl) into colortex13. g is the visible coverage the
-// sky multiplies into the density; r, b and a are 0. Reader: cloud_shadow_opacity. Wind and time are the sky's, so the
+// written once per frame by the prepare pass (program/prepare_cloudmap.glsl) into colortex13. r is the visible coverage the
+// sky multiplies into the density. Reader: cloud_shadow_opacity. Wind and time are the sky's, so the
 // shadows move with the clouds.
 const float CSM_SIZE = 256.0;
 const float CSM_WIDTH = 3072.0;
@@ -29,7 +29,7 @@ vec4 cloud_shadow_map_texel(ivec2 px) {
   vec2 sl = cloud_slab();
   vec2 wxz = xz + CLOUD_WIND_DIR * (0.04 * CSM_PLANE * sl.y);
   float cov = smoothstep(0.02, 0.5, cloud_weather_lod(wxz, frameTimeCounter, CLOUD_SHADOWS > 1 ? 2 : 1).x);
-  return vec4(0.0, cov, 0.0, 0.0);
+  return vec4(cov, 0.0, 0.0, 0.0);
 }
 #else
 uniform sampler2D colortex13;
@@ -62,12 +62,12 @@ float cloud_shadow_opacity(vec3 rel) {
   ivec2 i0 = ivec2(floor(f));
   vec2 w = f - vec2(i0);
   ivec2 hi = ivec2(int(CSM_SIZE) - 1);
-  vec2 a = texelFetch(colortex13, clamp(i0, ivec2(0), hi), 0).rg;
-  vec2 b = texelFetch(colortex13, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0).rg;
-  vec2 c = texelFetch(colortex13, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).rg;
-  vec2 g = texelFetch(colortex13, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).rg;
-  vec2 m = mix(mix(a, b, w.x), mix(c, g, w.x), w.y);
-  return m.y * below * edge;
+  float a = texelFetch(colortex13, clamp(i0, ivec2(0), hi), 0).r;
+  float b = texelFetch(colortex13, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0).r;
+  float c = texelFetch(colortex13, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).r;
+  float g = texelFetch(colortex13, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).r;
+  float m = mix(mix(a, b, w.x), mix(c, g, w.x), w.y);
+  return m * below * edge;
 }
 
 #endif

@@ -21,7 +21,7 @@ const bool colortex9Clear = false;
 const int colortex11Format = RGBA8;
 const int colortex12Format = RGBA16F;
 const bool colortex12Clear = false;
-const int colortex13Format = RG16F;
+const int colortex13Format = R16F;
 const bool colortex13Clear = false;
 */
 #elif DIMENSION == -1
