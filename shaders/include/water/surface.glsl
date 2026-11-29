@@ -161,6 +161,9 @@ float water_foam(vec3 rel, float thick, float dir_y, float top) {
 }
 #endif
 
+// A biome water colour (linear, largest channel 1) equal to this leaves the scatter hue unchanged.
+#define WATER_REF_BIOME vec3(0.065, 0.23, 1.0)
+
 // Shades a water pixel. n is the (possibly wave perturbed) world normal, n_geo the flat one used for diffuse light,
 // rel the camera relative position, dir the normalized view direction, thick the water path length in blocks
 // behind the surface, tint the vertex color (biome water color), shore the 0 to 1 edge fade.
@@ -182,10 +185,10 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   biome /= max(max(biome.r, max(biome.g, biome.b)), 0.001);
 #if WATER_FAR_TEXTURE
   float hue_far = water_lod_k_eff(length(rel));
-  vec3 hue = mix(vec3(1.0), clamp(biome / vec3(0.065, 0.23, 1.0), mix(0.25, 0.5, hue_far), mix(4.0, 2.0, hue_far)),
+  vec3 hue = mix(vec3(1.0), clamp(biome / WATER_REF_BIOME, mix(0.25, 0.5, hue_far), mix(4.0, 2.0, hue_far)),
                  0.35 * (1.0 - 0.8 * hue_far));
 #else
-  vec3 hue = mix(vec3(1.0), clamp(biome / vec3(0.065, 0.23, 1.0), 0.25, 4.0), 0.35);
+  vec3 hue = mix(vec3(1.0), clamp(biome / WATER_REF_BIOME, 0.25, 4.0), 0.35);
 #endif
   vec3 scatter = mix(vec3(0.03, 0.18, 0.24), vec3(0.01, 0.06, 0.16), deep) * hue;
   // Body chroma of the near water; the LOD water takes water_far_grade instead.

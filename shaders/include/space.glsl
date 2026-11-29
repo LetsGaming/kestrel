@@ -23,12 +23,15 @@ float combined_depth(ivec2 px) {
   return texelFetch(depthtex0, px, 0).r;
 }
 
+// A translucent surface closer than this many blocks counts as the first person arm.
+#define HAND_COVER_DIST 1.5
+
 // Where a near translucent draw (the first person arm, drawn by the translucent entity program) covers the pixel,
 // colortex1 and 2 still hold the surface behind it, so the lighting pass needs the opaque depth there.
 float lighting_depth(ivec2 px, vec2 uv) {
   float d0 = texelFetch(depthtex0, px, 0).r;
   float d1 = texelFetch(depthtex1, px, 0).r;
-  if (d0 < d1 && length(view_pos_from_depth(uv, d0)) < 1.5) {
+  if (d0 < d1 && length(view_pos_from_depth(uv, d0)) < HAND_COVER_DIST) {
     return d1;
   }
   return d0;

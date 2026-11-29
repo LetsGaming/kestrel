@@ -69,7 +69,7 @@ vec3 nether_fog(vec3 color, float dist, vec3 dir) {
   float t_pool = exp(-od_pool);
   res = res * t_pool + c_pool * (1.0 - t_pool);
   float t_glow = t_air * t_sulfur * t_pool;
-  vec3 c_glow = vec3(1.0, 0.48, 0.14) * (0.22 * k_i * (0.35 + 0.65 * (1.0 - smoothstep(55.0, 125.0, ym))));
+  vec3 c_glow = NETHER_LAVA_GLOW * (0.22 * k_i * (0.35 + 0.65 * (1.0 - smoothstep(55.0, 125.0, ym))));
   res += c_glow * (heat * (0.2 + 0.8 * (1.0 - t_glow)));
   float t_ash = exp(-od_ash);
   float band = smoothstep(52.0, 78.0, ym) * (1.0 - smoothstep(88.0, 112.0, ym));

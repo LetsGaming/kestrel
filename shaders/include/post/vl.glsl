@@ -28,10 +28,10 @@
 #define VL_CLOUD_STRIDE 2
 #endif
 
-// Mie extinction per block at sea level haze. The height profile mirrors fog_scatter: constant below y 62, then
+// Mie extinction per block at sea level haze. The height profile mirrors fog_scatter: constant below SEA_LEVEL, then
 // exponential with a 40 block scale height. The base value is about 20 times the physical haze so that shafts show.
 #define VL_SIGMA 0.004
-#define VL_BASE_Y 62.0
+#define VL_BASE_Y SEA_LEVEL
 #define VL_SCALE_HEIGHT 40.0
 #define VL_MIE_G 0.6
 #define VL_ISO_MIX 0.3

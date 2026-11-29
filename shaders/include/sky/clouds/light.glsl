@@ -99,7 +99,7 @@ vec3 cloud_finish(vec3 rgb, float dist, vec3 dir, vec3 sky, float dw, float lit_
 #if RAIN_SKY_TINT > 0
   float lag = rainStrength * (1.0 - cst.rain);
   float tk = lag * (0.3 + 0.7 * cst.day) * (RAIN_SKY_TINT == 2 ? 0.75 : 0.5);
-  rgb = mix(rgb, vec3(luma(rgb)) * vec3(0.88, 0.95, 1.05) * 0.6, tk);
+  rgb = mix(rgb, vec3(luma(rgb)) * RAIN_GREY_TINT * 0.6, tk);
 #endif
   return mix(rgb, vec3(luma(rgb) * 0.8), cst.rain * 0.5);
 }

@@ -42,6 +42,7 @@ vec3 foliage_wind(vec3 rel, float id_f, float top, vec3 n) {
   }
   vec3 wp = rel + cameraPosition;
   float t = frameTimeCounter;
+  // The ids are the wind classes of block.properties.
   if (id == 112) {
     return vec3(0.0, 0.015 * amp * sin(fw_w(0.5) * t + dot(wp.xz, vec2(0.9, 0.5))), 0.0);
   }
