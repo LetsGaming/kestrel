@@ -27,6 +27,26 @@ layout(location = 0) out vec4 out_cloud;
 
 #ifdef CLOUD_BUFFERED
 uniform sampler2D colortex9;
+uniform sampler2D depthtex2;
+
+// Alpha of a texel that was not marched. It is above every real transmittance, so the history can tell it apart, and a
+// sky pixel that still reads it gets clear sky.
+const float CLOUD_SKIPPED_A = 1.001;
+
+// deferred2 reads a texel only from sky pixels at most 2 texels away (cloud_half_sample). One 2 by 2 gather in each texel
+// block of that window looks for such a pixel in depthtex2 (no hand, as in deferred2). A sky gap under 3 px can fall
+// between the gathers. uv is the screen position of the texel center.
+bool cloud_texel_hidden(vec2 uv) {
+  vec2 texel = vec2(CLOUD_BUF_DIV) / vec2(viewWidth, viewHeight);
+  for (int j = -2; j <= 2; j++) {
+    for (int i = -2; i <= 2; i++) {
+      if (any(greaterThanEqual(textureGather(depthtex2, uv + vec2(i, j) * texel), vec4(1.0)))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 // Blends the history of colortex9 (kept between frames, read in the same pass that writes it) into the new sample. The
 // history is reprojected through the cloud position (a point at 35 percent of the ray inside the slab), so camera
@@ -68,8 +88,14 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid) {
   vec2 hp = puv * texels - 0.5;
   ivec2 i0 = ivec2(floor(hp));
   vec2 fr = hp - vec2(i0);
-  vec4 h = mix(mix(texelFetch(colortex9, clamp(i0, ivec2(0), hi), 0), texelFetch(colortex9, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0), fr.x),
-               mix(texelFetch(colortex9, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0), texelFetch(colortex9, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0), fr.x), fr.y);
+  vec4 h00 = texelFetch(colortex9, clamp(i0, ivec2(0), hi), 0);
+  vec4 h10 = texelFetch(colortex9, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0);
+  vec4 h01 = texelFetch(colortex9, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0);
+  vec4 h11 = texelFetch(colortex9, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0);
+  if (max(max(h00.a, h10.a), max(h01.a, h11.a)) > 0.5 * (1.0 + CLOUD_SKIPPED_A)) {
+    return cur;
+  }
+  vec4 h = mix(mix(h00, h10, fr.x), mix(h01, h11, fr.x), fr.y);
   if (h.a <= 0.0 && h.r + h.g + h.b <= 0.0) {
     return cur;
   }
@@ -84,12 +110,14 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid) {
 
 // Target colortex9 (reduced size): premultiplied cloud color in rgb and transmittance in a, for the view direction of the
 // texel center. The cloud color never depends on depth, so every full size sky pixel can sample it with the weighted
-// taps of cloud_half_sample. Tiers 1 and 2 only; tier 0 stays inline in deferred2.
+// taps of cloud_half_sample. A texel that no sky pixel can read is not marched (cloud_texel_hidden). Tiers 1 to 3; tier 0
+// stays inline in deferred2.
 // Writer: deferred1 (this program). Readers: deferred1 (history) and deferred2.
 void main() {
   vec4 cl = vec4(0.0, 0.0, 0.0, 1.0);
 #ifdef CLOUD_BUFFERED
-  vec2 uv = taa_unjitter_uv(gl_FragCoord.xy * CLOUD_BUF_DIV / vec2(viewWidth, viewHeight));
+  vec2 screen_uv = gl_FragCoord.xy * CLOUD_BUF_DIV / vec2(viewWidth, viewHeight);
+  vec2 uv = taa_unjitter_uv(screen_uv);
   vec3 rel = view_to_world_rel(view_pos_from_depth(uv, 1.0));
   vec3 dir = rel / max(length(rel), 0.0001);
   float t0;
@@ -103,6 +131,10 @@ void main() {
   }
   // The thin layers lie above the main layer, so they show on upward rays that never cross it.
   if (spans || dir.y > 0.06) {
+    if (cloud_texel_hidden(screen_uv)) {
+      out_cloud = vec4(0.0, 0.0, 0.0, CLOUD_SKIPPED_A);
+      return;
+    }
     vec3 sky = fog_sky(sky_radiance(dir), dir);
     cl = cloud_layer(dir, sky);
   }
