@@ -19,7 +19,7 @@ const UNIFORM_TYPES = {
   cameraPosition: 'vec3', previousCameraPosition: 'vec3', sunPosition: 'vec3', moonPosition: 'vec3', fogColor: 'vec3',
   skyColor: 'vec3', sunAngle: 'float', rainStrength: 'float', wetness: 'float', thunderStrength: 'float', near: 'float',
   far: 'float', viewWidth: 'float', viewHeight: 'float', frameTime: 'float', frameTimeCounter: 'float',
-  frameCounter: 'int', isEyeInWater: 'int', moonPhase: 'int', worldTime: 'int', worldDay: 'int',
+  frameCounter: 'int', blindness: 'float', darknessFactor: 'float', isEyeInWater: 'int', moonPhase: 'int', worldTime: 'int', worldDay: 'int',
 };
 
 // opaqueInputs feeds the fragment parameters from stage inputs, so an optimiser cannot fold branches away.

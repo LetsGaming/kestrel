@@ -37,7 +37,7 @@ void main() {
 #ifdef SSR_ACTIVE
   vec4 pk11 = texelFetch(colortex11, px, 0);
   if (pk11.r > 0.01 && !hand_px) {
-    t.rgb += ssr_water(px, pk11, t.rgb);
+    t.rgb += ssr_water(px, pk11, t.rgb) * effect_clear();
   }
 #endif
   ivec2 spx = px;
@@ -89,27 +89,28 @@ void main() {
     } else {
       scene = uw_ambient(dwc.y, 2.0);
     }
+    scene *= effect_clear();
   }
 #endif
 #ifdef VL_ACTIVE
   if (!hand_px && vl_gate() > 0.0) {
-    scene += vl_upsample(px);
+    scene += vl_upsample(px) * effect_clear();
   }
 #endif
 #ifdef DIMVOL_ACTIVE
   if (isEyeInWater == 0) {
-    scene += dimvol_upsample(px);
+    scene += dimvol_upsample(px) * effect_clear();
   }
 #endif
 #ifdef NETHERVOL_ACTIVE
-  scene = nethervol_apply(scene, px);
+  scene = mix(scene, nethervol_apply(scene, px), effect_clear());
 #endif
 #ifdef NETHER_EMBERS_ACTIVE
   if (isEyeInWater == 0) {
     vec2 res_e = vec2(viewWidth, viewHeight);
     float d_e = texelFetch(depthtex1, px, 0).r;
     vec3 rel_e = view_to_world_rel(view_pos_from_depth((vec2(px) + 0.5) / res_e, d_e >= 1.0 ? 1.0 : d_e));
-    scene += nether_embers(normalize(rel_e), d_e >= 1.0 ? 1.0e4 : length(rel_e));
+    scene += nether_embers(normalize(rel_e), d_e >= 1.0 ? 1.0e4 : length(rel_e)) * effect_clear();
   }
 #endif
   out_color = vec4(hdr_safe(scene * (1.0 - t.a) + t.rgb), 1.0);
