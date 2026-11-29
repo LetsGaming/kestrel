@@ -96,9 +96,13 @@ void main() {
   float t1;
   float tcloud = 100000.0;
   float tmid = 3000.0;
-  if (cloud_span(dir, t0, t1)) {
+  bool spans = cloud_span(dir, t0, t1);
+  if (spans) {
     tcloud = t0;
     tmid = mix(t0, t1, 0.35);
+  }
+  // The thin layers lie above the main layer, so they show on upward rays that never cross it.
+  if (spans || dir.y > 0.06) {
     vec3 sky = fog_sky(sky_radiance(dir), dir);
     cl = cloud_layer(dir, sky);
   }
