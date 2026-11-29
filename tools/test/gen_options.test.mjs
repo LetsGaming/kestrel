@@ -51,22 +51,24 @@ test('profile lines name every option except accessibility ones, overrides beat 
 });
 
 test('profile lines and screens are rendered between the markers', () => {
-  const reg = loadRegistry(source([opt(), opt({ name: 'B', hidden: true })], [
+  const reg = loadRegistry(source([opt({ slider: true }), opt({ name: 'B', hidden: true }), opt({ name: 'C', slider: true, hidden: true })], [
     { name: '', columns: 1, items: ['<profile> <empty>', '[SUB]'] },
     { name: 'SUB', columns: 2, items: ['A <empty>'] },
   ]));
   const before = 'x = 1\n# BEGIN generated menu\nstale\n# END generated menu\ny = 2\n';
   assert.equal(renderProperties(before, reg), [
     'x = 1', '# BEGIN generated menu',
-    'profile.LOW = A=1 B=1', 'profile.HIGH = A=1 B=1', '',
+    'profile.LOW = A=1 B=1 C=1', 'profile.HIGH = A=1 B=1 C=1', '',
     'screen.columns = 1', 'screen = <profile> <empty> [SUB]',
-    'screen.SUB.columns = 2', 'screen.SUB = A <empty>',
+    'screen.SUB.columns = 2', 'screen.SUB = A <empty>', '',
+    'sliders = A C',
     '# END generated menu', 'y = 2', '',
   ].join('\n'));
-  assert.deepEqual(reg.hidden, ['B']);
+  assert.deepEqual(reg.hidden, ['B', 'C']);
   assert.throws(() => renderProperties('x = 1\n', reg), /marker/);
   assert.throws(() => renderProperties(before + 'screen.SUB = A\n', reg), /screen\.SUB .*outside/);
   assert.throws(() => renderProperties('profile.LOW = A=0\n' + before, reg), /profile\.LOW .*outside/);
+  assert.throws(() => renderProperties(before + 'sliders = A\n', reg), /sliders .*outside/);
 });
 
 test('the registry rejects screen mistakes', () => {

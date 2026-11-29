@@ -5,7 +5,7 @@ import { parseLang, unnamedValues } from './check_options.mjs';
 import { loadRegistry, profileValue, tokensOf } from './lib/option_registry.mjs';
 
 // Writes the generated parts of the pack from tools/options.mjs.
-//   node tools/gen_options.mjs --write      rewrite shaders/settings.glsl, the profile lines and the screens
+//   node tools/gen_options.mjs --write      rewrite shaders/settings.glsl and the menu in shaders.properties
 //   node tools/gen_options.mjs --check      exit 1 if a generated part differs from the registry
 //   node tools/gen_options.mjs --skeleton   print the language keys that are missing in en_us.lang
 
@@ -17,7 +17,7 @@ const BEGIN = '// BEGIN generated options';
 const END = '// END generated options';
 const MENU_BEGIN = '# BEGIN generated menu';
 const MENU_END = '# END generated menu';
-const MENU_LINE = /^\s*(profile\.\w+|screen(?:\.\w+)*)\s*=/;
+const MENU_LINE = /^\s*(profile\.\w+|screen(?:\.\w+)*|sliders)\s*=/;
 const OPTION_LINE = /^\s*#\s*define\s+(\w+)\s+.*\/\/\s*\[/;
 
 const eolOf = text => (text.includes('\r\n') ? '\r\n' : '\n');
@@ -68,6 +68,7 @@ function menuLines(registry) {
     const key = screen.name ? `screen.${screen.name}` : 'screen';
     out.push(`${key}.columns = ${screen.columns}`, `${key} = ${tokensOf(screen).join(' ')}`);
   }
+  out.push('', `sliders = ${registry.sliders.join(' ')}`);
   return out;
 }
 
