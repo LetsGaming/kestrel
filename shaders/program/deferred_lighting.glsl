@@ -92,7 +92,7 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
       ivec2 tc = nc + ivec2(i, j);
       vec2 dp = vec2(tc) + 0.5 - pc;
       vec4 t = texelFetch(colortex9, clamp(tc, lo, hi), 0);
-      float wt = exp(-dot(dp, dp) / (2.0 * sig * sig)) * exp(-stop_k * (6.0 * abs(t.a - base.a) + 3.0 * abs(luma(t.rgb) - luma(base.rgb)) / lb));
+      float wt = exp(-dot(dp, dp) / (2.0 * sig * sig) - stop_k * (6.0 * abs(t.a - base.a) + 3.0 * abs(luma(t.rgb) - luma(base.rgb)) / lb));
       acc += t * wt;
       ws += wt;
     }
