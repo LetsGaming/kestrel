@@ -21,6 +21,8 @@
     "far",
     "frameCounter",
     "isEyeInWater",
+    "blindness",
+    "darknessFactor",
     "viewWidth",
     "viewHeight",
     "moonPhase"

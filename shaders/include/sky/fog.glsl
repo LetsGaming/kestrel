@@ -4,6 +4,11 @@
 #include "/include/sky/sky.glsl"
 #include "/include/math.glsl"
 
+#ifndef LOD_PATH
+uniform float blindness;
+uniform float darknessFactor;
+#endif
+
 // The one water absorption model (Beer-Lambert): extinction per block and channel, red dies first. Used by the water
 // surface shading, the scene seen through the water (composite_blend) and the fog and sky seen from below.
 vec3 water_extinction() {
@@ -191,12 +196,28 @@ vec3 nether_fog(vec3 color, float dist, vec3 dir) {
 }
 #endif
 
+// Share of the view that Blindness and Darkness leave. Light added after the fog pass is scaled by it.
+float effect_clear() {
+  return 1.0 - max(blindness, darknessFactor);
+}
+
+// Lava (isEyeInWater 2), powder snow (3), Blindness and Darkness end the view after a short range.
+vec3 effect_fog(vec3 color, float dist) {
+  if (isEyeInWater == 2) {
+    return mix(color, vec3(0.55, 0.09, 0.005), smoothstep(0.25, 1.5, dist));
+  }
+  if (isEyeInWater == 3) {
+    return mix(color, vec3(0.6, 0.7, 0.8), smoothstep(0.0, 2.5, dist));
+  }
+  float hide = max(blindness * smoothstep(1.0, 6.0, dist), darknessFactor * smoothstep(4.0, 15.0, dist));
+  return color * (1.0 - hide);
+}
+
 // pos is the camera relative world position, dir the normalized view direction in world space.
 // Overworld: Rayleigh and Mie extinction multiply the terrain color (it keeps its hue), the lost light is replaced by
 // sky colored in-scatter, and the last part of the far terrain range melts into the sky so the world has no hard end.
 // Vanilla and LOD pixels use the same call.
-vec3 fog_apply(vec3 color, vec3 pos, vec3 dir) {
-  float dist = length(pos);
+vec3 fog_world(vec3 color, float dist, vec3 dir) {
   vec3 fc = fog_color_at(dir);
 #if DIMENSION == 0
   if (isEyeInWater != 1) {
@@ -239,6 +260,11 @@ vec3 fog_apply(vec3 color, vec3 pos, vec3 dir) {
   }
 #endif
   return mix(color, fc, 1.0 - exp(-k * dist));
+}
+
+vec3 fog_apply(vec3 color, vec3 pos, vec3 dir) {
+  float dist = length(pos);
+  return effect_fog(fog_world(color, dist, dir), dist);
 }
 
 #endif

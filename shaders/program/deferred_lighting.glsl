@@ -153,6 +153,7 @@ void main() {
     col = col * cl.a + cl.rgb;
 #endif
 #endif
+    col = effect_fog(col, 1.0e4);
   } else {
     vec3 n;
     vec2 lm;
