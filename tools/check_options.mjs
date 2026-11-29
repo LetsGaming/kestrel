@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { loadRegistry } from './lib/option_registry.mjs';
 
 // Static check of the option system: settings.glsl, shaders.properties profiles and screens, lang file, options ledger. No GPU needed.
 //   node tools/check_options.mjs [--shaders DIR] [--ledger FILE] [--strict] [--quiet]
@@ -406,9 +407,7 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const tableFile = path.join(REPO, 'tools', 'profiles.table.json');
-  const accessibility = fs.existsSync(tableFile) ? JSON.parse(fs.readFileSync(tableFile, 'utf8')).accessibility : null;
-  const r = analyze({ ...inp, accessibility });
+  const r = analyze({ ...inp, accessibility: loadRegistry().accessibility });
   console.log(formatReport(r, { quiet: a.quiet }));
   if (r.errors.length || (a.strict && r.warnings.length)) process.exitCode = 1;
 }
