@@ -115,13 +115,13 @@ void main() {
   vec3 n = dot(v_normal, v_normal) > 0.01 ? normalize(v_normal) : vec3(0.0, 1.0, 0.0);
   float dist = length(v_rel);
   vec3 dir = v_rel / max(dist, 0.0001);
-  // The first person arm is drawn by the translucent entity program in this Iris version (measured, L143). It is rendered
-  // with the hand projection, so the world projection differs, and it sits within about a block of the camera.
+  // The first person arm is drawn by the translucent entity program. Only the hand projection tells it apart: a mob can be
+  // as close to the camera as the arm.
   bool fp_hand = false;
 #if (GBUF_FLAGS & 2)
   fp_hand = true;
 #elif defined(GBUF_ENTITY)
-  fp_hand = dist < 1.5 || v_proj_diff > 1.0e-4;
+  fp_hand = v_proj_diff > 1.0e-4;
 #endif
 #ifdef GBUF_BEAM
   vec3 beam = fog_apply(srgb_to_linear(col.rgb) * 3.0, v_rel, dir);
