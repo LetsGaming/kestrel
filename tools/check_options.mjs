@@ -10,17 +10,11 @@ import { loadRegistry } from './lib/option_registry.mjs';
 //   node tools/check_options.mjs --self-test
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const REQUIRED_PROFILES = ['Low', 'Lean', 'Balanced', 'High', 'Ultra'];
-// Options that are defined and settable from the options file but listed on no screen, on purpose.
-// They are debug switches, internal markers and expert tuning values that would only confuse players.
-export const HIDDEN_OPTIONS = [
-  'PROFILE_ID', 'EYES_GLOW_GAIN',
-  'CLOUD_SUN_TINT', 'CLOUD_SUN_STRENGTH', 'SUNSET_WARMTH',
-  'TAA_BLEND',
-  'EXPOSURE_ADAPT_TIME', 'GRADE_COMPRESS', 'DIMVOL_SMOOTH',
-  'SHADOW_FADE_START', 'TAA_SHARPEN',
-  'GRADE_DESAT', 'GRADE_TOE', 'HAZE_KEEP_COLOR', 'COMPAT_SHADOW_MANUAL_COMPARE',
-];
+const REGISTRY = loadRegistry();
+export const REQUIRED_PROFILES = REGISTRY.profiles.map(p => p[0] + p.slice(1).toLowerCase());
+export const HIDDEN_OPTIONS = REGISTRY.hidden;
+// No screen uses these. Delete them with the next change of the language file.
+export const STALE_LANG_KEYS = ['screen.WATER_FAR', 'screen.WATER_FAR.comment'];
 export const MAX_TITLE = 22;
 export const TIP_LENGTH = { min: 60, max: 165 };
 
@@ -46,6 +40,20 @@ export function tooltipValueMismatches(options, lang) {
     }
   }
   return out;
+}
+
+// Values without a name, for an option that names some of its values. Iris shows a raw number for these.
+export function unnamedValues(name, values, lang) {
+  const missing = values.filter(v => !lang.get(`value.${name}.${v}`));
+  return missing.length < values.length ? missing : [];
+}
+
+function hasOwner([kind, name, ...rest], { options, screens, profiles }) {
+  if (kind === 'option') return options.has(name);
+  if (kind === 'value') return !!options.get(name)?.allowed.includes(rest.join('.'));
+  if (kind === 'screen') return name === 'comment' || screens.has(name);
+  if (kind === 'profile') return name === 'comment' || profiles.has(name);
+  return true;
 }
 
 export const SLIDER_DIRECTION = /\b(higher|lower|lowest|highest)\b/i;
@@ -188,7 +196,10 @@ export function lightShadowIssues(v) {
   return { errors, warnings };
 }
 
-export function analyze({ settingsText, propsText, langText, ledgerText, hidden = HIDDEN_OPTIONS, accessibility = null }) {
+export function analyze({
+  settingsText, propsText, langText, ledgerText, hidden = HIDDEN_OPTIONS, accessibility = null,
+  partialLabels = REGISTRY.partialLabels, staleKeys = STALE_LANG_KEYS,
+}) {
   const errors = [], warnings = [], info = [];
   const { options, dups } = parseSettings(settingsText);
   const { profiles, screens, sliders, columns } = parseProperties(propsText);
@@ -221,6 +232,15 @@ export function analyze({ settingsText, propsText, langText, ledgerText, hidden 
   for (const n of noLabel) errors.push(`option ${n}: missing label (option.${n}=)`);
   for (const n of noTip) errors.push(`option ${n}: missing tooltip (option.${n}.comment=)`);
   for (const n of noCost) warnings.push(`option ${n}: tooltip does not end with "Cost: none|low|medium|high."`);
+
+  for (const o of options.values()) {
+    if (partialLabels.includes(o.name)) continue;
+    for (const v of unnamedValues(o.name, o.allowed, lang)) errors.push(`option ${o.name}: has value names but none for ${v} (value.${o.name}.${v}=)`);
+  }
+  for (const key of lang.keys()) {
+    const parts = key.split('.');
+    if (parts.length > 1 && !staleKeys.includes(key) && !hasOwner(parts, { options, screens, profiles })) errors.push(`language key ${key} has no option, value, screen or profile`);
+  }
 
   const optionTitles = new Set([...options.keys()].map(n => (lang.get(`option.${n}`) ?? '').toLowerCase()).filter(Boolean));
   const placed = new Set();
@@ -407,7 +427,7 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const r = analyze({ ...inp, accessibility: loadRegistry().accessibility });
+  const r = analyze({ ...inp, accessibility: REGISTRY.accessibility });
   console.log(formatReport(r, { quiet: a.quiet }));
   if (r.errors.length || (a.strict && r.warnings.length)) process.exitCode = 1;
 }

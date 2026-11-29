@@ -1,17 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRegistry } from './lib/option_registry.mjs';
+import { parseLang, unnamedValues } from './check_options.mjs';
+import { loadRegistry, profileValue, tokensOf } from './lib/option_registry.mjs';
 
 // Writes the generated parts of the pack from tools/options.mjs.
-//   node tools/gen_options.mjs --write   rewrite shaders/settings.glsl and the profile lines
-//   node tools/gen_options.mjs --check   exit 1 if a generated part differs from the registry
+//   node tools/gen_options.mjs --write      rewrite shaders/settings.glsl, the profile lines and the screens
+//   node tools/gen_options.mjs --check      exit 1 if a generated part differs from the registry
+//   node tools/gen_options.mjs --skeleton   print the language keys that are missing in en_us.lang
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SETTINGS = path.join(REPO, 'shaders', 'settings.glsl');
 const PROPS = path.join(REPO, 'shaders', 'shaders.properties');
+const LANG = path.join(REPO, 'shaders', 'lang', 'en_us.lang');
 const BEGIN = '// BEGIN generated options';
 const END = '// END generated options';
+const MENU_BEGIN = '# BEGIN generated menu';
+const MENU_END = '# END generated menu';
+const MENU_LINE = /^\s*(profile\.\w+|screen(?:\.\w+)*)\s*=/;
 const OPTION_LINE = /^\s*#\s*define\s+(\w+)\s+.*\/\/\s*\[/;
 
 const eolOf = text => (text.includes('\r\n') ? '\r\n' : '\n');
@@ -29,48 +35,70 @@ function optionLines(registry) {
   return out;
 }
 
-export function renderSettings(text, registry) {
-  const lines = text.split(/\r?\n/);
-  const begin = lines.indexOf(BEGIN), end = lines.indexOf(END);
-  if (begin < 0 || end < begin) throw new Error(`settings.glsl: marker lines "${BEGIN}" and "${END}" are missing`);
-  const head = lines.slice(0, begin + 1), tail = lines.slice(end);
+// Replaces the lines between two marker lines. A line outside them that matches `generated` is a hand-written copy of
+// something the registry owns.
+function renderRegion(text, { file, begin, end, generated, lines }) {
+  const src = text.split(/\r?\n/);
+  const from = src.indexOf(begin), to = src.indexOf(end);
+  if (from < 0 || to < from) throw new Error(`${file}: marker lines "${begin}" and "${end}" are missing`);
+  const head = src.slice(0, from + 1), tail = src.slice(to);
   for (const l of [...head, ...tail]) {
-    const m = l.match(OPTION_LINE);
-    if (m) throw new Error(`settings.glsl: option ${m[1]} is declared outside the generated region, move it to tools/options.mjs`);
+    const m = l.match(generated);
+    if (m) throw new Error(`${file}: ${m[1]} is declared outside the generated region, move it to tools/options.mjs`);
   }
-  return [...head, ...optionLines(registry), ...tail].join(eolOf(text));
+  return [...head, ...lines, ...tail].join(eolOf(text));
+}
+
+export function renderSettings(text, registry) {
+  return renderRegion(text, { file: 'settings.glsl', begin: BEGIN, end: END, generated: OPTION_LINE, lines: optionLines(registry) });
 }
 
 // Returns { PROFILE_NAME: 'tokens...' }. A line names every option except the accessibility ones, so a profile switch
 // sets all of them.
 export function generateProfiles(registry) {
   return Object.fromEntries(registry.profiles.map(p => [
-    p, registry.options.filter(o => !o.accessibility).map(o => `${o.name}=${o.profiles?.[p] ?? o.def}`).join(' '),
+    p, registry.options.filter(o => !o.accessibility).map(o => `${o.name}=${profileValue(o, p)}`).join(' '),
   ]));
 }
 
-export function rewriteProperties(propsText, lines) {
-  const seen = new Set();
-  const out = propsText.split(/\r?\n/).map(l => {
-    const m = l.match(/^profile\.([A-Z]+)\s*=/);
-    if (!m || !(m[1] in lines)) return l;
-    seen.add(m[1]);
-    return `profile.${m[1]} = ${lines[m[1]]}`;
-  });
-  for (const n of Object.keys(lines)) if (!seen.has(n)) throw new Error(`profile.${n} line missing in shaders.properties`);
-  return out.join(eolOf(propsText));
+function menuLines(registry) {
+  const out = Object.entries(generateProfiles(registry)).map(([name, tokens]) => `profile.${name} = ${tokens}`);
+  out.push('');
+  for (const screen of registry.screens) {
+    const key = screen.name ? `screen.${screen.name}` : 'screen';
+    out.push(`${key}.columns = ${screen.columns}`, `${key} = ${tokensOf(screen).join(' ')}`);
+  }
+  return out;
+}
+
+export function renderProperties(text, registry) {
+  return renderRegion(text, { file: 'shaders.properties', begin: MENU_BEGIN, end: MENU_END, generated: MENU_LINE, lines: menuLines(registry) });
+}
+
+export function missingLangKeys(registry, lang) {
+  const keys = registry.profiles.map(p => `profile.${p}`);
+  for (const { name } of registry.screens) if (name) keys.push(`screen.${name}`, `screen.${name}.comment`);
+  for (const o of registry.options) {
+    keys.push(`option.${o.name}`, `option.${o.name}.comment`);
+    if (!o.partialLabels) keys.push(...unnamedValues(o.name, o.values.split(' '), lang).map(v => `value.${o.name}.${v}`));
+  }
+  return keys.filter(k => !lang.get(k)).sort();
 }
 
 function main() {
   const [mode] = process.argv.slice(2);
-  if (mode !== '--write' && mode !== '--check') {
-    console.error('usage: node tools/gen_options.mjs --write | --check');
+  if (!['--write', '--check', '--skeleton'].includes(mode)) {
+    console.error('usage: node tools/gen_options.mjs --write | --check | --skeleton');
     process.exit(2);
   }
   const registry = loadRegistry();
+  if (mode === '--skeleton') {
+    for (const key of missingLangKeys(registry, parseLang(fs.readFileSync(LANG, 'utf8')))) console.log(`${key}=`);
+    return;
+  }
   const outputs = [
     [SETTINGS, text => renderSettings(text, registry)],
-    [PROPS, text => rewriteProperties(text, generateProfiles(registry))],
+    [PROPS, text => renderProperties(text, registry)],
   ];
   const stale = [];
   for (const [file, render] of outputs) {
