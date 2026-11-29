@@ -61,7 +61,6 @@ uniform int entityId;
 #ifdef TRANS_REFLECT
 #include "/include/space.glsl"
 #include "/include/water.glsl"
-#include "/include/water_view.glsl"
 uniform sampler2D depthtex1;
 #endif
 
@@ -153,18 +152,8 @@ void main() {
     if (abs(n.y) < 0.9 || dir.y < 0.0) {
       discard;
     }
-    vec2 sl_u = vec2(0.0);
-#if WATER_QUALITY >= 1
-    float wave_u = water_far_k(dist);
-    if (wave_u > 0.001) {
-      sl_u = water_slope(v_rel.xz + cameraPosition.xz, frameTimeCounter, water_footprint(dist, dir.y), dist) * wave_u;
-    }
-#endif
-#if UW_PHYS && !UW_SKYVIEW
-    out_c3 = uw_surface_below_phys(dir, dist);
-#else
-    out_c3 = uw_surface_below(dir, normalize(vec3(-sl_u.x, 1.0, -sl_u.y)), v_lm.y);
-#endif
+    // The layer is clear from below: composite draws the surface.
+    out_c3 = vec4(0.0);
     return;
   }
 #endif

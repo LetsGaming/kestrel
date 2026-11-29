@@ -98,7 +98,6 @@ test('the pack hides the confusing options, hides five underwater options, keeps
   for (const o of r.options.values()) if (o.name.startsWith('UNDERWATER_')) assert.ok(!HIDDEN_OPTIONS.includes(o.name) && placed.has(o.name), o.name);
   assert.equal(r.screens.get('WATER_UNDER')[0], 'UNDERWATER_COMFORT');
   assert.equal(r.screens.get('COMFORT')[0], 'UNDERWATER_COMFORT');
-  assert.equal(r.lang.get('value.UNDERWATER_MAP_RES.512'), 'High (recommended)');
   assert.ok(!r.screens.has('WATER_FAR'));
   for (const o of r.options.values()) {
     if (o.name.startsWith('UNDERWATER_')) continue;
@@ -142,21 +141,19 @@ test('the pack tooltips name only values their option has, and every slider name
   assert.ok(!/Glowing|Rippled/.test(r.lang.get('option.NETHER_EMBERS.comment') + r.lang.get('option.UNDERWATER_DISTORT.comment')));
 });
 
-test('the pack hides the options that all three raters of the second panel named, and keeps Mirror Detail visible', () => {
+test('the pack hides the options that all three raters of the second panel named', () => {
   const r = analyze(packFiles());
   const placed = new Set([...r.screens.values()].flat());
   const hidden = ['EXPOSURE_ADAPT_TIME', 'GRADE_COMPRESS', 'DIMVOL_SMOOTH',
     'SHADOW_FADE_START', 'TAA_SHARPEN'];
   for (const h of hidden) assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h), h);
-  assert.ok(!HIDDEN_OPTIONS.includes('UNDERWATER_MAP_RES') && placed.has('UNDERWATER_MAP_RES'));
   for (const v of ['LIGHT_SHADOWS', 'COLORED_LIGHT_QUALITY', 'COLORED_LIGHT_REDSTONE_WIRE']) assert.ok(!HIDDEN_OPTIONS.includes(v) && placed.has(v), v);
 });
 
-test('the surface mirror values say what you see and the tooltip names the Water Reflections need', () => {
+test('the open water shading values say what you see', () => {
   const r = analyze(packFiles());
-  const names = [0, 1, 2, 3, 4].map(v => r.lang.get(`value.UNDERWATER_MIRROR.${v}`));
-  assert.deepEqual(names, ['Flat dark', 'Faint hint', 'Screen mirror', 'Full mirror (recommended)', 'Full and screen mirror']);
-  assert.ok(r.lang.get('option.UNDERWATER_MIRROR.comment').includes('Water Reflections above Off'));
+  const names = [0, 1].map(v => r.lang.get(`value.UNDERWATER_MIRROR.${v}`));
+  assert.deepEqual(names, ['Flat dark', 'Depth shaded (recommended)']);
 });
 
 test('the Lighting and Shadows pages have distinct names and the three water pages say different things', () => {

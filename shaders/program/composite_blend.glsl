@@ -17,107 +17,10 @@
 
 layout(location = 0) out vec4 out_color;
 
-#if UW_PHYS && !UW_SKYVIEW && UNDERWATER_MIRROR >= 1 && !defined(UWMAP_ACTIVE)
-// Mirror color of the surface seen from below at px with layer color t: the ambient color of the layer, mixed with a
-// copy of the shaded scene, blurred mostly vertically, taken eight blocks along the reflected ray with a calmed normal (30 percent of the ripple tilt, so the lookup does not break into horizontal bands). This is a fixed distance stand in for a
-// reflection, with no depth test. Fades out where the sample leaves the screen or lands on the sky.
-vec3 uw_mirror_hint(ivec2 px, vec4 t) {
-  float d0 = texelFetch(depthtex0, px, 0).r;
-  float d1 = texelFetch(depthtex1, px, 0).r;
-  if (d0 >= d1) {
-    return t.rgb;
-  }
-  vec3 vp = view_pos_from_depth((vec2(px) + 0.5) / vec2(viewWidth, viewHeight), d0);
-  float path = length(vp);
-  vec3 dw = view_dir_to_world(vp / path);
-  if (dw.y <= 0.0) {
-    return t.rgb;
-  }
-  vec3 rm = reflect(dw, -normalize(mix(vec3(0.0, 1.0, 0.0), uw_normal(dw, clamp(path, 0.25, 80.0)), 0.3)));
-  vec4 hp = gbufferProjection * vec4(vp + mat3(gbufferModelView) * rm * 8.0, 1.0);
-  if (hp.w <= 0.1) {
-    return t.rgb;
-  }
-  vec2 s = hp.xy / hp.w * 0.5 + 0.5;
-  float edge = smoothstep(0.0, 0.08, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)));
-  ivec2 res = ivec2(viewWidth, viewHeight);
-  ivec2 q = clamp(ivec2(s * vec2(res)), ivec2(0), res - 1);
-  if (edge <= 0.0 || texelFetch(depthtex1, q, 0).r >= 1.0) {
-    return t.rgb;
-  }
-  vec3 c = texelFetch(colortex0, q, 0).rgb * 0.28;
-  for (int i = 0; i < 6; i++) {
-    ivec2 o = ivec2(((i & 1) == 0 ? 7 : -7) * (1 + (i >> 1)), (2 * i - 5) * 5);
-    c += texelFetch(colortex0, clamp(q + o, ivec2(0), res - 1), 0).rgb * 0.12;
-  }
-  c = water_soft_luma(c, 1.5) * exp(-uw_extinction() * path);
-  vec3 m = t.rgb / max(t.a, 0.001);
-  return max(t.rgb + t.a * 0.6 * edge * (c - m), vec3(0.0));
-}
-#endif
-
-#ifdef UWMAP_ACTIVE
-// Water surface seen from below at px with layer color t: the mirror color is the map mirror times the Fresnel
-// reflectance in t.a. Same rules as the other mirror values for where the surface is visible.
-vec3 uw_map_mirror_px(ivec2 px, vec4 t) {
-  float d0 = texelFetch(depthtex0, px, 0).r;
-  float d1 = texelFetch(depthtex1, px, 0).r;
-  if (d0 >= d1) {
-    return t.rgb;
-  }
-  vec3 vp = view_pos_from_depth((vec2(px) + 0.5) / vec2(viewWidth, viewHeight), d0);
-  float path = length(vp);
-  vec3 dw = view_dir_to_world(vp / path);
-  if (dw.y <= 0.0) {
-    return t.rgb;
-  }
-  float pc = clamp(path, 0.25, 80.0);
-  float wt = smoothstep(0.04, 0.1, t.a);
-  vec3 m = wt > 0.0 ? uw_map_mirror(px, dw, uw_normal(dw, pc), pc, wt) : uw_mirror_analytic(max(dw.y, 0.05), pc);
-#if !UW_NAT && !UW_AVG
-  m += uw_scatter() * (3.0 * uw_rim(dw.y));
-#endif
-  return m * t.a;
-}
-#endif
-
-#if UW_PHYS && !UW_SKYVIEW && (UNDERWATER_MIRROR == 2 || UNDERWATER_MIRROR == 4) && defined(SSR_ACTIVE)
-// Water surface seen from below at px with layer color t: the mirror color in t is replaced by the screen space
-// reflection of the lake bed and walls where the march hits. The reflected light also crossed the wet path to the
-// surface, approximated by the eye to surface path; the scene color already holds the absorption from the eye. The hit
-// fades out for grazing rays and for surface points beyond 25 blocks, where the path is clamped and the absorption
-// would turn the hit black.
-vec3 uw_ssr_mirror(ivec2 px, vec4 t) {
-  float d0 = texelFetch(depthtex0, px, 0).r;
-  float d1 = texelFetch(depthtex1, px, 0).r;
-  if (d0 >= d1) {
-    return t.rgb;
-  }
-  vec3 vp = view_pos_from_depth((vec2(px) + 0.5) / vec2(viewWidth, viewHeight), d0);
-  float path = clamp(length(vp), 0.25, 80.0);
-  vec3 dw = view_dir_to_world(normalize(vp));
-  float gate = smoothstep(0.08, 0.3, dw.y) * (1.0 - smoothstep(25.0, 50.0, length(vp)));
-  if (gate <= 0.0) {
-    return t.rgb;
-  }
-  vec3 nw = uw_normal(dw, path);
-  vec3 rm = reflect(dw, -nw);
-#if TAA_ENABLED
-  float jit = blue(px, frameCounter);
-#else
-  float jit = blue(px, 0);
-#endif
-  vec4 h = ssr_trace(vp, mat3(gbufferModelView) * rm, jit);
-  vec3 hit = water_soft_luma(h.rgb, SSR_HDR_CAP) * exp(-uw_extinction() * path);
-  vec3 m = t.rgb / max(t.a, 0.001);
-  return max(t.rgb + t.a * h.a * gate * (hit - m), vec3(0.0));
-}
-#endif
-
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
 #if DIMENSION == 0
-  if (isEyeInWater == 1 && UW_DISTORT_EFF > 0 && (UW_DISTORT_EFF < 2 || UNDERWATER_WINDOW < 2)) {
+  if (isEyeInWater == 1 && UW_DISTORT_EFF > 0) {
     vec2 res = vec2(viewWidth, viewHeight);
     vec2 uv = (vec2(px) + 0.5) / res;
     float tm = frameTimeCounter;
@@ -125,14 +28,6 @@ void main() {
                   cos(uv.x * 19.0 + tm * wrap_rate(0.8)) + cos(uv.x * 7.0 + tm * wrap_rate(0.5))) * 0.0011;
     px = clamp(ivec2((uv + w) * res), ivec2(0), ivec2(res) - 1);
   }
-#if UW_PHYS && !UW_SKYVIEW && UW_DISTORT_EFF == 2
-  if (isEyeInWater == 1) {
-    ivec2 pw = uw_wobble_px(px);
-    if (texelFetch(depthtex1, px, 0).r >= 1.0 && texelFetch(depthtex1, pw, 0).r >= 1.0) {
-      px = pw;
-    }
-  }
-#endif
 #endif
   vec4 t = texelFetch(colortex3, px, 0);
   bool hand_px = false;
@@ -159,7 +54,6 @@ void main() {
 #if DIMENSION == 0
   if (isEyeInWater == 1 && texelFetch(depthtex1, spx, 0).r >= 1.0) {
     vec3 vp = view_pos_from_depth((vec2(spx) + 0.5) / vec2(viewWidth, viewHeight), 1.0);
-#if UW_SKYVIEW
     vec3 dwc = normalize(view_dir_to_world(vp));
     float d0c = texelFetch(depthtex0, spx, 0).r;
     if (d0c < 1.0 && dwc.y > 0.0) {
@@ -195,30 +89,6 @@ void main() {
     } else {
       scene = uw_ambient(dwc.y, 2.0);
     }
-#elif UW_PHYS
-    scene = uw_sky_pixel(spx, normalize(view_dir_to_world(vp)));
-#elif UNDERWATER_WINDOW > 0
-    float d0 = texelFetch(depthtex0, spx, 0).r;
-    float path = d0 < 1.0 ? clamp(length(view_pos_from_depth((vec2(spx) + 0.5) / vec2(viewWidth, viewHeight), d0)), 0.25, 40.0) : 2.0;
-    scene = uw_view_window(normalize(view_dir_to_world(vp)), path);
-#else
-    scene = uw_view(normalize(view_dir_to_world(vp)));
-#endif
-  }
-#endif
-#if UW_PHYS && !UW_SKYVIEW && UNDERWATER_MIRROR >= 1 && !defined(UWMAP_ACTIVE)
-  if (isEyeInWater == 1 && t.a > 0.02) {
-    t.rgb = uw_mirror_hint(spx, t);
-  }
-#endif
-#ifdef UWMAP_ACTIVE
-  if (isEyeInWater == 1 && t.a > 0.02) {
-    t.rgb = uw_map_mirror_px(spx, t);
-  }
-#endif
-#if UW_PHYS && !UW_SKYVIEW && (UNDERWATER_MIRROR == 2 || UNDERWATER_MIRROR == 4) && defined(SSR_ACTIVE)
-  if (isEyeInWater == 1 && t.a > 0.02) {
-    t.rgb = uw_ssr_mirror(spx, t);
   }
 #endif
 #ifdef VL_ACTIVE
