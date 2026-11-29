@@ -88,6 +88,7 @@
 - Sky From Below: Natural is clear close to the surface. The white streaks below the window edge are gone, the thin light line along the edge is gone, and the edge is a little softer in the first blocks under the surface. From two blocks deep the look is the same as before.
 
 ### Removed
+- Underwater menu: Sky From Below keeps only Clear sky and Combined (Soft fade, Hard circle, Wavy circle, Natural and both Physical edge values are gone). Surface Mirror Detail is gone. Surface From Below is now Open Water Shading with Flat dark and Depth shaded (Faint hint, Screen mirror, Full mirror and Full and screen mirror are gone). Underwater Wobble no longer has Sky only. Presets look the same.
 - The hidden Corner Dark By Lamps option is removed. Lamp and torch light stays free of ambient occlusion, as before.
 - The hidden Wide and deep and Direct cloud shadow styles are removed.
 - The hidden option for steadier far water glint is removed. It had no visible effect.

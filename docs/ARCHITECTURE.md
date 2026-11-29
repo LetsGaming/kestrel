@@ -21,7 +21,6 @@ This file describes the file layout, the pass list, the buffers and the shared i
 | 2b | `deferred1` (clouds, world0 only, optional) | `deferred_clouds.glsl` | half | colortex9 (its own history; no depth read) | colortex9 |
 | 2 | `deferred2` (lighting) | `deferred_lighting.glsl` | full | colortex1, colortex2, colortex4, colortex9, depthtex0 | colortex0 |
 | 2c | `deferred3` (volumetric light march, world0 only, optional) | `deferred_vl.glsl` | 1/2 or 1/4 | depthtex0 | colortex10 |
-| 2d | `deferred5` (underwater direction map, world0 only, only with UNDERWATER_MIRROR 3) | `deferred_uwmap.glsl` | fixed 256 by 64 | colortex0, depthtex0, colortex14, colortex15 | colortex14, colortex15 |
 | 3 | `gbuffers_water`, `hand_water`, `weather`, `entities_translucent`, `particles_translucent` | `gbuffers_translucent.glsl` | full | `gtexture` | colortex3 (premultiplied) |
 | 3b | Voxy translucent | `voxy_translucent.glsl` | full | Voxy sampled colour | colortex3 |
 | 4 | `composite` | `composite_blend.glsl` | full | colortex0, colortex3, colortex10, colortex11 | colortex0 |
@@ -54,8 +53,6 @@ Then `composite` to `composite5` run. The LDR output goes to colortex2, so the d
 | colortex9 | RGBA16F | 1/2 | | deferred1 (clouds) | deferred2 |
 | colortex10 | RGBA16F | 1/2 or 1/4 | | deferred3 (light shafts) | composite |
 | colortex11 | RGBA8 | 1 | | gbuffers_water (water slope in rg, sky reflection weight in b) | composite |
-| colortex14 | RGBA16F | fixed 256 by 64 | no (`colortex14Clear = false`) | deferred5 (underwater direction map: scene color, confidence in a) | deferred5, composite |
-| colortex15 | R16F | fixed 256 by 64 | no | deferred5 (hit depth below the eye) | deferred5, composite |
 | noisetex | `textures/blue_noise.png` 256x256 | fixed | | | composite4 |
 
 The adaptive exposure state is in `exposurestate`. This is a persistent 1x1 image. It is declared as `image.exposurestate` in `shaders.properties` and as `layout(rgba8) uniform image2D` in GLSL. It is never cleared. `composite4` and `composite5` use `#version 430` in all three dimensions.
