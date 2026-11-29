@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Cloud noise for shaders/include/sky/clouds.glsl. All data is generated here from a seeded PRNG and is tileable.
+// Cloud noise for shaders/include/sky/clouds/. All data is generated here from a seeded PRNG and is tileable.
 //   node tools/gen_cloud_noise.mjs            write all files
 //   node tools/gen_cloud_noise.mjs --check    compare with the files on disk (exit 1 on mismatch)
 //   node tools/gen_cloud_noise.mjs --seed N   other seed (unsigned 32 bit integer)

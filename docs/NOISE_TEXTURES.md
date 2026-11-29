@@ -23,7 +23,7 @@ The default seed is 1337. Unknown flags throw an error. The default run takes ab
 | `cloud_detail.bin` | raw 32x32x32 RGBA8, 131072 bytes | R, G, B: Worley at 3, 6 and 12 cells. A: billow Perlin. Ignore A. It is not 255. |
 | `*.bin.mcmeta` | `{"texture":{"blur":true,"clamp":false}}` | Linear filter, repeat wrap (see below). |
 
-The cloud volume in `shaders/include/sky/clouds.glsl` reads the `.bin` files. Both files tile. Their lattices are periodic, and `tools/test/gen_cloud_noise.test.mjs` tests this. The layout is `((z * n + y) * n + x) * 4 + channel`. Index x changes fastest.
+The cloud volume in `shaders/include/sky/clouds/` reads the `.bin` files. Both files tile. Their lattices are periodic, and `tools/test/gen_cloud_noise.test.mjs` tests this. The layout is `((z * n + y) * n + x) * 4 + channel`. Index x changes fastest.
 
 ## shaders.properties
 
@@ -86,7 +86,7 @@ texture.<stage>.<sampler> = <path> TEXTURE_3D <internalFormat> <sx> <sy> <sz> <p
 ### GLSL names and declarations
 
 - The sampler name in GLSL must be the exact text after the stage in the key. The declaration must be a global `uniform sampler3D <name>;`.
-- The name must not collide with a function or a variable in the pack. `cloud_shape` and `cloud_detail` do collide, because `clouds.glsl` has a function `cloud_detail()`. For this reason the names are `cloud_shape3d` and `cloud_detail3d`.
+- The name must not collide with a function or a variable in the pack. `cloud_shape` and `cloud_detail` do collide, because the cloud code has a function `cloud_detail()`. For this reason the names are `cloud_shape3d` and `cloud_detail3d`.
 - To sample, use `texture(cloud_shape3d, p)` or `textureLod(..., 0.0)`. `p` is in repeat units: 1.0 equals one tile. Both calls give the same result, because there are no mips. With repeat wrap, `p = world / period` needs no half texel offset.
-- `shaders/include/sky/clouds.glsl` declares `cloud_shape3d` and `cloud_detail3d`. Other files that sample `cloud_shape3d` (`post/dimvol.glsl` and `post/nether.glsl`) declare it themselves.
+- `shaders/include/sky/clouds/density.glsl` declares `cloud_shape3d` and `cloud_detail3d`. Other files that sample `cloud_shape3d` (`post/dimvol.glsl` and `post/nether.glsl`) declare it themselves.
 - The GLSL compiler removes an unused uniform. A declaration that is visible in extra programs costs nothing at run time.
