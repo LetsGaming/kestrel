@@ -162,7 +162,7 @@ void main() {
     vec3 nw = n;
     vec2 sl = vec2(0.0);
     float wave = water_wave_fade(dist, dir.y);
-    float fp = water_footprint_aa(dist, dir.y);
+    float fp = water_footprint(dist, dir.y);
     float far_lost = 0.0;
     if (n.y > 0.9) {
       vec2 wxz = v_rel.xz + cameraPosition.xz;

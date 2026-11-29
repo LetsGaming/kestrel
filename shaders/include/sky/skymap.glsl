@@ -38,13 +38,6 @@ float water_footprint(float dist, float dir_y) {
   return dist * (1.6 / viewHeight) / max(abs(dir_y), 0.06);
 }
 
-// Pixel size on the water used by the wave and swell fades. The footprint above stops growing at a view slope of 0.06 (3.4 degrees):
-// a walking eye (1.62 blocks up) sees water beyond 27 blocks under that slope, where a pixel really spans 10 times more, so the
-// waves and the swell stay on while they alias.
-float water_footprint_aa(float dist, float dir_y) {
-  return water_footprint(dist, dir_y);
-}
-
 // 0 while the waves are resolved, 1 once a pixel spans most of a mid wave. Feeds the glint roughness floor.
 float water_detail_loss(float fp) {
   return smoothstep(0.7, 2.0, fp);
@@ -52,7 +45,7 @@ float water_detail_loss(float fp) {
 
 // Glint roughness floor of the chunk water: the LOD value (0.2) once the waves have faded, lower while they show.
 float water_rough_floor(float dist, float dir_y) {
-  return 0.2 * max(1.0 - water_far_k(dist), water_detail_loss(water_footprint_aa(dist, dir_y)));
+  return 0.2 * max(1.0 - water_far_k(dist), water_detail_loss(water_footprint(dist, dir_y)));
 }
 
 // Identity up to half of m, then an exponential shoulder that approaches m without a hard edge.
