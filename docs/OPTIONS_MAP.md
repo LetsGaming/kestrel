@@ -29,7 +29,7 @@ This file lists the menu pages of the pack and the contents of each page. Open t
 
 ## Hidden options
 
-Hidden options have no button. They work from the options file. `HIDDEN_OPTIONS` in `tools/check_options.mjs` lists them. The tool reports every option that is on no screen and not on the list.
+Hidden options have no button. They work from the options file. `hidden: true` in `tools/options.mjs` marks them. `tools/check_options.mjs` reports every option that is on no screen and not marked hidden.
 
 | Group | Options |
 |---|---|

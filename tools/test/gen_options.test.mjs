@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSettings, parseProperties, resolveProfile } from '../check_options.mjs';
+import { parseSettings, parseProperties, parseLang, resolveProfile } from '../check_options.mjs';
 import { loadRegistry } from '../lib/option_registry.mjs';
-import { renderSettings, generateProfiles, rewriteProperties } from '../gen_options.mjs';
+import { renderSettings, renderProperties, generateProfiles, missingLangKeys } from '../gen_options.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = rel => fs.readFileSync(path.join(REPO, 'shaders', rel), 'utf8');
@@ -13,12 +13,13 @@ const settingsText = read('settings.glsl');
 const propsText = read('shaders.properties');
 const registry = loadRegistry();
 
-const source = options => ({ PROFILES: ['LOW', 'HIGH'], GROUPS: [{ comment: 'One', options }] });
+const source = (options, SCREENS = []) => ({ PROFILES: ['LOW', 'HIGH'], GROUPS: [{ comment: 'One', options }], SCREENS });
 const opt = (over = {}) => ({ name: 'A', def: '1', values: '0 1 2', ...over });
 
 test('the settings region is rendered from the registry and the rest of the file stays', () => {
   const reg = loadRegistry({
     PROFILES: ['LOW', 'HIGH'],
+    SCREENS: [],
     GROUPS: [
       { comment: 'One', options: [opt(), opt({ name: 'B', def: '1.50', values: '0.0 1.50', comment: 'About B.' })] },
       { comment: 'Two', options: [opt({ name: 'C' })] },
@@ -49,6 +50,40 @@ test('profile lines name every option except accessibility ones, overrides beat 
   assert.deepEqual(generateProfiles(reg), { LOW: 'A=0 B=1', HIGH: 'A=1 B=2' });
 });
 
+test('profile lines and screens are rendered between the markers', () => {
+  const reg = loadRegistry(source([opt(), opt({ name: 'B', hidden: true })], [
+    { name: '', columns: 1, items: ['<profile> <empty>', '[SUB]'] },
+    { name: 'SUB', columns: 2, items: ['A <empty>'] },
+  ]));
+  const before = 'x = 1\n# BEGIN generated menu\nstale\n# END generated menu\ny = 2\n';
+  assert.equal(renderProperties(before, reg), [
+    'x = 1', '# BEGIN generated menu',
+    'profile.LOW = A=1 B=1', 'profile.HIGH = A=1 B=1', '',
+    'screen.columns = 1', 'screen = <profile> <empty> [SUB]',
+    'screen.SUB.columns = 2', 'screen.SUB = A <empty>',
+    '# END generated menu', 'y = 2', '',
+  ].join('\n'));
+  assert.deepEqual(reg.hidden, ['B']);
+  assert.throws(() => renderProperties('x = 1\n', reg), /marker/);
+  assert.throws(() => renderProperties(before + 'screen.SUB = A\n', reg), /screen\.SUB .*outside/);
+  assert.throws(() => renderProperties('profile.LOW = A=0\n' + before, reg), /profile\.LOW .*outside/);
+});
+
+test('the registry rejects screen mistakes', () => {
+  const bad = (screen, re) => assert.throws(() => loadRegistry(source([opt()], [screen])), re);
+  bad({ name: '', columns: 1, items: ['NOPE'] }, /screen main: unknown item NOPE/);
+  bad({ name: '', columns: 1, items: ['[NOPE]'] }, /screen main: unknown item \[NOPE\]/);
+  bad({ name: 'S', column: 1, items: [] }, /screen S: unknown key column/);
+});
+
+test('the skeleton lists the language keys that are missing', () => {
+  const reg = loadRegistry(source([
+    opt(), opt({ name: 'N' }), opt({ name: 'P', partialLabels: true }),
+  ], [{ name: '', columns: 1, items: ['[SUB]'] }, { name: 'SUB', columns: 1, items: ['A'] }]));
+  const lang = parseLang('option.A=a\noption.A.comment=t\nvalue.A.0=Off\noption.P=p\noption.P.comment=t\nvalue.P.0=Off\nprofile.LOW=Low\nscreen.SUB=s');
+  assert.deepEqual(missingLangKeys(reg, lang), ['profile.HIGH', 'screen.SUB.comment', 'option.N', 'option.N.comment', 'value.A.1', 'value.A.2'].sort());
+});
+
 test('the registry rejects mistakes', () => {
   const bad = (options, re) => assert.throws(() => loadRegistry(source(options)), re);
   bad([opt({ sliders: true })], /A: unknown key sliders/);
@@ -65,8 +100,16 @@ test('settings.glsl matches the registry', () => {
   assert.equal(renderSettings(settingsText, registry), settingsText);
 });
 
-test('shaders.properties profile lines match the registry', () => {
-  assert.equal(rewriteProperties(propsText, generateProfiles(registry)), propsText);
+test('shaders.properties profiles and screens match the registry', () => {
+  assert.equal(renderProperties(propsText, registry), propsText);
+});
+
+test('the sliders line holds exactly the options flagged as slider', () => {
+  assert.deepEqual([...parseProperties(propsText).sliders].sort(), [...registry.sliders].sort());
+});
+
+test('the language file has every key the registry needs', () => {
+  assert.deepEqual(missingLangKeys(registry, parseLang(read('lang/en_us.lang'))), []);
 });
 
 const { options } = parseSettings(settingsText);

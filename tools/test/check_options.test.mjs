@@ -104,6 +104,22 @@ test('the pack hides the confusing options, hides five underwater options, keeps
   }
 });
 
+test('value names are for all values of an option or for none', () => {
+  const settings = ['#define AAA 1 //[0 1]', '#define BBB 1 //[0 1]'].join('\n');
+  const run = partialLabels => analyze({ settingsText: settings, propsText: '', langText: 'value.AAA.0=Off\nvalue.BBB.0=Off\nvalue.BBB.1=On', ledgerText: null, hidden: [], partialLabels });
+  assert.ok(run([]).errors.includes('option AAA: has value names but none for 1 (value.AAA.1=)'));
+  assert.ok(!run([]).errors.some(e => e.includes('BBB: has value names')));
+  assert.ok(!run(['AAA']).errors.some(e => e.includes('has value names')));
+});
+
+test('a language key without its option, value, screen or profile is an error', () => {
+  const lang = ['option.NOPE=x', 'option.NOPE.comment=x', 'value.AAA.9=x', 'value.GONE.0=x', 'screen.LOST=x', 'screen.LOST.comment=x', 'screen.OLD=x', 'profile.MID=x',
+    'profile.LOW=Low', 'profile.comment=x', 'profile=Preset', 'screen.SUB=Sub'].join('\n');
+  const r = analyze({ settingsText: '#define AAA 1 //[0 1]', propsText: 'profile.LOW = AAA=1\nscreen.SUB = AAA', langText: lang, ledgerText: null, hidden: [], staleKeys: ['screen.OLD'] });
+  assert.deepEqual(r.errors.filter(e => e.startsWith('language key')).map(e => e.split(' ')[2]),
+    ['option.NOPE', 'option.NOPE.comment', 'value.AAA.9', 'value.GONE.0', 'screen.LOST', 'screen.LOST.comment', 'profile.MID']);
+});
+
 const packFiles = () => {
   const dir = path.join(REPO, 'shaders');
   return {
