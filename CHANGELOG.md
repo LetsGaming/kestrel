@@ -29,6 +29,7 @@
 - Litematica Support (Pack and Mod Support page, default On): ghost blocks of the Litematica mod are sharp instead of blurry, and its overlay boxes, outlines and lines are drawn as plain colour with alpha. The Litematica mode "Render Blocks As Translucent" cannot be fixed by a shader pack: keep it off.
 
 ### Changed
+- Under water, the sky now fades into the water colour the farther the surface is along your view (Combined view).
 - Daylight has more contrast: the sun is stronger, the shade light is weaker and cloud shadows are lighter.
 - Water seen from above is deeper and bluer, most visibly at sunset. The underwater view is unchanged.
 - Corner shading is off by default in the Fast and Balanced presets.
