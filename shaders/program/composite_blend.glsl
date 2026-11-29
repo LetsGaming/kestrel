@@ -66,7 +66,7 @@ void main() {
       vec3 nwc = normalize(vec3(-sle.x, 1.0, -sle.y));
       float wh;
       vec2 wg, wd;
-      uw_wave_field((cameraPosition.xz + dwc.xz * pathc) * UW_COMB_WAVE_SCALE, frameTimeCounter * WATER_WAVE_SPEED * UW_COMB_TIME, water_footprint(pathc, dwc.y) * UW_COMB_WAVE_SCALE, wh, wg, wd);
+      uw_wave_field((cameraPosition.xz + dwc.xz * pathc) * UW_COMB_WAVE_SCALE, WATER_WAVE_SPEED * UW_COMB_TIME, water_footprint(pathc, dwc.y) * UW_COMB_WAVE_SCALE, wh, wg, wd);
       vec3 voc = mat3(gbufferModelView) * vec3(wd.x, 0.0, wd.y);
       float depc = pathc * dwc.y;
       float pxs = viewHeight / 1440.0;
