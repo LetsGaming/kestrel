@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze, lightShadowIssues, parseProperties, tooltipValueMismatches, HIDDEN_OPTIONS, MAX_TITLE } from '../check_options.mjs';
+import { analyze, lightShadowIssues, parseProperties, tooltipValueMismatches, HIDDEN_OPTIONS, MAX_TITLE, REQUIRED_PROFILES } from '../check_options.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const settingsText = ['#define SHOWN 1 //[0 1]', '#define SECRET 0 //[0 1]', '#define LOOSE 0 //[0 1]'].join('\n');
 const propsText = [
-  'profile.LOW = SHOWN=0', 'profile.LEAN = SHOWN=0', 'profile.BALANCED = SHOWN=1', 'profile.HIGH = SHOWN=1', 'profile.ULTRA = SHOWN=1',
+  ...REQUIRED_PROFILES.map(p => `profile.${p.toUpperCase()} = SHOWN=1`),
   'screen.columns = 1', 'screen = SHOWN [SUB]', 'screen.SUB.columns = 2', 'screen.SUB = SHOWN',
 ].join('\n');
 const langText = ['SHOWN', 'SECRET', 'LOOSE'].flatMap(n => [`option.${n}=${n}`, `option.${n}.comment=Does a thing that is not very clear, but this text is long enough. Cost: low.`, `profile.LOW=Low`]).concat(['screen.SUB=Sub']).join('\n');

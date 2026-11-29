@@ -359,6 +359,7 @@ function selfTest() {
       'profile.LEAN = profile.LOW COLORED_LIGHTING',
       'profile.HIGH = profile.BALANCED BLOOM_STRENGTH=1.5',
       'profile.ULTRA = profile.BALANCED SHADOW_DISTANCE=999',
+      ...REGISTRY.profiles.filter(p => !['LOW', 'LEAN', 'BALANCED', 'HIGH', 'ULTRA'].includes(p)).map(p => `profile.${p} = profile.BALANCED`),
       'screen = SHADOW_DISTANCE COLORED_LIGHTING STARS BLOOM_STRENGTH shadowMapResolution',
       'sliders = SHADOW_DISTANCE BLOOM_STRENGTH',
     ].join('\n'));
