@@ -35,18 +35,17 @@
 #define WATER_REFRACTION 1.0 //[0.0 0.5 1.0 1.5]
 #define REFLECTIONS 1 //[0 1 2]
 #define WATER_SAT_NEAR 0.15 //[0.0 0.15 0.3]
-#define UNDERWATER_DISTORT 2 //[0 1 2]
-#define UNDERWATER_WINDOW 7 //[0 1 2 3 4 5 6 7]
+#define UNDERWATER_DISTORT 0 //[0 1]
+#define UNDERWATER_WINDOW 7 //[6 7]
 #define UNDERWATER_SURFACE 1 //[0 1 2]
 #define UNDERWATER_COMFORT 0 //[0 1]
 #define UNDERWATER_SURFACE_MOTION 1 //[0 1 2]
 #define UNDERWATER_RIPPLE 1.0 //[0.0 0.5 1.0 1.5]
-#define UNDERWATER_MIRROR 3 //[0 1 2 3 4]
+#define UNDERWATER_MIRROR 1 //[0 1]
 #define UNDERWATER_CAUSTICS 1 //[0 1]
 #define UNDERWATER_VIS 2 //[0 1 2]
 #define UNDERWATER_CAUSTIC_GAIN 0.5 //[0.5 1.0 1.5]
 #define UNDERWATER_WETLENS 0 //[0 1]
-#define UNDERWATER_MAP_RES 512 //[256 512]
 #define WATER_FOAM 1 //[0 1]
 #define WATER_FAR_TEXTURE 1 //[0 1]
 #define GLASS_REFLECTIONS 0 //[0 1]
@@ -155,13 +154,8 @@
 // Derived underwater switches. Every underwater path reads these and never the raw options, so Calm cannot be bypassed.
 // The GLSL preprocessor has no ?: operator. With Normal comfort each macro expands to the plain option, so the code is
 // the same as without the comfort option.
-#define UW_PHYS (UNDERWATER_WINDOW >= 2)
-#define UW_NAT (UNDERWATER_WINDOW == 3)
-#define UW_AVG (UNDERWATER_WINDOW >= 4)
-#define UW_AVG_CLEAR (UNDERWATER_WINDOW == 5)
 #define UW_CLEAR (UNDERWATER_WINDOW == 6)
 #define UW_COMBINED (UNDERWATER_WINDOW == 7)
-#define UW_SKYVIEW (UNDERWATER_WINDOW >= 6)
 #define UW_CALM (UNDERWATER_COMFORT == 1)
 #if UNDERWATER_COMFORT == 1
 #define UW_DISTORT_EFF 0

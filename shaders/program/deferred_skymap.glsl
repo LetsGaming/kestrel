@@ -28,19 +28,9 @@ void main() {
 #ifdef SKYMAP_ACTIVE
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec4 h = texelFetch(colortex12, px, 0);
-  // UNDERWATER_WINDOW 2 and 3 read this map through the water surface, so it keeps updating under water, with the haze of the air.
-  if (isEyeInWater == 1 && UNDERWATER_WINDOW < 2) {
-    // Alpha 0.5 marks the frozen history: the first frame after the dive fails h.a > 0.5 and redraws the whole map.
-    out_map = vec4(h.rgb, min(h.a, 0.5));
-    return;
-  }
   float k = 0.0;
-#if UW_PHYS
   bool h_uw = h.a < 0.97;
   bool hist_ok = h_uw == (isEyeInWater == 1);
-#else
-  const bool hist_ok = true;
-#endif
   if (h.a > 0.5 && hist_ok) {
     k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
   }
@@ -55,13 +45,9 @@ void main() {
   }
   vec3 dir = skymap_dir((vec2(px) + 0.5) / vec2(textureSize(colortex12, 0)));
   vec3 sky = fog_sky_air(sky_radiance(dir), dir);
-#if UW_PHYS
-  // Under water the window adds the sun and the moon analytically (the zenith texels of this map span about 9 degrees), so
-  // the map holds the sky and the clouds only, and its alpha holds the cloud transmittance as 0.55 + 0.4 * T (below 0.97, so a history texel from the other side of the surface is told apart and dropped).
+  // Under water the map holds the sky and the clouds only (no sun or moon), and its alpha holds the cloud transmittance as
+  // 0.55 + 0.4 * T (below 0.97, so a history texel from the other side of the surface is told apart and dropped).
   bool uw = isEyeInWater == 1;
-#else
-  const bool uw = false;
-#endif
   vec3 col = uw ? sky : sky + max(sun_disk(dir) - sky_stars(dir), vec3(0.0));
   col *= min(1.0, 10.0 / max(luma(col), 0.0001));
   float tr = 1.0;

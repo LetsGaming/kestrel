@@ -25,13 +25,8 @@ vec3 water_surface_extinction() {
 #elif UNDERWATER_VIS == 2
 #define UW_EXT_SCALE 0.33
 #define UW_EXT_FIXED 0.0
-#if UW_NAT || UW_AVG || UW_CLEAR
 #define UW_NIGHT_FLOOR 0.22
 #define UW_NIGHT_SPAN 0.78
-#else
-#define UW_NIGHT_FLOOR 0.30
-#define UW_NIGHT_SPAN 0.70
-#endif
 #else
 #define UW_EXT_SCALE 1.0
 #define UW_EXT_FIXED 2.0
@@ -39,18 +34,13 @@ vec3 water_surface_extinction() {
 #define UW_NIGHT_SPAN 0.85
 #endif
 
-// The mirror, the window and the fog all read this one function.
+// The surface from below and the fog read this one function.
 vec3 uw_extinction() {
 #if UNDERWATER_VIS == 0
   return water_extinction();
 #else
   return water_extinction() * UW_EXT_SCALE;
 #endif
-}
-
-// Extinction for the extra path of the mirror, the same as the fog.
-vec3 uw_path_extinction() {
-  return uw_extinction();
 }
 
 vec3 water_transmittance(float path) {

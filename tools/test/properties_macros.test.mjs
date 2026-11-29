@@ -225,8 +225,6 @@ const PAIRS = [
     check: (p, m, d) => gate(p, m, d, 'deferred4', isOn(m, 'SKYMAP_ACTIVE'), ['colortex12']) },
   { title: 'deferred4 <-> SSR_ACTIVE (same gate as the sky map)', dims: [0], files: [...WATER, '/include/ssr.glsl'],
     check: (p, m, d) => gate(p, m, d, 'deferred4', isOn(m, 'SSR_ACTIVE')) },
-  { title: 'deferred5 (underwater map) <-> UWMAP_ACTIVE, colortex14 and 15 sized', dims: [0], files: ['/settings.glsl', '/include/uw_map.glsl'],
-    check: (p, m, d) => gate(p, m, d, 'deferred5', isOn(m, 'UWMAP_ACTIVE'), ['colortex14', 'colortex15']) },
   { title: 'deferred (AO) <-> AO_TAPS_PER_SIDE, colortex4 sized', dims: [-1, 0, 1], files: ['/settings.glsl', '/program/deferred_ao.glsl'],
     check: (p, m, d) => gate(p, m, d, 'deferred', isOn(m, 'AO_TAPS_PER_SIDE'), ['colortex4']) },
   { title: 'deferred3 (Overworld volumetric light) <-> VL_ACTIVE', dims: [0], files: ['/settings.glsl', '/include/post/vl.glsl'],
@@ -268,7 +266,7 @@ function optionSets() {
     const m = line.match(/^\s*#\s*(?:el)?if\s+(.*)$/);
     if (m) for (const id of m[1].match(/[A-Za-z_]\w*/g)) if (options.has(id)) named.add(id);
   }
-  for (const incl of ['include/sky/clouds.glsl', 'include/sky/skymap.glsl', 'include/ssr.glsl', 'include/uw_map.glsl', 'include/post/vl.glsl', 'include/post/nether.glsl', 'include/post/dimvol.glsl', 'include/post/bloom.glsl', 'include/water_view.glsl']) {
+  for (const incl of ['include/sky/clouds.glsl', 'include/sky/skymap.glsl', 'include/ssr.glsl', 'include/post/vl.glsl', 'include/post/nether.glsl', 'include/post/dimvol.glsl', 'include/post/bloom.glsl', 'include/water_view.glsl']) {
     for (const line of logicalLines(read(incl))) {
       const m = line.match(/^\s*#\s*(?:el)?if\s+(.*)$/);
       if (m) for (const id of m[1].match(/[A-Za-z_]\w*/g)) if (options.has(id)) named.add(id);
@@ -336,8 +334,8 @@ test('every properties gating line has a matching include macro for all profiles
 
 test('every program and buffer gate in shaders.properties is covered by a pair', () => {
   const propsText = read('shaders.properties');
-  const covered = new Set(['deferred1', 'deferred3', 'deferred4', 'deferred5', 'prepare', 'composite3', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
-    'colortex4', 'colortex6', 'colortex7', 'colortex8', 'colortex9', 'colortex10', 'colortex12', 'colortex13', 'colortex14', 'colortex15']);
+  const covered = new Set(['deferred1', 'deferred3', 'deferred4', 'prepare', 'composite3', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
+    'colortex4', 'colortex6', 'colortex7', 'colortex8', 'colortex9', 'colortex10', 'colortex12', 'colortex13']);
   const seenPrograms = new Set(), seenBuffers = new Set();
   for (const line of propsText.split(/\r?\n/)) {
     const pm = line.match(/^\s*program\.[\w-]+\/(\w+)\.enabled/);
