@@ -146,7 +146,7 @@ float cloud_phase_p(float cs) {
 // From there the fine pass steps CLOUD_FINE_MIN to CLOUD_FINE_MAX blocks (longer far away, shorter in dense cloud, longer
 // in empty air) with the full density, and ends at the transmittance CLOUD_STOP. The start is jittered
 // per pixel and frame (cloud_ign) and the buffer history resolves it. At every CLOUD_LIGHT_EVERY hit sample the sun optical depth
-// (CLOUD_LIGHT_TAPS taps with growing spacing) and the sky optical depth (CLOUD_UP_TAPS taps) are measured and reused
+// (CLOUD_LIGHT_TAPS taps with growing spacing), the sky optical depth (CLOUD_UP_TAPS taps) and the short crevice taps are measured and reused
 // in between; the light is the octave decay sum of cloud_phase_p and cloud_phase with powder, a warm sun term and a cool
 // sky term.
 vec4 cloud_main(vec3 dir, vec3 sky) {
@@ -226,6 +226,8 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   float od_view = 0.0;
   float od_light = 0.0;
   float od_up = 0.0;
+  float od_short = 0.0;
+  float od_ao = 0.0;
   float dmax = 0.0;
   int n_lit = 0;
   vec3 acc = vec3(0.0);
@@ -290,25 +292,25 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
           od_up += cloud_density(p + vec3(0.0, h_k, 0.0), time, fp, 0, up_hf, up_skip) * (h_k - h_prev);
           h_prev = h_k;
         }
+        // Crevices: two short sun taps (6 and 14 blocks) and one short up tap (9 blocks) with the full density, near the
+        // camera only, so the gaps between bumps go grey and the bump tops stay bright.
+        od_short = 0.0;
+        od_ao = 0.0;
+#if CLOUD_QUALITY >= 3
+        if (fp < 10.0) {
+#else
+        if (CLOUD_SHORT_TAPS > 0 && fp < 10.0) {
+#endif
+          float sh_hf;
+          float sh_skip;
+          if (sun_vis > 0.01) {
+            od_short = 1.3 * (cloud_density(p + ld * 6.0, time, fp, 1, sh_hf, sh_skip) * 6.0 +
+                              cloud_density(p + ld * 14.0, time, fp, 1, sh_hf, sh_skip) * 8.0);
+          }
+          od_ao = cloud_density(p + vec3(0.0, 9.0, 0.0), time, fp, 1, sh_hf, sh_skip) * 9.0;
+        }
       }
       n_lit++;
-    }
-    // Crevices: two short sun taps (6 and 14 blocks) and one short up tap (9 blocks) with the full density, measured at
-    // every hit sample near the camera, so the gaps between bumps go grey and the bump tops stay bright.
-    float od_short = 0.0;
-    float od_ao = 0.0;
-#if CLOUD_QUALITY >= 3
-    if (fp < 10.0) {
-#else
-    if (CLOUD_SHORT_TAPS > 0 && fp < 10.0) {
-#endif
-      float sh_hf;
-      float sh_skip;
-      if (sun_vis > 0.01) {
-        od_short = 1.3 * (cloud_density(p + ld * 6.0, time, fp, 1, sh_hf, sh_skip) * 6.0 +
-                          cloud_density(p + ld * 14.0, time, fp, 1, sh_hf, sh_skip) * 8.0);
-      }
-      od_ao = cloud_density(p + vec3(0.0, 9.0, 0.0), time, fp, 1, sh_hf, sh_skip) * 9.0;
     }
     float odl = (od_light + od_short) * nm * (1.0 + 0.6 * (1.0 - smoothstep(0.0, 0.5, hf))) * (1.0 + 0.5 * nkn);
     float od = odl + 0.5 * ext;
