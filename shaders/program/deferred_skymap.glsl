@@ -23,15 +23,18 @@ layout(location = 0) out vec4 out_map;
 // Writes colortex12, the sky direction map read by the water (see skymap.glsl). The size is a fraction of the screen
 // (size.buffer.colortex12). Directions are fixed in world space, so the previous frame of the same texel is the history;
 // it only loses weight when the camera moves far (the cloud march starts at the camera). The jitter of the cloud march
-// changes every frame and the history averages it.
+// changes every frame and the history averages it. Nothing reads the map while the eye is in water, so the pass skips the
+// march there and writes alpha 0, which drops the stale history on the first frame above water.
 void main() {
 #ifdef SKYMAP_ACTIVE
+  if (isEyeInWater == 1) {
+    out_map = vec4(0.0);
+    return;
+  }
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec4 h = texelFetch(colortex12, px, 0);
   float k = 0.0;
-  bool h_uw = h.a < 0.97;
-  bool hist_ok = h_uw == (isEyeInWater == 1);
-  if (h.a > 0.5 && hist_ok) {
+  if (h.a > 0.5) {
     k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
   }
   // Spread: bands of 8 rows, one band in four per frame while the camera is still. The updated texels use a lower history
@@ -45,19 +48,13 @@ void main() {
   }
   vec3 dir = skymap_dir((vec2(px) + 0.5) / vec2(textureSize(colortex12, 0)));
   vec3 sky = fog_sky_air(sky_radiance(dir), dir);
-  // Under water the map holds the sky and the clouds only (no sun or moon), and its alpha holds the cloud transmittance as
-  // 0.55 + 0.4 * T (below 0.97, so a history texel from the other side of the surface is told apart and dropped).
-  bool uw = isEyeInWater == 1;
-  vec3 col = uw ? sky : sky + max(sun_disk(dir) - sky_stars(dir), vec3(0.0));
+  vec3 col = sky + max(sun_disk(dir) - sky_stars(dir), vec3(0.0));
   col *= min(1.0, 10.0 / max(luma(col), 0.0001));
-  float tr = 1.0;
 #ifdef CLOUDS_ACTIVE
   vec4 cl = cloud_layer(dir, sky);
   col = col * cl.a + cl.rgb;
-  tr = cl.a;
 #endif
-  float a_new = uw ? 0.55 + 0.4 * saturate(tr) : 1.0;
-  out_map = vec4(hdr_safe(mix(hdr_safe(col), hdr_safe(h.rgb), k)), mix(a_new, h.a, k));
+  out_map = vec4(hdr_safe(mix(hdr_safe(col), hdr_safe(h.rgb), k)), 1.0);
 #else
   out_map = vec4(0.0);
 #endif
