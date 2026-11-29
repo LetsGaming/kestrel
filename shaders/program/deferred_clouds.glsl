@@ -85,6 +85,7 @@ vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid) {
 // Target colortex9 (reduced size): premultiplied cloud color in rgb and transmittance in a, for the view direction of the
 // texel center. The cloud color never depends on depth, so every full size sky pixel can sample it with the weighted
 // taps of cloud_half_sample. Tiers 1 and 2 only; tier 0 stays inline in deferred2.
+// Writer: deferred1 (this program). Readers: deferred1 (history) and deferred2.
 void main() {
   vec4 cl = vec4(0.0, 0.0, 0.0, 1.0);
 #ifdef CLOUD_BUFFERED

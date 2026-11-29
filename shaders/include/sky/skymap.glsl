@@ -9,6 +9,8 @@
 // is the center and the horizon is the rim; the angle is the azimuth of the direction (world x and z). The exponent packs
 // more texels near the horizon, where the cloud detail is small and where water reflects most. Texels outside the disc
 // hold the horizon color.
+// Channels: rgb radiance, a 1 valid, 0 written under water (stale). Writer: deferred4. Readers: deferred4 (history) and
+// the water reflection (skymap_sample).
 
 // Shared by the water shading and the screen space reflection: the reflected direction with a smooth fold at the horizon
 // (a reflection that points into the water is mirrored up) and the surface roughness from the wave normal.

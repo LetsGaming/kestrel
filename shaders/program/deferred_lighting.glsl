@@ -10,6 +10,7 @@
 #include "/include/math.glsl"
 #include "/include/color.glsl"
 #include "/include/gbuffer.glsl"
+#include "/include/water/packed.glsl"
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
 #include "/include/noise.glsl"
@@ -120,7 +121,7 @@ void main() {
   vec2 uv = taa_unjitter_uv((vec2(px) + 0.5) / vec2(viewWidth, viewHeight));
   float depth = lighting_depth(px, uv);
 #if DIMENSION == 0
-  if (texelFetch(colortex11, px, 0).a > 0.5) {
+  if (water_px_is_hand(texelFetch(colortex11, px, 0).a)) {
     depth = texelFetch(depthtex2, px, 0).r;
   }
 #endif

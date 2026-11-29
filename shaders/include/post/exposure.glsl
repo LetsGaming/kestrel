@@ -16,6 +16,7 @@
 // Only composite4 and composite5 define EXPOSURE_STATE_IMAGE (they are #version 430). Other includers get an empty state.
 #if EXPOSURE_MODE == 1 && defined(EXPOSURE_STATE_IMAGE)
 // 1x1 persistent image (shaders.properties, image.exposurestate). Not a colortex, so Iris flip and clear rules do not apply.
+// r, g: 16 bit log2 gain (exposure_encode); b: unused; a: 1 valid. Writer: composite5. Readers: composite4 and composite5.
 layout(rgba8) uniform image2D exposurestate;
 
 vec4 exposure_state_read() {

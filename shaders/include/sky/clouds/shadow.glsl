@@ -12,7 +12,8 @@
 // Cloud shadow map. A square of CSM_SIZE texels over CSM_WIDTH blocks in the cloud plane (world xz), centred on the camera
 // and snapped to the texel grid, so a texel always stays at the same world position and the shadows cannot swim. It is
 // written once per frame by the prepare pass (program/prepare_cloudmap.glsl) into colortex13. g is the visible coverage the
-// sky multiplies into the density. Wind and time are the sky's, so the shadows move with the clouds.
+// sky multiplies into the density; r, b and a are 0. Reader: cloud_shadow_opacity. Wind and time are the sky's, so the
+// shadows move with the clouds.
 const float CSM_SIZE = 256.0;
 const float CSM_WIDTH = 3072.0;
 const float CSM_TEXEL = CSM_WIDTH / CSM_SIZE;

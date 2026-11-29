@@ -3,8 +3,8 @@
 
 // Volumetric light: sun shafts and haze scattering. Include after settings.glsl and uniforms.glsl.
 // The march pass (deferred3) defines VL_MARCH_PASS before this include and writes colortex10. The composite blend
-// pass reads colortex10 through vl_upsample. Both gate on vl_gate(), so indoors the march writes zeros and the
-// apply pass fetches nothing.
+// pass reads colortex10 through vl_upsample (rgb scatter, a capped view depth of the marched texel). Both gate on
+// vl_gate(), so indoors the march writes zeros and the apply pass fetches nothing.
 
 #include "/include/math.glsl"
 #include "/include/post/post_uniforms.glsl"

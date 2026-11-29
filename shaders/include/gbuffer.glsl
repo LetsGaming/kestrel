@@ -51,9 +51,18 @@ void encode_gbuffer(vec3 n_world, vec2 lm, vec3 albedo, float ao, int material, 
   c2 = vec4(albedo, float(flags & 255) / 255.0);
 }
 
+vec3 gb_normal(vec4 c1) {
+  return oct_decode(c1.xy * 2.0 - 1.0);
+}
+
+// Flag bits from the alpha of colortex2.
+int gb_flags(float a) {
+  return int(a * 255.0 + 0.5);
+}
+
 void decode_gbuffer(vec4 c1, vec4 c2, out vec3 n_world, out vec2 lm, out vec3 albedo, out float ao,
                     out int material, out int flags) {
-  n_world = oct_decode(c1.xy * 2.0 - 1.0);
+  n_world = gb_normal(c1);
 #if COMPAT_LABPBR
   ivec2 v = ivec2(c1.zw * 255.0 + 0.5);
   lm = vec2(float(v.x >> 2), float(v.y >> 2)) / 63.0;
@@ -64,7 +73,7 @@ void decode_gbuffer(vec4 c1, vec4 c2, out vec3 n_world, out vec2 lm, out vec3 al
 #endif
   albedo = c2.rgb;
   ao = 1.0;
-  flags = int(c2.a * 255.0 + 0.5);
+  flags = gb_flags(c2.a);
 }
 
 // Voxy face index: axis 0 y, 1 z, 2 x in face >> 1; bit 0 set means the positive direction.

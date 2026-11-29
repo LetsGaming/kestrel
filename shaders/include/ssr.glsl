@@ -178,7 +178,7 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
     return vec3(0.0);
   }
   vec3 dw = view_dir_to_world(vp / dist);
-  vec2 sl = pk.rg - 0.5;
+  vec2 sl = water_unpack_slope(pk.rg);
   vec3 nw = normalize(vec3(-sl.x, 1.0, -sl.y));
   float rough = water_rough(nw, water_rough_floor(dist, dw.y));
   vec3 rd = water_reflect_dir(dw, nw);
