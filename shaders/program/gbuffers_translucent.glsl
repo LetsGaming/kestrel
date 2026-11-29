@@ -132,7 +132,7 @@ void main() {
 #ifdef GBUF_ENTITY
   if (fp_hand) {
     // The first person arm has no damage tint, and the entityColor and vertex colour values it sees are not known to be
-    // neutral (L150): use the plain skin texture.
+    // neutral: use the plain skin texture.
     col.rgb = tex4.rgb;
   } else {
     col.rgb = mix(col.rgb, entityColor.rgb, entityColor.a);
@@ -221,7 +221,7 @@ void main() {
 #endif
   vec3 lit_rel = v_rel;
   if (fp_hand) {
-    // The hand space position is not a world position the shadow, cloud and light volume lookups can use (see L140 and L143).
+    // The hand space position is not a world position the shadow, cloud and light volume lookups can use.
     lit_rel = vec3(0.0);
     lit_flags |= GB_FLAG_NO_SHADOW;
     lit_lm = max(v_lm, vec2(eyeBrightnessSmooth) / 240.0);

@@ -143,7 +143,7 @@ void main() {
 #ifdef GBUF_HAND_LIT
 // The hand is lit here and also written to colortex3 with alpha 1. colortex11 gets the hand mask in alpha, so the
 // composite pass skips the water layer under it. colortex1 and colortex2 also get the real gbuffer data, so
-// a deferred pass that runs after the hand (pass order is not measured) lights the hand instead of blanking it.
+// a deferred pass that runs after the hand (the pack does not rely on the pass order) lights the hand instead of blanking it.
 layout(location = 0) out vec4 out_c0;
 layout(location = 1) out vec4 out_c1;
 layout(location = 2) out vec4 out_c2;

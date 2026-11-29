@@ -78,8 +78,8 @@ const float shadowIntervalSize = 2.0;
 #define SHADOW_FADE_B min(0.98, max(1.0 - 16.0 / SHADOW_DIST_F, SHADOW_FADE_A + 0.15))
 // Kernel radius in shadow texels near the player and its growth toward the rim of the map (fraction of the near
 // radius). The rim radius stays the same at every softness, so the shadow never visibly stops: SHADOW_SOFTNESS only
-// changes how tight the near field is. 4 taps cannot cover a wide kernel without grain, so they grow less.
-// Softness 2 is the previous kernel (1.5, rim 3.9 with 6 taps and 2.7 with 4 taps).
+// changes how tight the near field is. The rim radius is 3.9 texels with 6 taps and 2.7 with 4 taps: 4 taps cannot
+// cover a wide kernel without grain.
 // The tap count follows Shadow Detail: the 1024 map takes 4 taps, the larger maps take 6.
 #if SHADOW_QUALITY >= 1536
 #define SHADOW_FILTER_TAPS 6
@@ -138,7 +138,8 @@ float shadow_fallback(float sky_lm) {
   return smoothstep(0.55, 0.95, sky_lm);
 }
 
-// Hook for the later LOD screen space sun march. LOD pixels lie beyond the shadow map today.
+// Sun share without a shadow map lookup: the sky light stand-in with the far slope shade. LOD pixels use it, as they
+// lie beyond the shadow map.
 float lod_sun_visibility(float sky_lm, vec3 n, vec3 l) {
   return shadow_fallback(sky_lm) * far_shade_term(n, l) * SUN_FAR_PRIOR;
 }

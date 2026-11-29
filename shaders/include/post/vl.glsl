@@ -37,7 +37,7 @@
 #define VL_ISO_MIX 0.3
 #define VL_SHADOW_BIAS 0.75
 #define VL_SOFT_CAP 0.5
-// Extra haze at a low sun, per VL_TWILIGHT: none, reduced, the original 3x peak.
+// Extra haze at a low sun, per VL_TWILIGHT: none, reduced, strong (3 times the haze at the peak).
 #if VL_TWILIGHT == 0
 #define VL_TWILIGHT_BOOST 0.0
 #elif VL_TWILIGHT == 2

@@ -42,7 +42,7 @@ float day_factor() {
 }
 
 // Weight of the low sun ground fill: 0 below a sun height of -0.04, 1 from 0.06 to 0.22, 0 from 0.5 up. Zero in rain and
-// outside the Overworld, so noon, night and rain keep exactly their old light.
+// outside the Overworld, so the fill never changes noon, night or rain.
 float lowsun_k() {
 #if DIMENSION == 0
   float h = sun_dir_world().y;

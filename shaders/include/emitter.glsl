@@ -4,7 +4,7 @@
 #include "/include/math.glsl"
 #include "/include/gbuffer.glsl"
 
-// Block ids come from block.properties (1 to 40, the colored light table). A pixel of an emitter block gets
+// Block ids come from block.properties (the colored light table; ids above 40, redstone block and wire, get no flags). A pixel of an emitter block gets
 // GB_FLAG_EMISSIVE (the lighting pass adds its albedo once) and, for the strong classes, GB_FLAG_EMITTER (an HDR
 // boost on top, so the bloom knee is passed). The mask keeps frames, sticks and logs normally lit.
 float emitter_mask(vec3 tex_srgb, float lo, float hi) {
