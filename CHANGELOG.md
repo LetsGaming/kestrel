@@ -59,6 +59,7 @@
 ### Fixed
 - Lava and powder snow now fill the view when your head is inside them, and the Blindness and Darkness effects now hide the distance.
 - Resource packs with labPBR normal maps are no longer lit upside down along the vertical axis of the texture.
+- labPBR resource packs: surfaces that only have emission data (no smoothness or reflectance) now glow.
 - The surface waves seen from below with the Combined sky, and the shimmer on puddles, no longer jump once per hour of play.
 - Surface Visibility and Surface Motion now say in their tooltips that they do nothing with Sky From Below set to Clear sky.
 - Under water with Sky From Below set to Combined, the surface waves now stay fixed to the water surface when you move, and the finest ripples fade out earlier in the distance.

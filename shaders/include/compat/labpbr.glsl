@@ -47,10 +47,10 @@ void labpbr_apply(vec4 nt, vec4 st, mat3 tbn, inout vec3 n, inout vec3 albedo, o
     if (st.g * 255.0 >= 229.5) {
       flags |= GB_FLAG_METAL;
     }
-    float e = st.a * 255.0 < 254.5 ? st.a * 255.0 / 254.0 : 0.0;
-    if (e > LABPBR_EMISSION_MIN) {
-      flags |= GB_FLAG_EMISSIVE;
-    }
+  }
+  float e = st.a * 255.0 < 254.5 ? st.a * 255.0 / 254.0 : 0.0;
+  if (e > LABPBR_EMISSION_MIN) {
+    flags |= GB_FLAG_EMISSIVE;
   }
 }
 
