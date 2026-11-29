@@ -1,167 +1,337 @@
 # KESTREL architecture
 
-This file describes the file layout, the pass list, the buffers and the shared interfaces of the deferred pipeline.
+This file describes the file layout, the pass list, the buffers, the shared interfaces and the checks of the pack. It ends with the steps to add an option, a preset, a pass and a block emitter.
 
 ## Layout
 
-- `shaders/shaders.properties`, `settings.glsl`, `lang/en_us.lang`: the pack configuration.
-- `shaders/program/`: one shared source file for each logical pass. The vertex half (`STAGE_VERTEX`) and the fragment half (`STAGE_FRAGMENT`) are in the same file.
-- `shaders/world0`, `world-1`, `world1`: thin stage files only. Each file defines `DIMENSION` (0, -1 or 1), the stage macro, the switches for its program and the `DRAWBUFFERS` comment. Then it includes `/program/<name>.glsl`. The three folders hold the same set of files.
-- `shaders/include/`: `uniforms`, `gbuffer`, `noise`, `math`, `color`, `space`, `targets`, `lighting/{ambient,blocklight,shadow,surface}`, `sky/{sky,fog}` and `post/tonemap`.
-- Each program includes `settings.glsl` once, as its first include. The file has no include guard.
+```
+shaders/
+  settings.glsl          option block (generated) and the derived switches (hand written)
+  shaders.properties     presets and menu (generated), blending, images, buffer sizes, program switches
+  block.properties       block ids
+  item.properties        held item ids (the colored light table)
+  entity.properties      entity ids
+  lang/en_us.lang        menu text (hand written)
+  textures/              blue noise and the two 3D cloud noise textures
+  program/               one shared source file for each logical program, and voxy.json
+  include/               shared code (see Include layout)
+  world0, world-1, world1   thin stage files for the Overworld, the Nether and the End
+tools/                   option registry, generators and checks
+```
 
-## Pass list in Iris order
+- A program source in `program/` holds the vertex half (`STAGE_VERTEX`) and the fragment half in the same file. `voxy_*.glsl`, `shadowcomp_*.glsl` and `fullscreen.glsl` are the exceptions.
+- A stage file in a `world*` folder is hand written. It holds `#version`, `DIMENSION` (0, -1 or 1), the stage macro, `PASS_SCREEN` for full screen passes, the switches for the program, the `DRAWBUFFERS` or `RENDERTARGETS` comment (fragment) or `workGroups` (compute), and one include of `/program/<name>.glsl`.
+- The three folders do not hold the same set of files. Only `world0` has `deferred1`, `deferred4`, `prepare`, `shadow`, `shadow_solid`, `shadow_cutout` and `shadowcomp`, `shadowcomp1`, `shadowcomp2`.
+- Each program includes `settings.glsl` once, as its first include. The file has no include guard. Iris only treats a `#define` outside conditionals as an option.
 
-| # | Iris program | Shared source | Resolution | Reads | Writes |
+### Include layout
+
+| Path under `include/` | Content |
+|---|---|
+| `uniforms.glsl` | the common Iris uniforms, vertex matrices and screen samplers |
+| `targets.glsl` | all buffer format and clear directives |
+| `gbuffer.glsl` | gbuffer encode and decode, flag bits, normal encoding |
+| `math.glsl`, `color.glsl`, `noise.glsl`, `space.glsl` | small shared functions, `SEA_LEVEL`, time wrap helpers, depth and position conversion |
+| `atlas_nearest.glsl`, `drift.glsl`, `emitter.glsl`, `entity.glsl`, `foliage_wind.glsl` | surface and vertex features of the gbuffer and shadow programs |
+| `compat/labpbr.glsl` | labPBR reader (`COMPAT_LABPBR`) |
+| `lighting/` | `surface` (the entry point), `ambient`, `night`, `blocklight`, `lightfield`, `lightshadow`, `shadow`, `screen_sun`, `ao`, `caustics`, `ripples`, `wetness` |
+| `sky/` | `sky` (radiance, sun, moon, stars), `celestial` (sun and moon values), `fog`, `nether_fog`, `skymap`, `cloud_wind`, `clouds` |
+| `sky/clouds/` | `config`, `weather`, `density`, `shadow`, `light`, `march`, `thin` |
+| `post/` | `post_uniforms`, `exposure`, `bloom`, `tonemap`, `taa`, `fxaa`, `vl`, `dimvol`, `nether`, `upsample` |
+| `water/` | `optics`, `packed`, `slope`, `surface`, `refract`, `uw_optics`, `uw_surface`, `uw_clear`, `uw_combined`, `uw_view` |
+| `water_view.glsl` | umbrella over the view through and under water |
+| `ssr.glsl` | screen space reflection on water |
+
+Module owners:
+
+- **Water.** `water/optics.glsl` owns absorption and scatter. `water/slope.glsl` owns the wave field. `water/surface.glsl` shades the water layer from above. `water_view.glsl` includes `uw_optics`, `uw_surface`, `uw_clear`, `uw_combined` and `refract` in that order. `water/uw_view.glsl` holds the screen functions of the view from under water. `water/packed.glsl` owns the channels of colortex11.
+- **Sky and fog.** `sky/fog.glsl` owns `fog_apply`. It includes `water/optics.glsl` and `sky/nether_fog.glsl`.
+- **Clouds.** `sky/clouds.glsl` is the public interface. It includes the files in `sky/clouds/` in the order `config`, `weather`, `density`, `shadow`, `light`, `march`, `thin`, and holds stubs for the shadow functions when clouds or cloud shadows are off.
+- **Post.** Each file in `post/` owns one effect. `post/upsample.glsl` is the depth aware upsample of the reduced size march buffers.
+- **Lighting.** `lighting/surface.glsl` combines the other lighting files.
+
+## Pass list
+
+Frame order: shadow, shadowcomp, prepare, opaque gbuffers, deferred, translucent gbuffers, composite, final.
+
+`dims` lists the `DIMENSION` values that have the program. "all" is 0, -1 and 1.
+
+| Iris program | dims | Source | Runs when | Writes |
+|---|---|---|---|---|
+| `shadow`, `shadow_solid`, `shadow_cutout` | 0 | `shadow.glsl` | always | shadow map, image `lightvoxel` |
+| `shadowcomp` | 0 | `shadowcomp_light.glsl` (`LF_PHASE 0`) | `COLORED_LIGHT_ENABLE` | image `lightfield` |
+| `shadowcomp1` | 0 | `shadowcomp_light.glsl` (`LF_PHASE 1`) | also `COLORED_LIGHT_QUALITY` | image `lightfield` |
+| `shadowcomp2` | 0 | `shadowcomp_lightshadow.glsl` | colored light and `LIGHT_SHADOWS` | image `lightvis` |
+| `prepare` | 0 | `prepare_cloudmap.glsl` | clouds and `CLOUD_SHADOWS` | colortex13 |
+| `gbuffers_terrain`, `textured`, `textured_lit`, `block` | all | `gbuffers_opaque.glsl` | always | colortex1, 2 |
+| `gbuffers_basic` | all | `gbuffers_opaque.glsl` | always | colortex3 with `LITEMATICA_FIX`, else colortex1, 2 |
+| `gbuffers_entities` | all | `gbuffers_opaque.glsl` | always | colortex1, 2, 3, 11 |
+| `gbuffers_hand` | all | `gbuffers_opaque.glsl` | always | colortex0, 1, 2, 3, 11 |
+| `gbuffers_spidereyes` | all | `gbuffers_opaque.glsl` | always | colortex1, 2, 3 |
+| `gbuffers_armor_glint`, `damagedblock` | all | `gbuffers_overlay.glsl` | always | colortex2 (blended) |
+| `gbuffers_skybasic`, `skytextured`, `clouds` | all | `gbuffers_sky.glsl` | always | nothing (discard) |
+| Voxy opaque | all | `voxy_opaque.glsl` | Voxy | colortex1, 2 |
+| `deferred` | all | `deferred_ao.glsl` | `AO_QUALITY > 0` | colortex4 |
+| `deferred1` | 0 | `deferred_clouds.glsl` | clouds and `CLOUD_QUALITY > 0` | colortex9 |
+| `deferred2` | all | `deferred_lighting.glsl` | always | colortex0 |
+| `deferred3` | 0 | `deferred_vl.glsl` | `VL_QUALITY > 0` | colortex10 |
+| `deferred3` | -1 | `deferred_nethervol.glsl` | `NETHER_ATMOSPHERE >= 3` | colortex10 |
+| `deferred3` | 1 | `deferred_dimvol.glsl` | `END_AIR > 0` | colortex10 |
+| `deferred4` | 0 | `deferred_skymap.glsl` | `REFLECTIONS > 0` and `WATER_QUALITY >= 1` | colortex12 |
+| `gbuffers_water` | all | `gbuffers_translucent.glsl` | always | colortex3, 0, and 11 in dim 0 |
+| `gbuffers_hand_water`, `entities_translucent` | all | `gbuffers_translucent.glsl` | always | colortex3, 11 |
+| `gbuffers_particles_translucent`, `beaconbeam` | all | `gbuffers_translucent.glsl` | always | colortex3 |
+| `gbuffers_weather` | 0 | `gbuffers_weather.glsl` | always | colortex3 |
+| `gbuffers_weather` | -1, 1 | `gbuffers_translucent.glsl` | always | colortex3 |
+| Voxy translucent | all | `voxy_translucent.glsl` | Voxy | colortex3 |
+| `composite` | all | `composite_blend.glsl` | always | colortex0 |
+| `composite1`, `composite2` | all | `composite_bloom.glsl` (`BLOOM_PASS 1`, `2`) | always | colortex6, 7 |
+| `composite3` | all | `composite_bloom.glsl` (`BLOOM_PASS 3`) | `BLOOM_QUALITY == 2` | colortex8 |
+| `composite4` | all | `composite_grade.glsl` | always | colortex2 (display encoded, dithered) |
+| `composite5` | all | `composite_taa.glsl` | always | colortex5, 3, image `exposurestate` |
+| `final` | all | `final.glsl` | always | screen |
+
+The program switches are the `program.<dim>/<name>.enabled = false` lines in `shaders.properties`. `composite4` and `composite5` are `#version 430` in all dimensions. See POST.md for the post passes.
+
+## Buffers
+
+`include/targets.glsl` sets all formats and clears. Only `program/final.glsl` includes it, because Iris applies each directive to the whole dimension. The directives stand one per line in multi line block comments, with one block for all dimensions and one for each `DIMENSION` branch that differs. Iris ignores the one line form. The sizes are the `size.buffer.<name>` lines in `shaders.properties`.
+
+A buffer without a clear directive is cleared every frame.
+
+| Target | Format | Size (fraction of the screen) | Cleared | Written by | Read by |
 |---|---|---|---|---|---|
-| 1 | `gbuffers_terrain`, `entities`, `block`, `hand`, `basic`, `textured`, `textured_lit`, `spidereyes`, `beaconbeam` | `gbuffers_opaque.glsl` | full | `gtexture` | colortex1, colortex2 |
-| 1b | Voxy opaque | `voxy_opaque.glsl` | full | Voxy sampled colour | colortex1, colortex2 (lod flag) |
-| 1c | `gbuffers_skybasic`, `skytextured`, `clouds`, `armor_glint`, `damagedblock` | `gbuffers_sky.glsl` | full | none | none (discard) |
-| 2a | `deferred` (AO, optional) | `deferred_ao.glsl` | half | depthtex0, colortex1, colortex2 | colortex4 |
-| 2b | `deferred1` (clouds, world0 only, optional) | `deferred_clouds.glsl` | half | colortex9 (its own history; no depth read) | colortex9 |
-| 2 | `deferred2` (lighting) | `deferred_lighting.glsl` | full | colortex1, colortex2, colortex4, colortex9, depthtex0 | colortex0 |
-| 2c | `deferred3` (volumetric light march, world0 only, optional) | `deferred_vl.glsl` | 1/2 or 1/4 | depthtex0 | colortex10 |
-| 3 | `gbuffers_water`, `hand_water`, `weather`, `entities_translucent`, `particles_translucent` | `gbuffers_translucent.glsl` | full | `gtexture` | colortex3 (premultiplied) |
-| 3b | Voxy translucent | `voxy_translucent.glsl` | full | Voxy sampled colour | colortex3 |
-| 4 | `composite` | `composite_blend.glsl` | full | colortex0, colortex3, colortex10, colortex11 | colortex0 |
-| 4b | `composite1` to `composite3` (bloom, optional) | `composite_bloom.glsl` | scaled | colortex0, colortex6 to colortex8 | colortex6 to colortex8 |
-| 5 | `composite4` (`#version 430`) | `composite_grade.glsl` | full | colortex0, noisetex, image `exposurestate` | colortex2 (LDR, dithered) |
-| 5b | `composite5` (TAA or FXAA resolve, exposure state write, `#version 430`) | `composite_taa.glsl` | full | colortex0, colortex2, colortex5, history, image `exposurestate` | colortex5 (and the display image when TAA or FXAA is on), image `exposurestate` (one fragment, EXPOSURE_MODE 1) |
-| 6 | `final` | `final.glsl` | display | colortex2 | screen |
+| colortex0 | RGBA16F | 1 | yes | `deferred2`, `composite`, `gbuffers_water` (tint), `gbuffers_hand` | `composite`, `composite1`, `composite4`, `composite5` |
+| colortex1 | RGBA8 | 1 | yes | opaque gbuffers, Voxy opaque | `deferred`, `deferred2`, and in dim -1 `deferred3`, `composite` |
+| colortex2 | RGBA8 | 1 | yes | opaque gbuffers, overlays, Voxy opaque, then `composite4` | `deferred`, `deferred2`, `composite4`, `composite5`, `final`, and in dim -1 `deferred3`, `composite` |
+| colortex3 | RGBA16F | 1 | yes | translucent gbuffers, weather, `gbuffers_basic`, `entities`, `hand`, `spidereyes`, Voxy translucent, then `composite5` | `composite`, `final` |
+| colortex4 | RG16F | 0.5 | yes | `deferred` | `deferred2` |
+| colortex5 | RGBA16F | 1 | no | `composite5` | `composite5` |
+| colortex6 | RGBA16F | 0.25, or 0.5 at `BLOOM_QUALITY 2` | yes | `composite1` | `composite2`, `composite4` |
+| colortex7 | RGBA16F | 0.0625, or 0.125 | yes | `composite2` | `composite3`, `composite4` |
+| colortex8 | RGBA16F | 0.03125 | yes | `composite3` | `composite4` |
+| colortex9 | RGBA16F | 0.25, 0.3333 or 0.4 by `CLOUD_QUALITY` | no (dim 0) | `deferred1` | `deferred1`, `deferred2` |
+| colortex10 | RGBA16F | 0.25, or 0.5 at `VL_QUALITY 2` | dim -1: no; else yes | `deferred3` | `deferred3` (Nether), `composite` |
+| colortex11 | RGBA8 (dim 0) | 1 | yes | `gbuffers_water`, hand and entity programs | `composite`, `composite1`, `deferred2` |
+| colortex12 | RGBA16F (dim 0) | 0.12, or 0.15 at `REFLECTIONS 2` | no | `deferred4` | `deferred4`, `gbuffers_water`, `composite` |
+| colortex13 | RG16F (dim 0) | 256 x 256 texels | no | `prepare` | every program that calls the cloud shadow functions |
 
-The passes before `composite` run in this order:
+colortex14 and colortex15 are free.
 
-1. `prepare` writes the cloud shadow map (256 by 256) into colortex13. It runs only when clouds and cloud shadows are on.
-2. `deferred` (AO)
-3. `deferred1` (clouds)
-4. `deferred2` (lighting)
-5. `deferred3` (volumetric light march)
+`CLOUD_BUF_DIV` (`sky/clouds.glsl`), `VL_DIV`, `NETHERVOL_DIV` and `DIMVOL_DIV` (`post/`) must match the sizes in `shaders.properties`. `tools/test/properties_macros.test.mjs` checks the pairs and the program switches.
 
-Then `composite` to `composite5` run. The LDR output goes to colortex2, so the dither is stored in an 8 bit buffer.
+### Packed channels
 
-## Buffer table
+| Target | rgb or rg | other channels | Owner |
+|---|---|---|---|
+| colortex0 | linear HDR scene | alpha unused | |
+| colortex1 | rg: octahedral world normal | b: block light, a: sky light (see Gbuffer encoding) | `gbuffer.glsl` |
+| colortex2, gbuffer | albedo as sampled (sRGB) | a: flag bits | `gbuffer.glsl` |
+| colortex2, after `composite4` | display encoded image | a: flag bits with TAA on, else 1 | `composite_grade.glsl` |
+| colortex3, translucent | premultiplied color | a: coverage | `gbuffers_translucent.glsl` |
+| colortex3, after `composite5` | image to show (TAA or FXAA on) | a: 1 | `composite_taa.glsl` |
+| colortex4 | r: AO visibility, g: view depth | the sign of g marks foliage | `lighting/ao.glsl` |
+| colortex5 | rgb: TAA history | a: depth code | `post/taa.glsl` |
+| colortex9 | premultiplied cloud color | a: transmittance | `deferred_clouds.glsl` |
+| colortex10, dim 0 and 1 | in-scattered light | a: capped view depth of the marched texel | `post/vl.glsl`, `post/dimvol.glsl` |
+| colortex10, dim -1 | in-scattered light | a: optical depth | `post/nether.glsl` |
+| colortex11 | rg: 0.5 plus water slope (0 means no water), b: sky reflection weight | a: hand mask | `water/packed.glsl` |
+| colortex12 | sky radiance by direction | a: 1 valid, 0 stale | `sky/skymap.glsl` |
+| colortex13 | g: cloud coverage | r unused | `sky/clouds/shadow.glsl` |
+| `exposurestate` | rg: 16 bit log2 gain, b: unused | a: 1 valid | `post/exposure.glsl` |
 
-| Target | Format | Scale | Cleared | Written by | Read by |
-|---|---|---|---|---|---|
-| colortex0 | RGBA16F | 1 | yes (default) | deferred2, composite | composite, composite4 |
-| colortex1 | RGBA8 | 1 | no | opaque gbuffers, Voxy opaque | deferred, deferred2 |
-| colortex2 | RGBA8 | 1 | no | opaque gbuffers, Voxy opaque, composite4 | deferred2, final |
-| colortex3 | RGBA16F | 1 | yes, to 0 | translucent gbuffers, Voxy translucent | composite |
-| colortex4 | RG16F | 1/2 | | deferred (AO) | deferred2 |
-| colortex5 | RGBA8 | 1 | no (`colortex5Clear = false`) | composite5 (TAA history) | composite5 |
-| colortex6 to colortex8 | RGBA16F | 1/2 to 1/32 (bloom) | | composite1 to composite3 | composite1 to composite4 |
-| colortex9 | RGBA16F | 1/2 | | deferred1 (clouds) | deferred2 |
-| colortex10 | RGBA16F | 1/2 or 1/4 | | deferred3 (light shafts) | composite |
-| colortex11 | RGBA8 | 1 | | gbuffers_water (water slope in rg, sky reflection weight in b, hand mask in a; see `include/water/packed.glsl`) | composite |
-| noisetex | `textures/blue_noise.png` 256x256 | fixed | | | composite4 |
+### Images and textures
 
-The adaptive exposure state is in `exposurestate`. This is a persistent 1x1 image. It is declared as `image.exposurestate` in `shaders.properties` and as `layout(rgba8) uniform image2D` in GLSL. It is never cleared. `composite4` and `composite5` use `#version 430` in all three dimensions.
-
-- Red and green hold the 16 bit log2 gain.
-- Alpha 1 marks the state as valid. An image that was never written reads alpha 0.
-- Blue is free.
-- Only `composite5` writes the image. It writes the fragment at (0, 0) with `imageStore`.
-- `composite4` reads the gain with `imageLoad`. It reads the value that `composite5` wrote one frame earlier.
-- EXPOSURE_MODE is 0 by default.
-
-`include/targets.glsl` sets all formats and clears. Only `program/final.glsl` includes it, because Iris applies each directive to the whole dimension. The directives stand one per line in multi-line comment blocks, with one block per `DIMENSION` branch. Iris ignores the one-line form.
+| Name | Size | Content |
+|---|---|---|
+| `lightvoxel` | 128 x 64 x 128, R8UI, cleared every frame | voxel codes, written by the shadow vertex stage |
+| `lightfield` | 128 x 64 x 128, RGBA8 | rgb hue, a level; sampled as `lightfieldTex` |
+| `lightvis` | 128 x 64 x 128, RGBA8 | light direction and shadow factor; sampled as `lightvisTex` |
+| `exposurestate` | 1 x 1, RGBA8, never cleared | adaptive exposure state; written by one fragment of `composite5` when `EXPOSURE_MODE` is 1 |
+| `noisetex` | `textures/blue_noise.png` | blue noise |
+| `cloud_shape3d`, `cloud_detail3d` | 64 and 32 cubed | 3D cloud noise (`texture.deferred.*`) |
 
 ## Interfaces
 
 ### Gbuffer encoding
-`include/gbuffer.glsl` holds two functions:
+
+`include/gbuffer.glsl`:
 
 - `encode_gbuffer(n_world, lm, albedo, ao, material, flags, out c1, out c2)`
 - `decode_gbuffer(c1, c2, out n_world, out lm, out albedo, out ao, out material, out flags)`
+- `gb_normal(c1)` and `gb_flags(c2.a)` for a pass that needs one field.
 
-The targets hold this data:
+Normals are in world space. Voxy normals come from `lod_face_normal(face)`. Vanilla AO stays in the vertex color (`separateAo = false`), so `ao` is not stored and decodes as 1. With `COMPAT_LABPBR`, block and sky light use 6 bits each and the low 2 bits of both bytes carry a 4 bit material value. Without it, the material is not stored and the light values keep 8 bits.
 
-- colortex1 (RGBA8): octahedral normal x and y, block light, sky light.
-- colortex2 (RGBA8): albedo rgb in sRGB, flags in alpha.
+### Gbuffer flag bits
 
-Other facts:
+The flags are in the alpha byte of colortex2, stored as `float(flags & 255) / 255.0`. The defines are at the top of `include/gbuffer.glsl`.
 
-- Normals are in world space. Voxy normals come from `lod_face_normal(face)`.
-- Vanilla AO stays in the vertex color (`separateAo = false`).
-- The material id is not stored.
+| Bit | Value | Define | Meaning |
+|---|---|---|---|
+| 0 | 1 | `GB_FLAG_ENTITY` | entities (TAA and AO masks) |
+| 1 | 2 | `GB_FLAG_HAND` | hand |
+| 2 | 4 | `GB_FLAG_EMISSIVE` | the albedo is added once as light |
+| 3 | 8 | `GB_FLAG_FOLIAGE` | block ids 101 to 113 |
+| 4 | 16 | `GB_FLAG_LOD` | Voxy and other LOD pixels |
+| 5 | 32 | none | free |
+| 6 | 64 | `GB_FLAG_METAL` | labPBR metal |
+| 7 | 128 | `GB_FLAG_EMITTER` | strong emitter, HDR boost |
+| 8 | 256 | `GB_FLAG_NO_SHADOW` | not stored; ORed in before `light_surface` to skip shadow lookups |
 
 ### Uniforms
 
-`include/uniforms.glsl` is the only file that declares Iris uniforms and samplers. It also declares the vertex matrices under `STAGE_VERTEX`. The gbuffer and translucent programs declare `gtexture` themselves, because it is different in each program.
+`include/uniforms.glsl` declares the uniforms that most programs share, the vertex matrices under `STAGE_VERTEX` and the samplers colortex0 to 3 and depthtex0, 1 under `PASS_SCREEN`. It is not the only place: `post/post_uniforms.glsl` declares the previous frame uniforms and colortex5, and many includes and programs declare the uniforms and samplers that only they use. A uniform that two files can declare needs a guard (see `FW_TIME_DECLARED` for `frameTimeCounter`).
 
-### Noise
+Under Voxy (`LOD_PATH`), the pack must not declare the uniforms listed in `program/voxy.json`, because Voxy declares them. `tools/check_voxy.mjs` compiles this case.
 
-`include/noise.glsl` holds these functions:
+### Lighting, fog and sky
 
-- `blue(ivec2 px, int frame)`: fragment stage only. It reads the blue noise texture with a golden ratio offset for each frame. When `NOISE_BLUE_TEXTURE` is off, it uses a hash.
-- `hash12` and `hash_u`
+- `light_surface(albedo, n_world, lm, ao, flags, rel, ...)` in `lighting/surface.glsl`. `albedo` is linear. `rel` is camera relative.
+- `shadow_visibility(rel, n, l, sky_lm, flags)` in `lighting/shadow.glsl`. See SHADOWS.md.
+- `sky_ambient(n, sky_lm)` in `lighting/ambient.glsl`.
+- `block_light(...)` in `lighting/blocklight.glsl`.
+- `fog_apply(color, pos, dir)` in `sky/fog.glsl`. `pos` is camera relative, `dir` is normalized. Both are in world space.
+- `sky_radiance(dir)` (analytic, no LUT) and `sun_disk(dir)` (sun, moon, stars) in `sky/sky.glsl`.
+- `cloud_layer(dir, sky)` and `cloud_shadow_at(rel, max_s)` through `sky/clouds.glsl`.
 
-### Lighting
+### Noise and time
 
-- `shadow_visibility` in `lighting/shadow.glsl`. See SHADOWS.md.
-- `sky_ambient(n_world, sky_lm)` in `lighting/ambient.glsl`.
-- `block_light(lm_block, n_world, rel, flags)` in `lighting/blocklight.glsl`.
-- `fog_apply(color, pos, dir)` in `sky/fog.glsl`. `pos` is camera relative. `dir` is normalized. Both are in world space.
-- `light_surface(albedo_lin, n_world, lm, ao, flags)` in `lighting/surface.glsl` combines them. `deferred2`, the translucent programs and Voxy translucent call it.
+- `blue(px, frame)` (fragment only) reads `noisetex` with a golden ratio offset per frame. `hash12` and `hash_u` are in `noise.glsl`.
+- `frameTimeCounter` wraps at 3600 s. Use `wrap_rate` for a sine of time, or blend two time bases with `wrap_time` and `wrap_weight` (`math.glsl`).
 
-### Sky
+## Lightfield window size
 
-- `include/sky/sky.glsl` holds `sky_radiance(dir)` and `sun_disk(dir)`. `sky_radiance` is an analytic model with no LUT. `sun_disk` draws the sun and moon discs and the stars.
-- `include/sky/clouds.glsl` holds the cloud march and its history. Pass `deferred1` runs it. `cloud_shadow_at` is the cloud shadow lookup.
-
-### Option naming
-
-Option names use upper snake case. The prefix names the area: `LIGHT_`, `FOG_`, `CLOUDS_`, `WATER_`, `GRADE_`, `NOISE_` or `PROFILE_`. Options that apply to one dimension use `NETHER_` or `END_`. Each option is a plain `#define` with the Iris comment syntax in `settings.glsl`.
-
-### Presets
-
-`LICENSE` and `shaders/shaders.properties` are at the pack root. The profile names are `LOW`, `LEAN`, `BALANCED`, `HIGH` and `ULTRA`. They set `PROFILE_ID`. The options that change cost are plain defines, so a tool can override them. See `tools/gen_profiles.mjs`.
-
-## Gbuffer flag bit budget
-
-The flags are in the alpha byte of colortex2. The byte has 8 bits. `encode_gbuffer` in `include/gbuffer.glsl` stores it as `float(flags & 255) / 255.0`. TAA and the grade pass read the same byte. The defines are at the top of `include/gbuffer.glsl`.
-
-| Bit | Value | Define | State | Stored |
-|---|---|---|---|---|
-| 0 | 1 | `GB_FLAG_ENTITY` | used (entities, TAA and AO masks) | yes |
-| 1 | 2 | `GB_FLAG_HAND` | used (hand, TAA mask, held light) | yes |
-| 2 | 4 | `GB_FLAG_EMISSIVE` | used (emissive blocks, entities, labPBR emission) | yes |
-| 3 | 8 | `GB_FLAG_FOLIAGE` | used (block ids 101 to 113, set in `gbuffers_opaque.glsl`, read by AO, leaf light, shadow) | yes |
-| 4 | 16 | `GB_FLAG_LOD` | used (Voxy and other LOD pixels) | yes |
-| 5 | 32 | none | free | no |
-| 6 | 64 | `GB_FLAG_METAL` | used (labPBR metal, `COMPAT_LABPBR` only) | yes |
-| 7 | 128 | `GB_FLAG_EMITTER` | used (strong emitter classes, HDR boost in `surface.glsl`) | yes |
-| 8 | 256 | `GB_FLAG_NO_SHADOW` | shader local, ORed in before `light_surface`; the `& 255` drops it | no |
-
-Seven of the eight stored bits are in use. Bit 5 is free.
-
-With `COMPAT_LABPBR`, colortex1 stores the lightmap with 6 bits per channel. This makes room for 4 bits of material. Colortex1 has no free bits in that case.
-
-A new flag has two possible homes:
-
-- The unused low bits of colortex1. This works only when `COMPAT_LABPBR` is off.
-- A second RGBA8 target. This uses a colortex slot. All 16 slots are in use. Iris 1.10.5 and later allow 32.
-
-## Lightfield window size table
-
-The colored light window has 128 x 64 x 128 cells. It is centered on `floor(cameraPosition)`. It is addressed as a torus: `index = cell & LF_MASK`. Several files hold the size as a literal. If you change one value and not the others, some cells are never visited or a write goes outside the image. The masks need powers of two.
+The colored light window has 128 x 64 x 128 cells. It is centered on `floor(cameraPosition)` and addressed as a torus: `index = cell & LF_MASK`. Several files hold the size as a literal. If you change one value and not the others, some cells are never visited or a write goes outside the image. The masks need powers of two.
 
 | File | What it holds | Value |
 |---|---|---|
 | `shaders/shaders.properties` | image sizes of `lightfield`, `lightvoxel`, `lightvis` | `128 64 128` |
 | `shaders/include/lighting/lightfield.glsl` | `LF_SIZE`, `LF_HALF`, `LF_MASK` | `ivec3(128, 64, 128)`, `ivec3(64, 32, 64)`, `ivec3(127, 63, 127)` |
-| `shaders/world0/shadowcomp.csh`, `shadowcomp1.csh`, `shadowcomp2.csh` | compute dispatch `workGroups` | `ivec3(8, 8, 16)` |
-| `shaders/program/shadowcomp_light.glsl` | `local_size` | 8 x 8 x 8 |
-| `shaders/program/shadowcomp_lightshadow.glsl` | `local_size` | 8 x 8 x 8 |
+| `shaders/world0/shadowcomp.csh`, `shadowcomp1.csh`, `shadowcomp2.csh` | `workGroups` | `ivec3(8, 8, 16)` |
+| `shaders/program/shadowcomp_light.glsl`, `shadowcomp_lightshadow.glsl` | `local_size` | 8 x 8 x 8 |
 
 The compute programs use a checkerboard: `w = (2 * g.x + sx, g.y, g.z)`. For this reason, x covers `2 * 8 * 8 = 128`, y covers `8 * 8 = 64` and z covers `16 * 8 = 128`.
 
-`docs/COLORED_LIGHT.md` and `docs/LIGHT_SHADOW_VOLUME.md` repeat the size. `COLORED_LIGHT_DISTANCE` (32, 48 or 64) must not exceed `LF_HALF` (64 in x and z). The voxelizer keeps cells up to that distance plus 2 to 5. The window bounds test drops the other cells.
+COLORED_LIGHT.md and LIGHT_SHADOW_VOLUME.md repeat the size. `COLORED_LIGHT_DISTANCE` must not exceed `LF_HALF` in x and z (64).
 
 ## Dimensions and LOD
 
 - `DIMENSION` 0 takes the sun and moon from `sunPosition`.
-- `DIMENSION` -1 uses a constant ambient light from `fogColor`. It has no direct light.
-- `DIMENSION` 1 uses a fixed purple light and a constant sky gradient.
-- Each world folder has a `voxy.json` that wraps `program/voxy.json`. The LOD gbuffers write the gbuffer targets with the LOD flag. See IRIS_VOXY_INTERFACE.md.
-- The wrapper structure has room for `dh_terrain` and `dh_water` programs for Distant Horizons (`LOD_PATH` and `DH_PATH`). These programs do not exist.
+- `DIMENSION` -1 has no direct light.
+- `DIMENSION` 1 uses a fixed purple key light and its own sky.
+- The shadow map and the colored light field exist in dimension 0 only.
+- Each world folder has a `voxy.json` that includes `program/voxy.json`, and two wrappers for the Voxy programs. The LOD gbuffers write the gbuffer targets with the LOD flag. See IRIS_VOXY_INTERFACE.md.
+- There are no Distant Horizons programs.
+
+## Option registry
+
+`tools/options.mjs` is the only place that defines an option, a preset and the menu. `tools/gen_options.mjs --write` generates:
+
+- the block between `// BEGIN generated options` and `// END generated options` in `shaders/settings.glsl`;
+- the block between `# BEGIN generated menu` and `# END generated menu` in `shaders/shaders.properties` (profile lines, screens, sliders).
+
+Do not edit a generated block. The derived switches below the options block in `settings.glsl` and the language file are hand written. The header of `tools/options.mjs` lists the keys of an option.
+
+Option names use upper snake case. The prefix names the area, for example `CLOUD_`, `WATER_`, `UNDERWATER_`, `GRADE_`, `SHADOW_`, `NETHER_`, `END_`.
+
+The presets are `LOW`, `LEAN`, `BALANCED`, `HIGH` and `ULTRA`. `BALANCED` equals the defaults. Each preset line sets every option except the accessibility ones.
+
+## Checks
+
+The checks need no GPU and no game. The compile checks need `glslang` (on `PATH`, in `GLSLANG`, or in `~/tools/glslang/bin`). The identity gate and `check_pack_files` need git.
+
+```
+npm run check
+```
+
+It runs, in this order:
+
+| Step | What it proves |
+|---|---|
+| `npm test` | the tool tests, including the pairing of buffer sizes and program switches |
+| `node tools/check_options.mjs --strict` | options, presets, screens and language file agree |
+| `node tools/gen_options.mjs --check` | the generated blocks match the registry |
+| `node tools/check_glsl.mjs` | every program compiles |
+| `node tools/check_voxy.mjs` | the Voxy programs compile with the Voxy header |
+| `node tools/check_pack_files.mjs` | no file under `shaders/` is untracked or ignored, and each referenced texture exists |
+
+For a change that must not alter behaviour, compare two trees. Make the base copy before the change:
+
+```
+mkdir -p <base-dir>
+git archive HEAD shaders | tar -x -C <base-dir>
+node tools/compiled_identity.mjs --a <base-dir> --b .
+```
+
+The gate compiles each program of both trees to optimised SPIR-V and compares it, with the render targets, buffer directives, properties files and option list. Exit code 0 means no difference. The default `--tier fast` uses the defaults and the presets. `--tier full` also tries every value of every option, one at a time, and takes much longer. `--set NAME=VALUE` fixes an option for the run.
+
+The gate cannot prove that Iris reads a moved directive, and it compares `workGroups` as a union over the compute programs. No check starts the game. Test a change to passes, buffers or directives in the game, in all three dimensions, and read the Iris log.
+
+## How to add an option
+
+1. Add an entry to a group in `tools/options.mjs`. All values are strings:
+   ```js
+   { name: 'WATER_EXAMPLE', def: '1', values: '0 1', profiles: { LOW: '0' } },
+   ```
+2. Put the name on a screen in `SCREENS`, or set `hidden: true`. Add `slider: true` for a slider.
+3. Write the generated blocks:
+   ```
+   node tools/gen_options.mjs --write
+   ```
+4. Print the missing language keys, then add them with text to `shaders/lang/en_us.lang`:
+   ```
+   node tools/gen_options.mjs --skeleton
+   ```
+   `check_options` expects a tooltip of 60 to 165 characters that ends with `Cost: none.`, `Cost: low.`, `Cost: medium.` or `Cost: high.`, and a title of at most 22 characters. The tooltip of a slider says which end is more (Higher, Lower, Lowest or Highest).
+5. Use the option in the shader code.
+6. If the option switches a pass or sizes a buffer, add the `#if` block in `shaders/shaders.properties` (outside the generated menu).
+7. A new `SHADOW_DISTANCE` or `SHADOW_QUALITY` value also needs a branch in the `shadowDistance` and `shadowIntervalSize` ladders of `include/lighting/shadow.glsl`.
+8. Run `npm run check`.
+
+## How to add a preset
+
+1. In `tools/options.mjs`, add the name to `PROFILES`. Add it at the end: `PROFILE_ID` is the index in this list, so an insert renumbers the other presets and their `value.PROFILE_ID.*` language keys.
+2. Add `profiles: { NAME: 'value' }` entries to each option where the preset differs from the default. `PROFILE_ID` needs no entry.
+3. Write the generated blocks and print the missing keys:
+   ```
+   node tools/gen_options.mjs --write
+   node tools/gen_options.mjs --skeleton
+   ```
+4. Add `profile.NAME` and `value.PROFILE_ID.<index>` to `shaders/lang/en_us.lang`.
+5. Run `npm run check`. The `<profile>` item of the menu and the identity gate pick up the new preset from the generated lines.
+
+Manual: check the text of `profile.comment`, the preset descriptions in README.md and PLAYER_GUIDE.md, and the performance of the preset in the game.
+
+## How to add a pass
+
+1. Write `shaders/program/<name>.glsl` with a `STAGE_VERTEX` half (full screen passes include `/program/fullscreen.glsl`) and a fragment half. Include `/settings.glsl` first.
+2. Add the stage files `<program>.vsh` and `<program>.fsh` (or `.csh`) to each world folder that runs the pass. Copy the files of a similar pass. For example, `world0/deferred4.fsh`:
+   ```glsl
+   #version 430 core
+   #define DIMENSION 0
+   #define STAGE_FRAGMENT
+   #define PASS_SCREEN
+   /* RENDERTARGETS: 12 */
+   #include "/program/deferred_skymap.glsl"
+   ```
+3. For a new buffer, add its format (and clear rule) to a block comment in `include/targets.glsl`, one directive per line.
+4. In `shaders/shaders.properties`, add `size.buffer.colortexN` if the buffer is not full size, and `program.world<d>/<name>.enabled = false` for the settings that turn the pass off.
+5. If a shader macro decides the same thing as a line from step 4, add the pair to `tools/test/properties_macros.test.mjs`.
+6. Track the new files (`check_pack_files` fails on an untracked file under `shaders/`) and check:
+   ```
+   git add shaders
+   npm run check
+   ```
+7. Start the game and test each dimension that has the pass. Update the tables in this file.
+
+## How to add a block emitter
+
+Block ids 1 to 43 are the colored light table. The ids are contiguous: 41 to 43 (`LF_WIRE_FIRST` to `LF_TABLE_COUNT`) are the redstone block and wire, which `COLORED_LIGHT_REDSTONE_WIRE 0` cuts off as one range at the end. A new ordinary emitter therefore goes before them: it takes id 41 and the wire ids move up by one. Ids must stay below 64 (`LF_VOXEL_GENERIC`).
+
+1. `shaders/block.properties`: add `block.<id> = minecraft:<name>`, renumber the wire lines and update the header comment.
+2. `shaders/item.properties`: add the same id for the held item, if the block has an item.
+3. `shaders/include/lighting/lightfield.glsl`: insert the color in `LF_EMIT_COLOR` and the vanilla light level in `LF_EMIT_LEVEL` at the index of the id, raise both array sizes, `LF_TABLE_COUNT` and `LF_WIRE_FIRST`.
+4. `shaders/include/emitter.glsl`: update the upper id limit in `block_emitter_flags`, and add the id to one class: whole block glow, softer glow, lit face only, or masked bright texels. Without a class the block lights its surroundings but does not glow itself.
+5. Update the ids in COLORED_LIGHT.md.
+6. Run `npm run check`, then test the block in the game, placed and held, with `COLORED_LIGHT_REDSTONE_WIRE` on and off.
