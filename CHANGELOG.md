@@ -99,6 +99,7 @@
 - Removed 16 options that only switched a fix or a finishing touch that is always wanted: soft mirror edge, calm water ripples, keep hand clear, glowing eyes, stray dot fix, grain pattern source, smooth cloud dusk, night cloud color, small cloud detail, warm shade bounce, cool shade tint, shade contrast, low sun ground light, low sun color, soft bright and dark, hide sky stripes. The look you get by default does not change.
 
 ### Perf
+- The reflected sky is no longer recomputed while you are under water, which saves graphics card time.
 - Ultra is noticeably faster in cloudy views (about 23 percent more frames per second at 1440p on the test card): its clouds are computed at a slightly lower resolution, with no visible difference in still pictures.
 
 
