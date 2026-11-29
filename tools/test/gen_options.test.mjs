@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseSettings, parseProperties, resolveProfile } from '../check_options.mjs';
+import { loadRegistry } from '../lib/option_registry.mjs';
+import { renderSettings, generateProfiles, rewriteProperties } from '../gen_options.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = rel => fs.readFileSync(path.join(REPO, 'shaders', rel), 'utf8');
+const settingsText = read('settings.glsl');
+const propsText = read('shaders.properties');
+const registry = loadRegistry();
+
+const source = options => ({ PROFILES: ['LOW', 'HIGH'], GROUPS: [{ comment: 'One', options }] });
+const opt = (over = {}) => ({ name: 'A', def: '1', values: '0 1 2', ...over });
+
+test('the settings region is rendered from the registry and the rest of the file stays', () => {
+  const reg = loadRegistry({
+    PROFILES: ['LOW', 'HIGH'],
+    GROUPS: [
+      { comment: 'One', options: [opt(), opt({ name: 'B', def: '1.50', values: '0.0 1.50', comment: 'About B.' })] },
+      { comment: 'Two', options: [opt({ name: 'C' })] },
+    ],
+  });
+  const before = '// head\n\n// BEGIN generated options\nstale\n// END generated options\n\n#define DERIVED 1\n';
+  assert.equal(renderSettings(before, reg), [
+    '// head', '', '// BEGIN generated options',
+    '// One', '#define A 1 //[0 1 2]', '// About B.', '#define B 1.50 //[0.0 1.50]', '',
+    '// Two', '#define C 1 //[0 1 2]',
+    '// END generated options', '', '#define DERIVED 1', '',
+  ].join('\n'));
+  assert.equal(renderSettings(before.replace(/\n/g, '\r\n'), reg).split('\r\n').join('\n'), renderSettings(before, reg));
+});
+
+test('rendering needs both markers and no option outside them', () => {
+  const reg = loadRegistry(source([opt()]));
+  assert.throws(() => renderSettings('#define A 1\n', reg), /marker/);
+  assert.throws(() => renderSettings('// BEGIN generated options\n// END generated options\n#define Z 1 //[0 1]\n', reg), /Z .*outside/);
+});
+
+test('profile lines name every option except accessibility ones, overrides beat defaults', () => {
+  const reg = loadRegistry(source([
+    opt({ profiles: { LOW: '0' } }),
+    opt({ name: 'CALM', accessibility: true }),
+    opt({ name: 'B', profiles: { HIGH: '2' } }),
+  ]));
+  assert.deepEqual(generateProfiles(reg), { LOW: 'A=0 B=1', HIGH: 'A=1 B=2' });
+});
+
+test('the registry rejects mistakes', () => {
+  const bad = (options, re) => assert.throws(() => loadRegistry(source(options)), re);
+  bad([opt({ sliders: true })], /A: unknown key sliders/);
+  bad([opt({ def: 1 })], /A: def must be a string/);
+  bad([opt({ def: '3' })], /A: default 3 is not in values/);
+  bad([opt({ profiles: { MID: '0' } })], /A: unknown profile MID/);
+  bad([opt({ profiles: { LOW: '9' } })], /A: LOW value 9 is not in values/);
+  bad([opt(), opt()], /A: declared twice/);
+  bad([opt({ accessibility: true, profiles: { LOW: '0' } })], /A: an accessibility option cannot have profile values/);
+  bad([{ name: 'A', def: '1' }], /A: values must be a string/);
+});
+
+test('settings.glsl matches the registry', () => {
+  assert.equal(renderSettings(settingsText, registry), settingsText);
+});
+
+test('shaders.properties profile lines match the registry', () => {
+  assert.equal(rewriteProperties(propsText, generateProfiles(registry)), propsText);
+});
+
+const { options } = parseSettings(settingsText);
+
+// Iris applies only the options a profile line names. This models that.
+function applyProfile(state, name, profiles) {
+  const errors = [];
+  const resolved = resolveProfile(name, { options, profiles }, errors);
+  assert.deepEqual(errors, []);
+  const next = { ...state };
+  for (const tok of profiles.get(name)) {
+    const n = tok.replace(/^!/, '').split('=')[0];
+    next[n] = resolved[n];
+  }
+  return next;
+}
+
+test('switching profiles sets every option except accessibility options', () => {
+  const { profiles } = parseProperties(propsText);
+  const acc = new Set(registry.accessibility);
+  const custom = {};
+  for (const o of options.values()) custom[o.name] = o.allowed.find(v => v !== o.default) ?? o.default;
+  for (const a of registry.profiles) {
+    for (const b of registry.profiles) {
+      const start = applyProfile(custom, a, profiles);
+      const after = applyProfile({ ...start, ...custom }, b, profiles);
+      const want = resolveProfile(b, { options, profiles }, []);
+      for (const o of options.values()) {
+        if (acc.has(o.name)) assert.equal(after[o.name], custom[o.name], `${a}->${b}: ${o.name} must keep the player value`);
+        else assert.equal(String(after[o.name]), String(want[o.name]), `${a}->${b}: ${o.name}`);
+      }
+    }
+  }
+});
+
+test('no profile names an accessibility option', () => {
+  const { profiles } = parseProperties(propsText);
+  assert.ok(registry.accessibility.length > 0);
+  for (const [name, toks] of profiles) for (const t of toks) assert.ok(!registry.accessibility.includes(t.replace(/^!/, '').split('=')[0]), `${name} names ${t}`);
+});

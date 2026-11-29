@@ -1,6 +1,8 @@
 // Options for the Iris shader settings screen. Include this file exactly once per program, before every other
 // include. It has no include guard on purpose: Iris only treats defines outside conditionals as options.
+// The options between the two markers come from tools/options.mjs: edit that file, not this block.
 
+// BEGIN generated options
 // Lighting
 #define LIGHT_SUN_INTENSITY 1.5 //[0.5 0.75 1.0 1.25 1.5 2.0]
 #define LIGHT_AMBIENT_INTENSITY 1.0 //[0.5 0.75 1.0 1.25 1.5 2.0]
@@ -131,6 +133,7 @@
 #define VL_QUALITY 1 //[0 1 2]
 #define VL_DENSITY 1.0 //[0.5 1.0 1.5 2.0]
 #define VL_TWILIGHT 0 //[0 1 2]
+// END generated options
 
 // Derived switches. Defines inside a conditional are not options. Shaders read TAA_ENABLED, AA_FXAA and CLOUD_DENOISE.
 #if EDGE_SMOOTHING == 2
