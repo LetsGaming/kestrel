@@ -132,7 +132,7 @@ colortex14 and colortex15 are free.
 | colortex3, after `composite5` | image to show (TAA or FXAA on) | a: 1 | `composite_taa.glsl` |
 | colortex4 | r: AO visibility, g: view depth | the sign of g marks foliage | `lighting/ao.glsl` |
 | colortex5 | rgb: TAA history | a: depth code | `post/taa.glsl` |
-| colortex9 | premultiplied cloud color | a: transmittance | `deferred_clouds.glsl` |
+| colortex9 | premultiplied cloud color | a: transmittance, 1.001 for a texel that was not marched | `deferred_clouds.glsl` |
 | colortex10, dim 0 and 1 | in-scattered light | a: capped view depth of the marched texel | `post/vl.glsl`, `post/dimvol.glsl` |
 | colortex10, dim -1 | in-scattered light | a: optical depth | `post/nether.glsl` |
 | colortex11 | rg: 0.5 plus water slope (0 means no water), b: sky reflection weight | a: hand mask | `water/packed.glsl` |
