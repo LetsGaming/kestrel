@@ -15,7 +15,8 @@
 
 #if defined(GBUF_LABPBR) && defined(STAGE_FRAGMENT)
 
-// Call before any discard: it uses screen space derivatives. B is flipped because the image v axis points down.
+// Call before any discard: it uses screen space derivatives. labPBR normal maps are DirectX style (green points down),
+// so B points toward increasing v.
 mat3 labpbr_tbn(vec3 n, vec3 rel, vec2 uv) {
   vec3 dp1 = dFdx(rel);
   vec3 dp2 = dFdy(rel);
@@ -24,7 +25,7 @@ mat3 labpbr_tbn(vec3 n, vec3 rel, vec2 uv) {
   vec3 dp2perp = cross(dp2, n);
   vec3 dp1perp = cross(n, dp1);
   vec3 t = dp2perp * du1.x + dp1perp * du2.x;
-  vec3 b = -(dp2perp * du1.y + dp1perp * du2.y);
+  vec3 b = dp2perp * du1.y + dp1perp * du2.y;
   float inv_max = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
   return mat3(t * inv_max, b * inv_max, n);
 }
