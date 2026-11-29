@@ -60,13 +60,13 @@ void main() {
       float pathc = clamp(length(view_pos_from_depth((vec2(spx) + 0.5) / vec2(viewWidth, viewHeight), d0c)), 0.25, 60.0);
 #if UW_COMBINED
       vec2 slL, slS;
-      uw_slope_split(cameraPosition.xz + dwc.xz * (pathc * UW_COMB_WAVE_SCALE), pathc, dwc.y, slL, slS);
+      uw_slope_split((cameraPosition.xz + dwc.xz * pathc) * UW_COMB_WAVE_SCALE, pathc, dwc.y, slL, slS);
       vec2 sle = (slL + 0.5 * slS) * 1.4;
       sle /= max(1.0, length(sle) / UW_COMB_SLOPE_MAX);
       vec3 nwc = normalize(vec3(-sle.x, 1.0, -sle.y));
       float wh;
       vec2 wg, wd;
-      uw_wave_field(cameraPosition.xz + dwc.xz * (pathc * UW_COMB_WAVE_SCALE), frameTimeCounter * WATER_WAVE_SPEED * UW_COMB_TIME, water_footprint(pathc, dwc.y) * UW_COMB_WAVE_SCALE, wh, wg, wd);
+      uw_wave_field((cameraPosition.xz + dwc.xz * pathc) * UW_COMB_WAVE_SCALE, frameTimeCounter * WATER_WAVE_SPEED * UW_COMB_TIME, water_footprint(pathc, dwc.y) * UW_COMB_WAVE_SCALE, wh, wg, wd);
       vec3 voc = mat3(gbufferModelView) * vec3(wd.x, 0.0, wd.y);
       float depc = pathc * dwc.y;
       float pxs = viewHeight / 1440.0;
