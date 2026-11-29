@@ -55,6 +55,7 @@
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
 
 ### Fixed
+- Distant water on raised lakes (Voxy) now reflects the sky at the right angle.
 - Cloud shadows turned on in the Low-end PC or Fast preset now look like the shadows in the other presets. They were about twice as dark and ignored Cloud Shadow Darkness.
 - Cloud Shadows set to Detailed now follows the small clouds again. It looked the same as Simple.
 - Copper torches and copper lanterns now glow at the flame, like other torches and lanterns. The copper frame stays normally lit.
