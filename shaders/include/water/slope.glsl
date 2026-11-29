@@ -1,7 +1,7 @@
 #ifndef INCLUDE_WATER_SLOPE
 #define INCLUDE_WATER_SLOPE 1
 
-// The water wave slope field, shared by the water layer (water.glsl) and the underwater sky window (water_view.glsl).
+// The water wave slope field, shared by the water layer (water/surface.glsl) and the underwater view (water/uw_surface.glsl).
 // Include after settings.glsl and uniforms.glsl.
 
 #ifndef LOD_PATH
@@ -30,12 +30,11 @@
 // Rain lifts the short waves. Typical slope is about 0.1 at WATER_WAVE_STRENGTH 1.0 (WATER_SLOPE_BASE, shared with the
 // refraction).
 // Temporal frequency is 1.2 sqrt(k) / (1 + 0.15 k): the long waves keep a calm swell (a 10 block wave takes 7 s per
-// period) and the short ripples, which only ride on the long waves, move at most about half as fast as before. The same
-// factor slows the downstream drift of each octave. Short waves at the old sqrt(k) speed read as nervous next to a river.
-// The field is tuned toward a calm ripple. The domain warp is weaker (it bends every octave by the same
-// distance, which is many wavelengths for the short ones and shows as marbled swirls), the octaves after the third lose
-// amplitude with their wavelength (a flat slope spectrum reads as noise), and the short ones fade out nearer to the
-// camera. The slope is a little lower overall.
+// period) and the short ripples, which only ride on the long waves, stay slow. The same factor sets the downstream drift
+// of each octave. A plain sqrt(k) speed makes the short waves look nervous next to a river.
+// The field is a calm ripple. Keep the domain warp weak: it bends every octave by the same distance, which is many
+// wavelengths for the short ones and shows as marbled swirls. The octaves after the third lose amplitude with their
+// wavelength, because a flat slope spectrum reads as noise.
 #define WATER_WARP 0.4
 #define WATER_TILT 0.84
 #define WATER_FADE_NEAR 1.5

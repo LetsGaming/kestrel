@@ -266,7 +266,11 @@ function optionSets() {
     const m = line.match(/^\s*#\s*(?:el)?if\s+(.*)$/);
     if (m) for (const id of m[1].match(/[A-Za-z_]\w*/g)) if (options.has(id)) named.add(id);
   }
-  for (const incl of ['include/sky/clouds.glsl', 'include/sky/skymap.glsl', 'include/ssr.glsl', 'include/post/vl.glsl', 'include/post/nether.glsl', 'include/post/dimvol.glsl', 'include/post/bloom.glsl', 'include/water_view.glsl']) {
+  const split = [
+    ...['config', 'weather', 'density', 'shadow', 'light', 'march', 'thin'].map(n => `include/sky/clouds/${n}.glsl`),
+    ...['uw_optics', 'uw_surface', 'uw_clear', 'uw_combined', 'refract'].map(n => `include/water/${n}.glsl`),
+  ];
+  for (const incl of ['include/sky/clouds.glsl', 'include/sky/skymap.glsl', 'include/ssr.glsl', 'include/post/vl.glsl', 'include/post/nether.glsl', 'include/post/dimvol.glsl', 'include/post/bloom.glsl', 'include/water_view.glsl', ...split]) {
     for (const line of logicalLines(read(incl))) {
       const m = line.match(/^\s*#\s*(?:el)?if\s+(.*)$/);
       if (m) for (const id of m[1].match(/[A-Za-z_]\w*/g)) if (options.has(id)) named.add(id);

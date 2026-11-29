@@ -2,7 +2,8 @@
 #define INCLUDE_SSR 1
 
 // Screen space reflection of the opaque scene on water (REFLECTIONS 1 and 2). Runs in the composite blend pass, where
-// colortex0 still holds the scene without water. Include after water_view.glsl, which declares colortex11.
+// colortex0 still holds the scene without water. Include after water_view.glsl, which brings in
+// colortex11 (water/refract.glsl).
 
 #if defined(REFRACT_ACTIVE) && REFLECTIONS > 0
 #define SSR_ACTIVE 1
