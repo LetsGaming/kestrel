@@ -64,7 +64,7 @@ The adaptive exposure state is in `exposurestate`. This is a persistent 1x1 imag
 - `composite4` reads the gain with `imageLoad`. It reads the value that `composite5` wrote one frame earlier.
 - EXPOSURE_MODE is 0 by default.
 
-The `/* const ... */` lines in `include/targets.glsl` set the formats and the clears. `deferred2`, `composite4` and `final` include this file. Iris reads these directives only in a multi-line comment block. It ignores the one-line form.
+`include/targets.glsl` sets all formats and clears. Only `program/final.glsl` includes it, because Iris applies each directive to the whole dimension. The directives stand one per line in multi-line comment blocks, with one block per `DIMENSION` branch. Iris ignores the one-line form.
 
 ## Interfaces
 

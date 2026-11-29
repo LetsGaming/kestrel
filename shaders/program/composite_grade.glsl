@@ -1,7 +1,6 @@
 #define EXPOSURE_STATE_IMAGE 1
 #include "/settings.glsl"
 #include "/include/uniforms.glsl"
-#include "/include/targets.glsl"
 
 #ifdef STAGE_VERTEX
 
