@@ -1,6 +1,7 @@
 name: Release
 
-# A tag v1.2.3 checks the pack, builds the zip and creates a draft release with it.
+# A tag v1.2.3 checks the pack, builds the zip and publishes a release with it. The notes are the Highlights of the
+# version section in CHANGELOG.md, so add that section before you tag.
 # "Run workflow" on the Actions page does the same checks and keeps the zip as an artifact, without a release.
 on:
   push:
@@ -38,14 +39,17 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           node tools/pack_release.mjs --version "$VERSION"
           node tools/check_pack_files.mjs --zip "dist/kestrel-$VERSION.zip"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            node tools/release_notes.mjs --version "$VERSION" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md" > notes.md
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
           name: kestrel-${{ env.VERSION }}
           path: dist/kestrel-${{ env.VERSION }}.zip
 
-      - name: Create a draft release
+      - name: Publish the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "dist/kestrel-$VERSION.zip" --draft --title "KESTREL $VERSION" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "dist/kestrel-$VERSION.zip" --title "KESTREL $VERSION" --notes-file notes.md
