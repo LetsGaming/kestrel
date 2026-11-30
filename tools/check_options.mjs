@@ -13,8 +13,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = loadRegistry();
 export const REQUIRED_PROFILES = REGISTRY.profiles.map(p => p[0] + p.slice(1).toLowerCase());
 export const HIDDEN_OPTIONS = REGISTRY.hidden;
-// No screen uses these. Delete them with the next change of the language file.
-export const STALE_LANG_KEYS = ['screen.WATER_FAR', 'screen.WATER_FAR.comment'];
+// Language keys that may stay although no screen uses them.
+export const STALE_LANG_KEYS = [];
 export const MAX_TITLE = 22;
 export const TIP_LENGTH = { min: 60, max: 165 };
 

@@ -81,23 +81,10 @@ test('a screen title over the length limit warns', () => {
   assert.ok(r.warnings.some(w => w.includes('screen SUB: title has')));
 });
 
-test('the pack hides the confusing options, hides five underwater options, keeps the others visible and drops the Old value name', () => {
-  const dir = path.join(REPO, 'shaders');
-  const r = analyze({
-    settingsText: fs.readFileSync(path.join(dir, 'settings.glsl'), 'utf8'),
-    propsText: fs.readFileSync(path.join(dir, 'shaders.properties'), 'utf8'),
-    langText: fs.readFileSync(path.join(dir, 'lang', 'en_us.lang'), 'utf8'),
-    ledgerText: null,
-  });
-  const placed = new Set([...r.screens.values()].flat());
-  for (const h of ['SHADOW_FADE_START']) {
-    assert.ok(HIDDEN_OPTIONS.includes(h), h);
-    assert.ok(!placed.has(h), h);
-  }
-  for (const o of r.options.values()) if (o.name.startsWith('UNDERWATER_')) assert.ok(!HIDDEN_OPTIONS.includes(o.name) && placed.has(o.name), o.name);
+test('Calm Underwater leads the underwater and comfort pages and no value is named Old', () => {
+  const r = analyze(packFiles());
   assert.equal(r.screens.get('WATER_UNDER')[0], 'UNDERWATER_COMFORT');
   assert.equal(r.screens.get('COMFORT')[0], 'UNDERWATER_COMFORT');
-  assert.ok(!r.screens.has('WATER_FAR'));
   for (const o of r.options.values()) {
     if (o.name.startsWith('UNDERWATER_')) continue;
     for (const v of o.allowed) assert.ok(!/^(Old|Original)$/.test(r.lang.get(`value.${o.name}.${v}`) ?? ''), o.name);
@@ -156,12 +143,22 @@ test('the pack tooltips name only values their option has, and every slider name
   assert.ok(!/Glowing|Rippled/.test(r.lang.get('option.NETHER_EMBERS.comment') + r.lang.get('option.UNDERWATER_DISTORT.comment')));
 });
 
-test('the pack hides the options that all three raters of the second panel named', () => {
+test('fine tuning and preset switches are hidden, the options stay', () => {
   const r = analyze(packFiles());
   const placed = new Set([...r.screens.values()].flat());
-  const hidden = ['DIMVOL_SMOOTH', 'SHADOW_FADE_START'];
-  for (const h of hidden) assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h), h);
-  for (const v of ['LIGHT_SHADOWS', 'COLORED_LIGHT_QUALITY', 'COLORED_LIGHT_REDSTONE_WIRE']) assert.ok(!HIDDEN_OPTIONS.includes(v) && placed.has(v), v);
+  const hidden = ['HAZE_START', 'CLOUD_SHADOW_STRENGTH', 'CLOUDS_LIFT_TALL', 'WATER_FAR_TEXTURE', 'GLASS_REFLECTIONS', 'UNDERWATER_RIPPLE',
+    'UNDERWATER_MIRROR', 'UNDERWATER_CAUSTIC_GAIN', 'END_STARS', 'NETHER_INTENSITY', 'COLORED_LIGHT_QUALITY', 'LIGHT_SHADOWS', 'AO_STRENGTH',
+    'VL_TWILIGHT', 'GRADE_SRGB', 'WATER_SAT_NEAR', 'UNDERWATER_VIS', 'COLORED_LIGHT_RANGE', 'GRADE_VIBRANCE', 'MOON_SHADING', 'RAIN_STYLE',
+    'END_SKY', 'END_HERO_GLOW', 'END_KEY_LIGHT', 'SHADOW_FADE_START', 'DIMVOL_SMOOTH', 'PROFILE_ID', 'COMPAT_SHADOW_MANUAL_COMPARE'];
+  assert.deepEqual([...HIDDEN_OPTIONS].sort(), [...hidden].sort());
+  for (const h of hidden) assert.ok(r.options.has(h) && !placed.has(h), h);
+});
+
+test('the main page keeps the preset and the six simple controls', () => {
+  const r = analyze(packFiles());
+  assert.deepEqual(r.screens.get('').filter(t => !t.startsWith('[') && t !== '<empty>'),
+    ['<profile>', 'GRADE_EXPOSURE', 'SHADOW_QUALITY', 'REFLECTIONS', 'VL_QUALITY', 'BLOOM_INTENSITY']);
+  assert.ok(r.screens.get('').includes('[COLORED_LIGHT]'));
 });
 
 test('the open water shading values say what you see', () => {
@@ -172,7 +169,7 @@ test('the open water shading values say what you see', () => {
 
 test('the Lighting and Shadows pages have distinct names and the three water pages say different things', () => {
   const r = analyze(packFiles());
-  const titles = ['LIGHTING', 'SHADOWS', 'PICTURE', 'PIC_EXPOSURE'].map(s => r.lang.get('screen.' + s));
+  const titles = ['LIGHTING', 'SHADOWS', 'PICTURE'].map(s => r.lang.get('screen.' + s));
   assert.equal(new Set(titles).size, titles.length);
   assert.ok(!/Shadows/.test(r.lang.get('screen.LIGHTING')));
   const tips = ['WATER', 'WATER_UNDER', 'COMFORT'].map(s => r.lang.get(`screen.${s}.comment`));
@@ -197,7 +194,7 @@ test('stage 2a: the baked options are gone, the merged options exist and the new
   }
   assert.ok(HIDDEN_OPTIONS.includes('COMPAT_SHADOW_MANUAL_COMPARE') && !placed.has('COMPAT_SHADOW_MANUAL_COMPARE'));
   assert.ok(placed.has('EDGE_SMOOTHING') && placed.has('EXPOSURE_MODE') && placed.has('NIGHT_BRIGHTNESS') && placed.has('SHADOW_SOFTNESS'));
-  assert.ok(!r.screens.has('PIC_EXPOSURE') && !r.screens.has('PIC_AA'));
+  for (const s of ['PIC_EXPOSURE', 'PIC_AA', 'PIC_COLOR', 'CLOUDS', 'WATER_FAR']) assert.ok(!r.screens.has(s), s);
   assert.ok(!r.screens.get('').includes('COLORED_LIGHT_ENABLE') && r.screens.get('').includes('[COLORED_LIGHT]'));
   assert.ok(r.screens.get('COLORED_LIGHT').includes('COLORED_LIGHT_ENABLE'));
   for (const [name, p] of r.profiles) for (const t of p) assert.ok(r.options.has(t.split('=')[0]), `${name} sets ${t}`);

@@ -7,7 +7,7 @@
 - Lit redstone ore, copper torches and copper lanterns now give colored light. Copper bulbs and lanterns tint softly by oxidation stage.
 - Powered redstone wire glows red in the dark. The new Redstone Wire Glow option on the Colored Light page turns it off.
 - Weak colored lights, such as the redstone torch, are now clearly visible. The redstone lamp keeps the natural warm light.
-- Colored Light Updates and Darker Room Corners are now on the Colored Light page, and Ultra uses the same values as High for both.
+- Ultra uses the same values as High for Colored Light Updates and Darker Room Corners.
 - Changing Clouds option (Off, Slow, Lively): clouds slowly grow, thin out and fade over minutes, and build up when rain starts. Slow is now the default in the Balanced, High and Ultra presets. Low and Lean keep the cloud shapes fixed.
 - Clouds no longer jump to a new pattern once per hour of play. The old and new patterns now blend over six seconds.
 - New underwater view "Combined" (now the default for Sky From Below): you see the whole sky, the clouds and the sun through the water surface, inside and outside the bright cone of the Snell window. The cone keeps a soft physical edge that the waves bend: the sky inside it keeps its colours, a soft bright ring marks the boundary, and the water around it is darker and bluer. The cone fades with depth and is nearly gone at about 12 blocks. A soft glow surrounds the sun.
@@ -16,7 +16,7 @@
 - New option Surface Motion (Off, Calm, Normal) sets how fast the surface waves move. Calm is the default. Off freezes the pattern, so nothing moves. It is not changed by the profiles, like Comfort Mode.
 - Cloud Shadows (Off, Simple, Detailed) darken the ground under clouds. They come from a map of the cloud layer around the camera and reach about 1500 blocks, so far land and Voxy terrain get cloud shadows that move with the clouds. Balanced uses Simple. Quality and Ultra use Detailed. Low-end PC and Fast have them off. Cloud Shadow Darkness sets how dark they are.
 - Cloud colour changes smoothly through dusk and dawn instead of jumping from white to pink. Small clouds in clear sky get inner structure, a flat base and a bright lit edge. Both are always on.
-- Thunderstorms look dark and heavy, with a lower, thicker, grey green cloud deck. The new Lightning Flash option (Off, Normal, Strong; on the Comfort Options page) lights clouds and sky when lightning strikes. It is off by default.
+- Thunderstorms look dark and heavy, with a lower, thicker, grey green cloud deck. The new Lightning Flash option (Off, Normal, Strong; on the Comfort page) lights clouds and sky when lightning strikes. It is off by default.
 - Leaves, grass, flowers, crops, vines, kelp, seagrass and lily pads sway in the wind, and their shadows move with them. Plants Swaying (Off, Normal, Strong) and Sway Speed set it. It is off at Low-end PC and Fast.
 - Glowing Leaves: leaves glow with the sun behind them. A faint warm fill in shadows is always on. Shadow Softness (Sharp, Normal, Soft) gives a smoother shadow filter. Shadows on Slopes (slope based depth bias) works from the options file. All default to the old look.
 - The ground gets brighter and warmer when the sun is low, and the clouds dim a little. It is always on.
@@ -25,10 +25,11 @@
 - The Nether and the End load their own shader programs by dimension id, which also works on servers that report the dimension by name.
 - Far Water Waves option (default On): distant Voxy water has a soft swell, patches of deeper and shallower water and a less saturated colour that matches the near water. Turn it off for the old flat far water.
 - Underwater: Calm Underwater (Normal, Calm) reduces the wobble and flicker under water and when you swim up. It is recommended if you get dizzy. Underwater Range (Short, Farther, Far) sets how far you see when you swim and brightens the view a little. Dancing Sunlight (on by default) adds moving patches of sunlight on the lake bed by day, and Sunlight Strength scales their contrast.
-- Wet Lens After Diving (on the Comfort Options page) lets drops slide down the screen for a few seconds after you leave the water.
-- Litematica Support (Pack and Mod Support page, default On): ghost blocks of the Litematica mod are sharp instead of blurry, and its overlay boxes, outlines and lines are drawn as plain colour with alpha. The Litematica mode "Render Blocks As Translucent" cannot be fixed by a shader pack: keep it off.
+- Wet Lens After Diving (on the Comfort page) lets drops slide down the screen for a few seconds after you leave the water.
+- Litematica Support (Mods and Packs page, default On): ghost blocks of the Litematica mod are sharp instead of blurry, and its overlay boxes, outlines and lines are drawn as plain colour with alpha. The Litematica mode "Render Blocks As Translucent" cannot be fixed by a shader pack: keep it off.
 
 ### Changed
+- The settings menu is shorter. The main page keeps its six controls and now also links to Shadows. The Clouds and Colors pages are merged into Sky and Clouds and Picture. Fine tuning entries have no button now: Haze Starts At, Cloud Shadow Darkness, Raise Clouds Up High, Moon Shading, Rain Style, Soften Near Water, Far Water Waves, Glass Reflections, Surface Ripples, Open Water Shading, Underwater Range, Sunlight Strength, Light Color Spread, Light Color Updates, Darker Room Corners, Dawn and Dusk Boost, Corner Shading Power, Boost Dull Colors, Screen Color Fix, Nether Air Strength, End Sky Glow, End Stars, End Lighting Style and End Island Glow. A saved value of these still applies and the preset then shows "Custom". Pick a preset, or hold Shift and click Reset, to clear it. Saved values of the former hidden tuners (such as TAA_BLEND or GRADE_TOE) no longer apply.
 - A slime or another translucent mob very close to you keeps its see through shell. It was drawn like your own hand before.
 - Under water, the sky now fades into the water colour the farther the surface is along your view (Combined view).
 - Daylight has more contrast: the sun is stronger, the shade light is weaker and cloud shadows are lighter.
