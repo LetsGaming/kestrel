@@ -2,6 +2,8 @@
 
 This guide is for all players. You do not need to know how shaders work. To open the shader menu in game, go to Options, Video Settings, Shader Packs, Shader Pack Settings. Hover over an option to read what it does. The last words of each tip show how much the option slows the game: none, low, medium or high.
 
+> **Needs maintenance.** This guide names menu entries, pages, presets and defaults. Update it when `tools/options.mjs` or `shaders/lang/en_us.lang` changes one of them. Those two files are correct if this guide differs.
+
 ## Step 1: pick a preset
 
 The first button on the main page is the preset. Choose one and start to play.
@@ -130,6 +132,8 @@ All of these options are on the Underwater page. They change nothing above water
 - **Dancing Sunlight** (default on). Moving patches of sunlight on the bottom. They show only by day and only while you are under water.
 
 ## Litematica
+
+> **Needs maintenance.** The addon is not part of this pack. Check the addon version again after an Iris or Litematica update.
 
 - Without an addon, the see-through ghost block mode of Litematica stays invisible. A shader pack cannot fix this. Keep **Litematica Support** on in this case.
 - An optional addon is schematic-shader-fix 1.2.0 (https://github.com/mmueller96/schematic-shader-fix). With it, see-through ghost blocks show. When you use it, turn **Litematica Support** off. If you leave it on, the ghost blocks get a cyan tint.
