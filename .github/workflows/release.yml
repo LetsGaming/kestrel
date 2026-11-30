@@ -1,0 +1,51 @@
+name: Release
+
+# A tag v1.2.3 checks the pack, builds the zip and creates a draft release with it.
+# "Run workflow" on the Actions page does the same checks and keeps the zip as an artifact, without a release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install the GLSL compiler
+        run: sudo apt-get update && sudo apt-get install -y glslang-tools
+
+      - name: Check the pack
+        run: |
+          node --test tools/test/*.mjs
+          node tools/gen_options.mjs --check
+          node tools/check_options.mjs --strict
+          node tools/check_glsl.mjs
+          node tools/check_voxy.mjs
+          node tools/check_pack_files.mjs
+
+      - name: Build the zip
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="dev-${GITHUB_SHA::7}"; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          node tools/pack_release.mjs --version "$VERSION"
+          node tools/check_pack_files.mjs --zip "dist/kestrel-$VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-${{ env.VERSION }}
+          path: dist/kestrel-${{ env.VERSION }}.zip
+
+      - name: Create a draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "dist/kestrel-$VERSION.zip" --draft --title "KESTREL $VERSION" --generate-notes
