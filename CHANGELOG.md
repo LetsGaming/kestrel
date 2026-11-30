@@ -55,6 +55,7 @@
 - Water: Calm Water Ripples and Soft Reflection Edge are always on. They remove marbled swirls and blend the hard line where the sky reflection ends. Soften Near Water (default 0.15) lowers the cyan of near water. Near waves move more calmly and ripples fade with distance.
 - The sky seen in water redraws one quarter of the map per frame while the camera is still. The look is the same and it saves about 0.1 ms per frame. It is always on.
 - God ray samples along one ray no longer move together and the upsample follows depth edges, which breaks up light columns under trees and smears around poles.
+- The glow is a little wider in the Balanced preset.
 
 ### Fixed
 - Lava and powder snow now fill the view when your head is inside them, and the Blindness and Darkness effects now hide the distance.
@@ -105,10 +106,15 @@
 - The hidden Hide Far Water Line and Big Waves Close Up options are removed. They had no visible effect.
 - Removed the unused Cloud Detail option and three glowing eye test options. The picture does not change.
 - Removed 16 options that only switched a fix or a finishing touch that is always wanted: soft mirror edge, calm water ripples, keep hand clear, glowing eyes, stray dot fix, grain pattern source, smooth cloud dusk, night cloud color, small cloud detail, warm shade bounce, cool shade tint, shade contrast, low sun ground light, low sun color, soft bright and dark, hide sky stripes. The look you get by default does not change.
+- The Glow Quality (bloom quality) option is removed. Every preset with glow now uses the wide and soft glow, which is also the faster one.
 
 ### Perf
 - The reflected sky is no longer recomputed while you are under water, which saves graphics card time.
 - Ultra is noticeably faster in cloudy views (about 23 percent more frames per second at 1440p on the test card): its clouds are computed at a slightly lower resolution, with no visible difference in still pictures.
+- Balanced saves about 0.1 ms per frame from small fixes and about 0.09 ms from the glow.
+- Clouds cost about 0.16 ms less in views with hills above the horizon.
+- Ultra saves about 1.1 ms per frame from cheaper cloud shading.
+- Rain is slightly cheaper.
 
 
 ## Unreleased
