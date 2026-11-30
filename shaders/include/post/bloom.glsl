@@ -9,21 +9,12 @@ uniform sampler2D colortex7;
 uniform sampler2D colortex8;
 #endif
 
-// Quality 1: levels at 1/4 and 1/16 of the frame. Quality 2: 1/2, 1/8 and 1/32. Each step is a tent shaped downsample
-// (see bloom_down) centered on the output texel.
-#if BLOOM_QUALITY == 2
-#define BLOOM_LEVELS 3
+// Levels at 1/2, 1/8 and 1/32 of the frame. Each step is a tent shaped downsample (see bloom_down) centered on the output
+// texel.
 #define BLOOM_RATIO_1 2
 #define BLOOM_W0 0.40
 #define BLOOM_W1 0.35
 #define BLOOM_W2 0.25
-#else
-#define BLOOM_LEVELS 2
-#define BLOOM_RATIO_1 4
-#define BLOOM_W0 0.60
-#define BLOOM_W1 0.40
-#define BLOOM_W2 0.0
-#endif
 
 // Nether tier 2: bloom as haze. Wider mips carry more of the weight, the gain grows with distance, and the effective
 // intensity has a floor so LOW and LEAN (bloom off) still get the lava glow in the air.
@@ -32,15 +23,9 @@ uniform sampler2D colortex8;
 #undef BLOOM_W0
 #undef BLOOM_W1
 #undef BLOOM_W2
-#if BLOOM_LEVELS == 3
 #define BLOOM_W0 0.20
 #define BLOOM_W1 0.40
 #define BLOOM_W2 0.40
-#else
-#define BLOOM_W0 0.35
-#define BLOOM_W1 0.65
-#define BLOOM_W2 0.0
-#endif
 #define BLOOM_I (max(BLOOM_INTENSITY, 0.45) * 2.2 * NETHER_INTENSITY)
 #define BLOOM_TINT vec3(1.0, 0.74, 0.48)
 #else
@@ -195,9 +180,7 @@ vec3 bloom_up(sampler2D lvl, vec2 uv) {
 
 vec3 bloom_gather(vec2 uv) {
   vec3 b = bloom_up(colortex6, uv) * BLOOM_W0 + bloom_up(colortex7, uv) * BLOOM_W1;
-#if BLOOM_LEVELS == 3
   b += bloom_up(colortex8, uv) * BLOOM_W2;
-#endif
   return b;
 }
 

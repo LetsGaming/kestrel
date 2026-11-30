@@ -85,8 +85,7 @@ Frame order: shadow, shadowcomp, prepare, opaque gbuffers, deferred, translucent
 | `gbuffers_weather` | -1, 1 | `gbuffers_translucent.glsl` | always | colortex3 |
 | Voxy translucent | all | `voxy_translucent.glsl` | Voxy | colortex3 |
 | `composite` | all | `composite_blend.glsl` | always | colortex0 |
-| `composite1`, `composite2` | all | `composite_bloom.glsl` (`BLOOM_PASS 1`, `2`) | always | colortex6, 7 |
-| `composite3` | all | `composite_bloom.glsl` (`BLOOM_PASS 3`) | `BLOOM_QUALITY == 2` | colortex8 |
+| `composite1` to `composite3` | all | `composite_bloom.glsl` (`BLOOM_PASS 1` to `3`) | always | colortex6 to 8 |
 | `composite4` | all | `composite_grade.glsl` | always | colortex2 (display encoded, dithered) |
 | `composite5` | all | `composite_taa.glsl` | `EDGE_SMOOTHING > 0` or `EXPOSURE_MODE 1` | colortex5, 3, image `exposurestate` |
 | `final` | all | `final.glsl` | always | screen |
@@ -107,8 +106,8 @@ A buffer without a clear directive is cleared every frame.
 | colortex3 | RGBA16F | 1 | yes | translucent gbuffers, weather, `gbuffers_basic`, `entities`, `hand`, `spidereyes`, Voxy translucent, then `composite5` | `composite`, `final` |
 | colortex4 | RG16F | 0.5 | yes | `deferred` | `deferred2` |
 | colortex5 | RGBA16F | 1 | no | `composite5` | `composite5` |
-| colortex6 | RGBA16F | 0.25, or 0.5 at `BLOOM_QUALITY 2` | yes | `composite1` | `composite2`, `composite4` |
-| colortex7 | RGBA16F | 0.0625, or 0.125 | yes | `composite2` | `composite3`, `composite4` |
+| colortex6 | RGBA16F | 0.5 | yes | `composite1` | `composite2`, `composite4` |
+| colortex7 | RGBA16F | 0.125 | yes | `composite2` | `composite3`, `composite4` |
 | colortex8 | RGBA16F | 0.03125 | yes | `composite3` | `composite4` |
 | colortex9 | RGBA16F | 0.25, 0.3333 or 0.4 by `CLOUD_QUALITY` | no (dim 0) | `deferred1` | `deferred1`, `deferred2` |
 | colortex10 | RGBA16F | 0.25, or 0.5 at `VL_QUALITY 2` | dim -1: no; else yes | `deferred3` | `deferred3` (Nether), `composite` |

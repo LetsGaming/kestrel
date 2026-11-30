@@ -94,8 +94,6 @@ export const GROUPS = [
     { name: 'GRADE_TOE', def: '0.35', values: '0.0 0.1 0.2 0.35 0.5 0.7 1.0', slider: true, hidden: true },
     { name: 'BLOOM_INTENSITY', def: '0.25', values: '0.0 0.25 0.5 0.75 1.0', slider: true,
       profiles: { LOW: '0.0', LEAN: '0.0', HIGH: '0.5', ULTRA: '0.5' } },
-    { name: 'BLOOM_QUALITY', def: '1', values: '1 2',
-      profiles: { HIGH: '2', ULTRA: '2' } },
     { name: 'AO_QUALITY', def: '0', values: '0 1 2',
       profiles: { HIGH: '2', ULTRA: '2' } },
     { name: 'AO_STRENGTH', def: '1.0', values: '0.5 0.75 1.0 1.25', slider: true },
@@ -261,7 +259,7 @@ export const SCREENS = [
   ] },
   { name: 'PICTURE', columns: 2, items: [
     'AO_QUALITY AO_STRENGTH',
-    'TEXTURE_SOFTNESS BLOOM_QUALITY',
+    'TEXTURE_SOFTNESS <empty>',
     'EXPOSURE_MODE EDGE_SMOOTHING',
     '<empty> <empty>',
     '[PIC_COLOR] <empty>',

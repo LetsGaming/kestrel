@@ -14,7 +14,7 @@ This file describes the passes after lighting: adaptive exposure, the film grade
 
 - TAA runs after the tonemap, in display encoded color. The input in colortex2 has 8 bit precision.
 - The neighbourhood clamp works on the tonemapped image. This gives fewer fireflies and needs no HDR clamp tuning.
-- Bloom runs before `composite4`.
+- Bloom runs before `composite4`. It has three levels, at 1/2, 1/8 and 1/32 of the screen (colortex6 to colortex8).
 - colortex5 is the TAA history target. It is an RGBA16F target at full resolution with `colortex5Clear = false`. The directive is in `include/targets.glsl`. Iris reads it only in a multi-line comment block.
 - `composite5` runs only when TAA, FXAA or adaptive exposure is on (`shaders.properties`). With adaptive exposure and no anti aliasing, it discards every fragment except texel (0, 0). That fragment writes the exposure state image. With all three off, no pass reads colortex3 or colortex5 after `composite4`, and `final` reads colortex2.
 - There is no separate exposure program. `include/post/exposure.glsl` holds the exposure code. `composite4` calls it to apply the gain. `composite5` calls it to update the state. A second writer of colortex5 would force a full copy of the history buffer, because Iris flips a buffer on every pass that writes it.
