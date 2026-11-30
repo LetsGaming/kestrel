@@ -89,7 +89,7 @@ A preset sets every option except Calm Underwater. Calm Underwater is an accessi
 | Distant shading | Off | Slopes | Slopes and valleys | Slopes and valleys | Slopes and valleys |
 | Corner shading (ambient occlusion) | Off | Off | Off | High | High |
 | Light shafts | Off | Off | Medium | High | High |
-| Glow (bloom) | Off | Off | Soft, tight | Strong, wide | Strong, wide |
+| Glow (bloom) | Off | Off | Soft, wide | Strong, wide | Strong, wide |
 | Water detail | Simple | Detailed | Detailed | Detailed | Detailed |
 | Water reflections | Sky only | Sky only | Land and sky | Sharp | Sharp |
 | Shore foam | Off | Off | On | On | On |

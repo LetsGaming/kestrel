@@ -20,7 +20,7 @@ layout(location = 0) out vec4 out_level;
 uniform sampler2D colortex11;
 #endif
 
-// BLOOM_PASS 1: colortex0 to colortex6. 2: colortex6 to colortex7. 3: colortex7 to colortex8 (quality 2 only).
+// BLOOM_PASS 1: colortex0 to colortex6. 2: colortex6 to colortex7. 3: colortex7 to colortex8.
 void main() {
   out_level = vec4(0.0);
   if (BLOOM_I <= 0.0) {

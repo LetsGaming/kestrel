@@ -22,7 +22,7 @@ This file lists the menu pages of the pack and the contents of each page. Open t
 | Water | Water detail, wave strength, murkiness, bending, soften near water, shore foam, far water waves, wave speed, reflections, glass reflections. Page Underwater: calm underwater, surface motion, sky from below, surface visibility, surface ripples, open water shading, underwater range, dancing sunlight, sunlight strength. |
 | Lighting | Sun, sky and torch brightness, held torch light, glowing leaves, light block glow, light shafts (quality, strength, dawn and dusk boost). Page Shadows: detail, distance, distant shading, contact shadows, softness, mob shadows, chest and sign shadows. Page Colored Light Options: switch, strength, spread, distance. |
 | Weather and Plants | Wet weather, puddle amount, rain style, rainy sky color, plants swaying and sway speed. |
-| Picture Effects | Corner shading and its power, texture softness, glow quality, eye adaptation (how brightness follows the scene), smooth jagged edges (Off, Fast, Smooth). Page Colors: color strength, boost dull colors, screen color fix. |
+| Picture Effects | Corner shading and its power, texture softness, eye adaptation (how brightness follows the scene), smooth jagged edges (Off, Fast, Smooth). Page Colors: color strength, boost dull colors, screen color fix. |
 | Nether and End | Nether air, embers and strength. End sky glow, stars, lighting style, island glow, void fog and glowing fog. |
 | Comfort Options | Calm underwater (first on this page and first on the Underwater page), lightning flash, heat shimmer, plants swaying, sway speed, wave speed, underwater wobble, wet lens after diving. |
 | Pack and Mod Support | Resource pack bumps and shine, Litematica support. |

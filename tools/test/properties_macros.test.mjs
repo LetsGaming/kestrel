@@ -239,8 +239,6 @@ const PAIRS = [
     check: (p, m) => [`colortex10 ${p.sizes.get('colortex10')}, divisor ${num(m, 'NETHERVOL_DIV')}`, sizeIs(p, 'colortex10', num(m, 'NETHERVOL_DIV'))] },
   { title: 'colortex10 size <-> DIMVOL_DIV', dims: [1], files: ['/settings.glsl', '/include/post/dimvol.glsl'], when: (p, m) => isOn(m, 'DIMVOL_ACTIVE'),
     check: (p, m) => [`colortex10 ${p.sizes.get('colortex10')}, divisor ${num(m, 'DIMVOL_DIV')}`, sizeIs(p, 'colortex10', num(m, 'DIMVOL_DIV'))] },
-  { title: 'composite3 (third bloom level) <-> BLOOM_LEVELS', dims: [-1, 0, 1], files: ['/settings.glsl', '/include/post/bloom.glsl'],
-    check: (p, m, d) => [`composite3 enabled ${en(p, d, 'composite3')}, levels ${num(m, 'BLOOM_LEVELS')}`, en(p, d, 'composite3') === (num(m, 'BLOOM_LEVELS') === 3)] },
   { title: 'composite5 (anti aliasing and exposure state) <-> TAA_ENABLED, AA_FXAA, EXPOSURE_MODE', dims: [-1, 0, 1], files: ['/settings.glsl'],
     check: (p, m, d) => gate(p, m, d, 'composite5', ['TAA_ENABLED', 'AA_FXAA', 'EXPOSURE_MODE'].some(n => num(m, n) !== 0)) },
   { title: 'shadowcomp (colored light field) <-> LF_ACTIVE', dims: [0], files: LIGHTSHADOW,

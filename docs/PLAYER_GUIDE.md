@@ -37,7 +37,7 @@ The six settings that most players want to change are under the preset.
 - **Water.** How water looks. It has a page for under water.
 - **Lighting.** Sun and torch light, shadows, colored lights and light shafts.
 - **Weather and Plants.** Rain, puddles and plants that sway in the wind.
-- **Picture Effects.** Corner shading, glow quality, colors, automatic brightness and edge smoothing.
+- **Picture Effects.** Corner shading, texture softness, colors, automatic brightness and edge smoothing.
 - **Nether and End.** The air and the sky of the other two worlds.
 - **Comfort Options.** See the next section.
 - **Pack and Mod Support.** Fixes for resource packs and mods. Most players do not need this page.
