@@ -1,6 +1,14 @@
 # KESTREL architecture
 
-This file describes the file layout, the pass list, the buffers, the shared interfaces and the checks of the pack. It ends with the steps to add an option, a preset, a pass and a block emitter.
+This file describes the file layout, the pass list, the buffers, the shared interfaces and the checks of the pack. It ends with the steps to add an option, a preset, a pass and a block emitter. The rules for these docs come first.
+
+## Doc rules
+
+- The code is the source of truth. A doc explains why, and how the parts fit together.
+- Do not copy values, counts, option lists or line numbers. Name the file or the symbol that holds them. Options, presets and menu: `tools/options.mjs`. Constants: `shaders/`. Checks: `npm run check`.
+- A copy that a reader really needs (a table, a measurement, a version) starts with a **Needs maintenance** note. The note says what to update and when.
+- Change the doc in the same commit as the code that makes it wrong.
+- Delete a doc that no longer describes anything. Fix the links to it.
 
 ## Layout
 
@@ -25,6 +33,8 @@ tools/                   option registry, generators and checks
 - Each program includes `settings.glsl` once, as its first include. The file has no include guard. Iris only treats a `#define` outside conditionals as an option.
 
 ### Include layout
+
+> **Needs maintenance.** Update this table and the module owners when you add, move or remove a file under `shaders/include/`.
 
 | Path under `include/` | Content |
 |---|---|
@@ -51,6 +61,8 @@ Module owners:
 - **Lighting.** `lighting/surface.glsl` combines the other lighting files.
 
 ## Pass list
+
+> **Needs maintenance.** This table copies the `world*` folders and the program switches in `shaders/shaders.properties`. Update it when you add, remove, move or switch a pass.
 
 Frame order: shadow, shadowcomp, prepare, opaque gbuffers, deferred, translucent gbuffers, composite, final.
 
@@ -93,6 +105,8 @@ Frame order: shadow, shadowcomp, prepare, opaque gbuffers, deferred, translucent
 The program switches are the `program.<dim>/<name>.enabled = false` lines in `shaders.properties`. `composite4` and `composite5` are `#version 430` in all dimensions. See POST.md for the post passes.
 
 ## Buffers
+
+> **Needs maintenance.** The buffer, packed channel and image tables copy `include/targets.glsl`, `shaders/shaders.properties` and the programs. Update them when a buffer, a size, a channel or a reader changes.
 
 `include/targets.glsl` sets all formats and clears. Only `program/final.glsl` includes it, because Iris applies each directive to the whole dimension. The directives stand one per line in multi line block comments, with one block for all dimensions and one for each `DIMENSION` branch that differs. Iris ignores the one line form. The sizes are the `size.buffer.<name>` lines in `shaders.properties`.
 
@@ -166,6 +180,8 @@ Normals are in world space. Voxy normals come from `lod_face_normal(face)`. Vani
 
 The flags are in the alpha byte of colortex2, stored as `float(flags & 255) / 255.0`. The defines are at the top of `include/gbuffer.glsl`.
 
+> **Needs maintenance.** Update this table when a `GB_FLAG_*` define changes.
+
 | Bit | Value | Define | Meaning |
 |---|---|---|---|
 | 0 | 1 | `GB_FLAG_ENTITY` | entities (TAA and AO masks) |
@@ -201,6 +217,8 @@ Under Voxy (`LOD_PATH`), the pack must not declare the uniforms listed in `progr
 
 ## Lightfield window size
 
+> **Needs maintenance.** Update this section when the window size changes.
+
 The colored light window has 128 x 64 x 128 cells. It is centered on `floor(cameraPosition)` and addressed as a torus: `index = cell & LF_MASK`. Several files hold the size as a literal. If you change one value and not the others, some cells are never visited or a write goes outside the image. The masks need powers of two.
 
 | File | What it holds | Value |
@@ -212,7 +230,7 @@ The colored light window has 128 x 64 x 128 cells. It is centered on `floor(came
 
 The compute programs use a checkerboard: `w = (2 * g.x + sx, g.y, g.z)`. For this reason, x covers `2 * 8 * 8 = 128`, y covers `8 * 8 = 64` and z covers `16 * 8 = 128`.
 
-COLORED_LIGHT.md and LIGHT_SHADOW_VOLUME.md repeat the size. `COLORED_LIGHT_DISTANCE` must not exceed `LF_HALF` in x and z (64).
+COLORED_LIGHT.md and LIGHT_SHADOW_VOLUME.md refer to this section. No value of `COLORED_LIGHT_DISTANCE` may exceed `LF_HALF` in x and z.
 
 ## Dimensions and LOD
 
@@ -234,7 +252,7 @@ Do not edit a generated block. The derived switches below the options block in `
 
 Option names use upper snake case. The prefix names the area, for example `CLOUD_`, `WATER_`, `UNDERWATER_`, `GRADE_`, `SHADOW_`, `NETHER_`, `END_`.
 
-The presets are `LOW`, `LEAN`, `BALANCED`, `HIGH` and `ULTRA`. `BALANCED` equals the defaults. Each preset line sets every option except the accessibility ones.
+`PROFILES` names the presets and `DEFAULT_PROFILE` names the one that equals the defaults. Each preset line sets every option except the accessibility ones.
 
 ## Checks
 
@@ -282,7 +300,7 @@ The gate cannot prove that Iris reads a moved directive, and it compares `workGr
    ```
    node tools/gen_options.mjs --skeleton
    ```
-   `check_options` expects a tooltip of 60 to 165 characters that ends with `Cost: none.`, `Cost: low.`, `Cost: medium.` or `Cost: high.`, and a title of at most 22 characters. The tooltip of a slider says which end is more (Higher, Lower, Lowest or Highest).
+   `check_options` limits the tooltip length (`TIP_LENGTH`) and the title length (`MAX_TITLE`). A tooltip ends with `Cost: none.`, `Cost: low.`, `Cost: medium.` or `Cost: high.`. The tooltip of a slider says which end is more (Higher, Lower, Lowest or Highest).
 5. Use the option in the shader code.
 6. If the option switches a pass or sizes a buffer, add the `#if` block in `shaders/shaders.properties` (outside the generated menu).
 7. A new `SHADOW_DISTANCE` or `SHADOW_QUALITY` value also needs a branch in the `shadowDistance` and `shadowIntervalSize` ladders of `include/lighting/shadow.glsl`.
@@ -326,11 +344,10 @@ Manual: check the text of `profile.comment`, the preset descriptions in README.m
 
 ## How to add a block emitter
 
-Block ids 1 to 43 are the colored light table. The ids are contiguous: 41 to 43 (`LF_WIRE_FIRST` to `LF_TABLE_COUNT`) are the redstone block and wire, which `COLORED_LIGHT_REDSTONE_WIRE 0` cuts off as one range at the end. A new ordinary emitter therefore goes before them: it takes id 41 and the wire ids move up by one. Ids must stay below 64 (`LF_VOXEL_GENERIC`).
+The first block ids of `shaders/block.properties` are the colored light table. The ids are contiguous. `LF_TABLE_COUNT` is the last id. The ids from `LF_WIRE_FIRST` are the redstone block and wire, which `COLORED_LIGHT_REDSTONE_WIRE 0` cuts off as one range at the end (both defines are in `include/lighting/lightfield.glsl`). A new ordinary emitter therefore goes before them: it takes the id `LF_WIRE_FIRST` and the wire ids move up by one. Ids must stay below `LF_VOXEL_GENERIC`.
 
 1. `shaders/block.properties`: add `block.<id> = minecraft:<name>`, renumber the wire lines and update the header comment.
 2. `shaders/item.properties`: add the same id for the held item, if the block has an item.
 3. `shaders/include/lighting/lightfield.glsl`: insert the color in `LF_EMIT_COLOR` and the vanilla light level in `LF_EMIT_LEVEL` at the index of the id, raise both array sizes, `LF_TABLE_COUNT` and `LF_WIRE_FIRST`.
 4. `shaders/include/emitter.glsl`: update the upper id limit in `block_emitter_flags`, and add the id to one class: whole block glow, softer glow, lit face only, or masked bright texels. Without a class the block lights its surroundings but does not glow itself.
-5. Update the ids in COLORED_LIGHT.md.
-6. Run `npm run check`, then test the block in the game, placed and held, with `COLORED_LIGHT_REDSTONE_WIRE` on and off.
+5. Run `npm run check`, then test the block in the game, placed and held, with `COLORED_LIGHT_REDSTONE_WIRE` on and off.
