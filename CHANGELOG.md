@@ -112,9 +112,9 @@
 ### Perf
 - The reflected sky is no longer recomputed while you are under water, which saves graphics card time.
 - Ultra is noticeably faster in cloudy views (about 23 percent more frames per second at 1440p on the test card): its clouds are computed at a slightly lower resolution, with no visible difference in still pictures.
-- Balanced saves about 0.1 ms per frame from small fixes and about 0.09 ms from the glow.
-- Clouds cost about 0.16 ms less in views with hills above the horizon.
-- Ultra saves about 1.1 ms per frame from cheaper cloud shading.
+- Balanced saves about 0.35 ms per frame on an open view at 1440p, and Quality about 0.7 ms.
+- Clouds are no longer calculated behind terrain, which helps most in views with hills or trees above the horizon.
+- Ultra saves several milliseconds per frame.
 - Rain is slightly cheaper.
 
 
