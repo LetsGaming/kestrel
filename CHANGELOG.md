@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased (current)
+## Unreleased
+
+## 1.0.0 - 2026-11-30
+
+### Highlights
+- First release of KESTREL, a shader pack for Minecraft Java Edition with Iris.
+- Volumetric clouds that change over time and shade the ground, a sky with sunsets, moon phases and stars, and rain, snow, puddles and drifting sand.
+- Animated water with reflections, shore foam, and a view up through the surface from under water.
+- Soft shadows, colored block light, light shafts, bloom, and own looks for the Nether and the End.
+- Voxy far terrain gets the same sky, clouds and water style.
+- Five presets from Low-end PC to Ultra. Balanced is the default.
+- Works with Iris and Sodium. Distant Horizons is not supported. Tested on an AMD graphics card only.
 
 ### Added
 - Drifting sand and snow: low streamers move over open desert sand and snowfields with the wind, stronger in rain and storms. The new Drifting Snow and Sand option (Off, Subtle, Strong) is on from Balanced up.
@@ -119,7 +130,7 @@
 - Rain is slightly cheaper.
 
 
-## Unreleased
+## Development notes before 1.0.0
 
 ### Added
 - Realistic cumulus clouds with flat bases, bumpy sunlit tops, soft shaded undersides, silver linings and sunset colors; a Cloud Quality option (flat layer, or volumetric at two detail levels), Cloud Amount, Cloud Height and a half resolution cloud pass that keeps the cost low.
