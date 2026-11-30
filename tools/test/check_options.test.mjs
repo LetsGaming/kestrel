@@ -90,7 +90,7 @@ test('the pack hides the confusing options, hides five underwater options, keeps
     ledgerText: null,
   });
   const placed = new Set([...r.screens.values()].flat());
-  for (const h of ['TAA_BLEND']) {
+  for (const h of ['SHADOW_FADE_START']) {
     assert.ok(HIDDEN_OPTIONS.includes(h), h);
     assert.ok(!placed.has(h), h);
   }
@@ -159,8 +159,7 @@ test('the pack tooltips name only values their option has, and every slider name
 test('the pack hides the options that all three raters of the second panel named', () => {
   const r = analyze(packFiles());
   const placed = new Set([...r.screens.values()].flat());
-  const hidden = ['EXPOSURE_ADAPT_TIME', 'GRADE_COMPRESS', 'DIMVOL_SMOOTH',
-    'SHADOW_FADE_START', 'TAA_SHARPEN'];
+  const hidden = ['DIMVOL_SMOOTH', 'SHADOW_FADE_START'];
   for (const h of hidden) assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h), h);
   for (const v of ['LIGHT_SHADOWS', 'COLORED_LIGHT_QUALITY', 'COLORED_LIGHT_REDSTONE_WIRE']) assert.ok(!HIDDEN_OPTIONS.includes(v) && placed.has(v), v);
 });
@@ -191,9 +190,12 @@ test('stage 2a: the baked options are gone, the merged options exist and the new
   assert.deepEqual([0, 1, 2].map(v => r.lang.get(`value.EDGE_SMOOTHING.${v}`)), ['Off', 'Fast', 'Smooth']);
   assert.deepEqual([0, 1, 2].map(v => r.lang.get(`value.SHADOW_SOFTNESS.${v}`)), ['Sharp', 'Normal', 'Soft']);
   assert.deepEqual(['0.5', '0.75', '1.0', '1.5', '2.0'].map(v => r.lang.get(`value.NIGHT_BRIGHTNESS.${v}`)), ['Very dark', 'Dark', 'Normal', 'Bright', 'Very bright']);
-  for (const h of ['GRADE_DESAT', 'GRADE_TOE', 'HAZE_KEEP_COLOR', 'COMPAT_SHADOW_MANUAL_COMPARE']) {
-    assert.ok(HIDDEN_OPTIONS.includes(h) && !placed.has(h) && r.options.has(h), h);
+  for (const b of ['HAZE_KEEP_COLOR', 'CLOUD_SUN_TINT', 'CLOUD_SUN_STRENGTH', 'SUNSET_WARMTH', 'GRADE_TOE', 'GRADE_DESAT', 'GRADE_COMPRESS', 'EYES_GLOW_GAIN',
+    'EXPOSURE_ADAPT_TIME', 'TAA_BLEND', 'TAA_SHARPEN']) {
+    assert.ok(!r.options.has(b), b);
+    assert.match(packFiles().settingsText, new RegExp(`^#define ${b} [0-9.]+$`, 'm'), b);
   }
+  assert.ok(HIDDEN_OPTIONS.includes('COMPAT_SHADOW_MANUAL_COMPARE') && !placed.has('COMPAT_SHADOW_MANUAL_COMPARE'));
   assert.ok(placed.has('EDGE_SMOOTHING') && placed.has('EXPOSURE_MODE') && placed.has('NIGHT_BRIGHTNESS') && placed.has('SHADOW_SOFTNESS'));
   assert.ok(!r.screens.has('PIC_EXPOSURE') && !r.screens.has('PIC_AA'));
   assert.ok(!r.screens.get('').includes('COLORED_LIGHT_ENABLE') && r.screens.get('').includes('[COLORED_LIGHT]'));

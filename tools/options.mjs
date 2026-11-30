@@ -32,7 +32,6 @@ export const GROUPS = [
     { name: 'HAZE_START', def: '64', values: '0 32 48 56 64 80 96 128 256',
       profiles: { LOW: '48', LEAN: '56', HIGH: '80', ULTRA: '96' } },
     { name: 'HORIZON_FOG', def: '0.75', values: '0.0 0.25 0.5 0.75 1.0 1.5 2.0', slider: true },
-    { name: 'HAZE_KEEP_COLOR', def: '1.0', values: '0.0 0.25 0.5 0.75 1.0', slider: true, hidden: true },
     { name: 'LOD_RANGE_HINT', def: '2048', values: '512 1024 1536 2048 3072 4096' },
     { name: 'CLOUDS_HEIGHT', def: '0', values: '0 96 112 128 144 160 176 192 208 224 240 256 288 320 352 384 416 448 480 512', slider: true, partialLabels: true },
     { name: 'CLOUDS_LIFT_TALL', def: '0', values: '0 1' },
@@ -42,9 +41,6 @@ export const GROUPS = [
     { name: 'CLOUDS_AMOUNT', def: '2', values: '0 1 2 3' },
     { name: 'CLOUD_QUALITY', def: '1', values: '0 1 2 3',
       profiles: { LOW: '0', LEAN: '0', HIGH: '2', ULTRA: '3' } },
-    { name: 'CLOUD_SUN_TINT', def: '0.6', values: '0.0 0.4 0.6 0.8 1.0 1.2 1.6 2.0 2.5', hidden: true },
-    { name: 'CLOUD_SUN_STRENGTH', def: '0.8', values: '0.4 0.6 0.8 1.0 1.4 2.0', hidden: true },
-    { name: 'SUNSET_WARMTH', def: '1.0', values: '0.0 0.5 1.0 1.5', hidden: true },
   ] },
   { comment: 'Water', options: [
     { name: 'WATER_QUALITY', def: '1', values: '0 1',
@@ -91,14 +87,12 @@ export const GROUPS = [
   ] },
   { comment: 'Image and post', options: [
     { name: 'GRADE_EXPOSURE', def: '1.0', values: '0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.25 1.5 1.75 2.0', slider: true },
-    { name: 'GRADE_TOE', def: '0.35', values: '0.0 0.1 0.2 0.35 0.5 0.7 1.0', slider: true, hidden: true },
     { name: 'BLOOM_INTENSITY', def: '0.25', values: '0.0 0.25 0.5 0.75 1.0', slider: true,
       profiles: { LOW: '0.0', LEAN: '0.0', HIGH: '0.5', ULTRA: '0.5' } },
     { name: 'AO_QUALITY', def: '0', values: '0 1 2',
       profiles: { HIGH: '2', ULTRA: '2' } },
     { name: 'AO_STRENGTH', def: '1.0', values: '0.5 0.75 1.0 1.25', slider: true },
     { name: 'TEXTURE_SOFTNESS', def: '0.45', values: '0.0 0.15 0.3 0.45 0.6', slider: true },
-    { name: 'GRADE_DESAT', def: '0.6', values: '0.0 0.2 0.4 0.6 0.8 1.0', slider: true, hidden: true },
     { name: 'GRADE_SATURATION', def: '1.1', values: '0.6 0.8 0.9 1.0 1.1 1.2 1.4', slider: true },
     { name: 'GRADE_SRGB', def: '0', values: '0 1' },
   ] },
@@ -124,7 +118,6 @@ export const GROUPS = [
     // The value of each profile is its index in PROFILES.
     { name: 'PROFILE_ID', def: String(PROFILES.indexOf(DEFAULT_PROFILE)), values: PROFILES.map((_, i) => i).join(' '), hidden: true,
       profiles: Object.fromEntries(PROFILES.map((p, i) => [p, String(i)])) },
-    { name: 'EYES_GLOW_GAIN', def: '1.50', values: '0.25 0.35 0.50 0.75 1.00 1.50 2.00', hidden: true },
     { name: 'LITEMATICA_FIX', def: '1', values: '0 1' },
   ] },
   { comment: 'Sky and night', options: [
@@ -156,12 +149,8 @@ export const GROUPS = [
   ] },
   { comment: 'Post: anti-aliasing, exposure and grade', options: [
     { name: 'EDGE_SMOOTHING', def: '0', values: '0 1 2' },
-    { name: 'TAA_BLEND', def: '0.15', values: '0.08 0.1 0.15 0.2 0.3', slider: true, hidden: true },
-    { name: 'TAA_SHARPEN', def: '0.15', values: '0.0 0.1 0.15 0.25 0.4', slider: true, hidden: true },
     { name: 'EXPOSURE_MODE', def: '0', values: '0 1' },
-    { name: 'EXPOSURE_ADAPT_TIME', def: '0.8', values: '0.4 0.8 1.5 3.0', slider: true, hidden: true },
     { name: 'GRADE_VIBRANCE', def: '1.1', values: '1.0 1.05 1.1 1.2', slider: true },
-    { name: 'GRADE_COMPRESS', def: '0.6', values: '0.0 0.3 0.6 1.0', slider: true, hidden: true },
   ] },
   { comment: 'Colored block light (Overworld only; see docs/COLORED_LIGHT.md)', options: [
     { name: 'COLORED_LIGHT_ENABLE', def: '1', values: '0 1',
