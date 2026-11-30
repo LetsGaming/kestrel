@@ -92,15 +92,11 @@ Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
 | Option | Default | Values | Notes |
 |---|---|---|---|
 | EDGE_SMOOTHING | 0 | 0, 1, 2 | 1 sets `AA_FXAA`, 2 sets `TAA_ENABLED` |
-| TAA_BLEND | 0.15 | 0.08 to 0.3 | |
-| TAA_SHARPEN | 0.15 | 0 to 0.4 | |
 | EXPOSURE_MODE | 0 | 0, 1 | 0 fixed plus floor, 1 adaptive |
-| EXPOSURE_ADAPT_TIME | 0.8 | 0.4 to 3 s | |
 | GRADE_VIBRANCE | 1.1 | 1.0 to 1.2 | |
-| GRADE_COMPRESS | 0.6 | 0 to 1 | |
-| GRADE_EXPOSURE, GRADE_TOE, GRADE_DESAT, GRADE_SATURATION, GRADE_SRGB | | | see `settings.glsl` |
+| GRADE_EXPOSURE, GRADE_SATURATION, GRADE_SRGB | | | see `settings.glsl` |
 
-`EXPOSURE_NIGHT_GAIN` and `EXPOSURE_FLOOR` are constants in `include/post/exposure.glsl`, not options.
+`EXPOSURE_NIGHT_GAIN` and `EXPOSURE_FLOOR` are constants in `include/post/exposure.glsl`, not options. `TAA_BLEND` (0.15), `TAA_SHARPEN` (0.15), `EXPOSURE_ADAPT_TIME` (0.8 s), `GRADE_TOE` (0.35), `GRADE_DESAT` (0.6) and `GRADE_COMPRESS` (0.6) are constants in `settings.glsl`, not options.
 
 ## Assumptions
 

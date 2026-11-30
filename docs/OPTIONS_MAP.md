@@ -34,7 +34,7 @@ Hidden options have no button. They work from the options file. `hidden: true` i
 | Group | Options |
 |---|---|
 | Internal markers (not for players) | `PROFILE_ID`, `COMPAT_SHADOW_MANUAL_COMPARE` (a compatibility switch for GPUs where shadows look fully lit or fully dark), `LIGHT_SHADOWS` (the Darker Room Corners test feature, on in the Quality preset) |
-| Set by the preset, one value is right | `COLORED_LIGHT_QUALITY`, `SHADOW_FADE_START`, `HAZE_KEEP_COLOR`, `DIMVOL_SMOOTH` |
+| Set by the preset, one value is right | `COLORED_LIGHT_QUALITY`, `SHADOW_FADE_START`, `DIMVOL_SMOOTH` |
 | Look tuners with a tested default | `CLOUD_SUN_TINT`, `CLOUD_SUN_STRENGTH`, `SUNSET_WARMTH`, `EYES_GLOW_GAIN`, `GRADE_TOE`, `GRADE_DESAT`, `GRADE_COMPRESS`, `EXPOSURE_ADAPT_TIME` |
 | Only matters with a mode that is off in every preset | `TAA_BLEND`, `TAA_SHARPEN` (TAA needs `EDGE_SMOOTHING` 2) |
 

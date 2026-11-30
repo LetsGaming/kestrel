@@ -15,7 +15,6 @@
 #define FOG_DENSITY 1.0 //[0.0 0.5 1.0 1.5 2.0 3.0 4.0 6.0]
 #define HAZE_START 64 //[0 32 48 56 64 80 96 128 256]
 #define HORIZON_FOG 0.75 //[0.0 0.25 0.5 0.75 1.0 1.5 2.0]
-#define HAZE_KEEP_COLOR 1.0 //[0.0 0.25 0.5 0.75 1.0]
 #define LOD_RANGE_HINT 2048 //[512 1024 1536 2048 3072 4096]
 #define CLOUDS_HEIGHT 0 //[0 96 112 128 144 160 176 192 208 224 240 256 288 320 352 384 416 448 480 512]
 #define CLOUDS_LIFT_TALL 0 //[0 1]
@@ -23,9 +22,6 @@
 #define CLOUD_SHADOW_STRENGTH 0.3 //[0.3 0.45 0.6 0.75 0.9]
 #define CLOUDS_AMOUNT 2 //[0 1 2 3]
 #define CLOUD_QUALITY 1 //[0 1 2 3]
-#define CLOUD_SUN_TINT 0.6 //[0.0 0.4 0.6 0.8 1.0 1.2 1.6 2.0 2.5]
-#define CLOUD_SUN_STRENGTH 0.8 //[0.4 0.6 0.8 1.0 1.4 2.0]
-#define SUNSET_WARMTH 1.0 //[0.0 0.5 1.0 1.5]
 
 // Water
 #define WATER_QUALITY 1 //[0 1]
@@ -62,12 +58,10 @@
 
 // Image and post
 #define GRADE_EXPOSURE 1.0 //[0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.25 1.5 1.75 2.0]
-#define GRADE_TOE 0.35 //[0.0 0.1 0.2 0.35 0.5 0.7 1.0]
 #define BLOOM_INTENSITY 0.25 //[0.0 0.25 0.5 0.75 1.0]
 #define AO_QUALITY 0 //[0 1 2]
 #define AO_STRENGTH 1.0 //[0.5 0.75 1.0 1.25]
 #define TEXTURE_SOFTNESS 0.45 //[0.0 0.15 0.3 0.45 0.6]
-#define GRADE_DESAT 0.6 //[0.0 0.2 0.4 0.6 0.8 1.0]
 #define GRADE_SATURATION 1.1 //[0.6 0.8 0.9 1.0 1.1 1.2 1.4]
 #define GRADE_SRGB 0 //[0 1]
 
@@ -85,7 +79,6 @@
 #define COMPAT_LABPBR 0 //[0 1]
 #define COMPAT_SHADOW_MANUAL_COMPARE 0 //[0 1]
 #define PROFILE_ID 2 //[0 1 2 3 4]
-#define EYES_GLOW_GAIN 1.50 //[0.25 0.35 0.50 0.75 1.00 1.50 2.00]
 #define LITEMATICA_FIX 1 //[0 1]
 
 // Sky and night
@@ -112,12 +105,8 @@
 
 // Post: anti-aliasing, exposure and grade
 #define EDGE_SMOOTHING 0 //[0 1 2]
-#define TAA_BLEND 0.15 //[0.08 0.1 0.15 0.2 0.3]
-#define TAA_SHARPEN 0.15 //[0.0 0.1 0.15 0.25 0.4]
 #define EXPOSURE_MODE 0 //[0 1]
-#define EXPOSURE_ADAPT_TIME 0.8 //[0.4 0.8 1.5 3.0]
 #define GRADE_VIBRANCE 1.1 //[1.0 1.05 1.1 1.2]
-#define GRADE_COMPRESS 0.6 //[0.0 0.3 0.6 1.0]
 
 // Colored block light (Overworld only; see docs/COLORED_LIGHT.md)
 #define COLORED_LIGHT_ENABLE 1 //[0 1]
@@ -133,6 +122,19 @@
 #define VL_DENSITY 1.0 //[0.5 1.0 1.5 2.0]
 #define VL_TWILIGHT 0 //[0 1 2]
 // END generated options
+
+// Fixed values, not options: without a value list the menu and the options file do not change them.
+#define HAZE_KEEP_COLOR 1.0
+#define CLOUD_SUN_TINT 0.6
+#define CLOUD_SUN_STRENGTH 0.8
+#define SUNSET_WARMTH 1.0
+#define GRADE_TOE 0.35
+#define GRADE_DESAT 0.6
+#define EYES_GLOW_GAIN 1.50
+#define TAA_BLEND 0.15
+#define TAA_SHARPEN 0.15
+#define EXPOSURE_ADAPT_TIME 0.8
+#define GRADE_COMPRESS 0.6
 
 // Derived switches. Defines inside a conditional are not options. Shaders read TAA_ENABLED, AA_FXAA and CLOUD_DENOISE.
 #if EDGE_SMOOTHING == 2
