@@ -2,29 +2,29 @@
 
 Measured frame times of the five presets. Use them to compare the presets with each other. Your numbers depend on your graphics card, your drivers and your mods.
 
-> **Needs maintenance.** Both tables, the paragraph below them and the same table in [README.md](../README.md) are measurements. Update all of them, with the date, after a new measurement run. Current numbers: 2026-11-28. Later changes to the pack are not in them.
+> **Needs maintenance.** Both tables, the paragraph below them and the same table in [README.md](../README.md) are measurements. Update all of them, with the date, after a new measurement run. Current numbers: 2026-11-30.
 
 ## 2560x1440
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 3.12 ms | 321 | 290 |
-| Fast | 3.34 ms | 299 | 275 |
-| Balanced (recommended) | 5.12 ms | 195 | 184 |
-| Quality | 7.52 ms | 133 | 127 |
-| Ultra | 15.91 ms | 63 | 60 |
+| Low-end PC | 3.02 ms | 331 | 254 |
+| Fast | 3.21 ms | 312 | 255 |
+| Balanced (recommended) | 4.66 ms | 214 | 183 |
+| Quality | 6.77 ms | 148 | 132 |
+| Ultra | 12.68 ms | 79 | 72 |
 
 ## 1920x1080
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 2.27 ms | 440 | 364 |
-| Fast | 2.49 ms | 401 | 333 |
-| Balanced (recommended) | 3.80 ms | 263 | 238 |
-| Quality | 5.58 ms | 179 | 164 |
-| Ultra | 11.18 ms | 89 | 83 |
+| Low-end PC | 2.24 ms | 447 | 332 |
+| Fast | 2.46 ms | 407 | 309 |
+| Balanced (recommended) | 3.64 ms | 274 | 222 |
+| Quality | 5.18 ms | 193 | 168 |
+| Ultra | 9.38 ms | 107 | 97 |
 
-On this card, Low-end PC is about 0.2 ms faster than Fast. Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost most of the difference to Quality: the cloud pass takes about 9.4 ms of the 15.9 ms.
+On this card, Low-end PC is about 0.2 ms faster than Fast. Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost most of the difference to Quality: the cloud pass takes about 6 ms of the 12.7 ms.
 
 ## Method
 

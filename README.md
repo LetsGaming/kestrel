@@ -78,17 +78,17 @@ The exact values of each preset come from [tools/options.mjs](tools/options.mjs)
 
 ## Performance
 
-> **Needs maintenance.** Update this table after every performance measurement. Source: [docs/PERFORMANCE.md](docs/PERFORMANCE.md), numbers from 2026-11-28. Later changes to the pack are not in these numbers.
+> **Needs maintenance.** Update this table after every performance measurement. Source: [docs/PERFORMANCE.md](docs/PERFORMANCE.md), numbers from 2026-11-30.
 
 2560x1440, AMD RX 9060 XT, one test scene:
 
 | Preset | Frame time | Average FPS |
 |---|---|---|
-| Low-end PC | 3.12 ms | 321 |
-| Fast | 3.34 ms | 299 |
-| Balanced | 5.12 ms | 195 |
-| Quality | 7.52 ms | 133 |
-| Ultra | 15.91 ms | 63 |
+| Low-end PC | 3.02 ms | 331 |
+| Fast | 3.21 ms | 312 |
+| Balanced | 4.66 ms | 214 |
+| Quality | 6.77 ms | 148 |
+| Ultra | 12.68 ms | 79 |
 
 Your numbers depend on your hardware, drivers, mods and view.
 
