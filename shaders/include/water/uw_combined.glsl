@@ -26,6 +26,10 @@ const float UW_COMB_HALO_POWER = 10.0;
 const float UW_COMB_VEIL_MAX = 0.85;
 const float UW_COMB_VEIL_START = 1.5;
 const float UW_COMB_VEIL_DENSITY = 0.09;
+// Fine ripple light on the surface itself, sampled at the real hit point: it gives the eye a distance cue that the sky cannot.
+const float UW_COMB_DETAIL_SCALE = 7.0;
+const float UW_COMB_DETAIL_SPEED = 1.6;
+const float UW_COMB_DETAIL_FADE = 10.0;
 const float UW_COMB_SLOPE_MAX = 0.4;
 // Largest height of the wave field below (sum of slope amplitude over wave number, e = 1 at every crest).
 const float UW_COMB_H_MAX = 0.207;
@@ -171,6 +175,12 @@ vec3 uw_combined_apply(vec3 sky, vec3 dir, vec3 nw, vec2 wg, float wh, float pat
   float halo = pow(max(dot(dir, sd), 0.0), UW_COMB_HALO_POWER) * smoothstep(0.05, 0.3, sd.y) * (1.0 - rainStrength);
   col += vec3(0.10, 0.20, 0.18) * (halo * UW_COMB_HALO * exp(-h / 8.0));
   col = col * exp(-0.055 * h) + uw_scatter() * (0.5 * (1.0 - exp(-0.15 * h)));
+  float dh;
+  vec2 dg, dd;
+  uw_wave_field((cameraPosition.xz + dir.xz * p) * UW_COMB_DETAIL_SCALE, WATER_WAVE_SPEED * UW_COMB_TIME * UW_COMB_DETAIL_SPEED, water_footprint(p, dir.y) * UW_COMB_DETAIL_SCALE, dh, dg, dd);
+  float spark = smoothstep(0.45, 0.85, dh / UW_COMB_H_MAX);
+  float dfade = exp(-max(p - 1.0, 0.0) / UW_COMB_DETAIL_FADE);
+  col *= 1.0 + dfade * (0.45 * spark - 0.08 + 0.15 * clamp(dot(dg, lh) * 9.0, -1.0, 1.0));
   col = mix(col, uw_ambient(-0.3, h), UW_COMB_VEIL_MAX * (1.0 - exp(-max(p - UW_COMB_VEIL_START, 0.0) * UW_COMB_VEIL_DENSITY)));
 #if UW_CALM
   return uw_calm_cap(col);
