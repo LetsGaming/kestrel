@@ -33,10 +33,11 @@ const outZip = path.join(root, 'dist', `kestrel-${version}.zip`);
 if (fs.existsSync(outZip) && !force) { console.error(`${outZip} exists, use --force to overwrite`); process.exit(1); }
 fs.mkdirSync(path.dirname(outZip), { recursive: true });
 
-// The zip root holds a shaders/ folder.
+// The zip root holds a shaders/ folder and the license, which has to travel with the pack.
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel_pack_'));
 try {
   fs.cpSync(src, path.join(stage, 'shaders'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));
   const n = zipDir(stage, outZip);
   const buf = fs.readFileSync(outZip);
   console.log(`${outZip}: ${n} files, ${buf.length} bytes`);

@@ -4,7 +4,7 @@
 // 0. Every raw TEXTURE_3D entry needs a .mcmeta with clamp false.
 // 1. Every `texture.*` entry of shaders/shaders.properties must exist and be tracked.
 // 2. No file under shaders/ may be untracked or ignored (it would be missing from a git archive zip).
-// 3. With --zip, the zip must contain every tracked file under shaders/ and every referenced texture.
+// 3. With --zip, the zip must contain the license, every tracked file under shaders/ and every referenced texture.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +41,7 @@ if (zipIdx > 0) {
   if (list.status !== 0) problems.push(`cannot list the zip: ${(list.stderr || '').trim()}`);
   else {
     const entries = new Set(list.stdout.split(/\r?\n/).filter(Boolean).map(e => e.replace(/\\/g, '/').replace(/^shaders\//, '')));
+    if (!entries.has('LICENSE')) problems.push('zip lacks LICENSE');
     for (const f of new Set([...tracked, ...referenced])) {
       const rel = f.replace(/^shaders\//, '');
       if (!entries.has(rel)) problems.push(`zip lacks ${rel}`);
