@@ -12,11 +12,11 @@ The first button on the main page is the preset. Choose one and start to play.
 - **Fast.** Fewer effects and a higher frame rate. Pick it if Balanced stutters.
 - **Low-end PC.** The cheapest set. Pick it for an old computer or a laptop.
 
-A preset sets every option. It replaces all your own changes. **Calm Underwater** is the one exception. It is an accessibility switch, and a preset never changes it. You find it on the Underwater page and on the Comfort page.
+A preset sets every option. It replaces all your own changes. **Calm Underwater** and **Surface Motion** are the exceptions. They are accessibility switches, and a preset never changes them. Calm Underwater is on the Underwater page and on the Comfort page. Surface Motion is on the Underwater page.
 
 When you change an option by hand, the preset button shows "Custom". This is normal.
 
-To put every option back to its default, hold Shift and click **Reset** at the bottom of the shader settings screen. The Iris mod provides this function, not the pack. It also resets Calm Underwater.
+To put every option back to its default, hold Shift and click **Reset** at the bottom of the shader settings screen. The Iris mod provides this function, not the pack. It also resets Calm Underwater and Surface Motion.
 
 ## Step 2: use the six controls on the first page
 
@@ -33,33 +33,37 @@ The six settings that most players want to change are under the preset.
 
 [OPTIONS_MAP.md](OPTIONS_MAP.md) lists the contents of each page on one page.
 
-- **Sky and Clouds.** Sun, moon, stars, haze and the Clouds page.
+- **Sky and Clouds.** Clouds, cloud shadows, haze, sun, moon, stars and night light.
 - **Water.** How water looks. It has a page for under water.
-- **Lighting.** Sun and torch light, shadows, colored lights and light shafts.
+- **Lighting.** Sun and torch light, colored lights and light shafts.
+- **Shadows.** Sharpness, distance and softness of shadows.
 - **Weather and Plants.** Rain, puddles and plants that sway in the wind.
-- **Picture Effects.** Corner shading, texture softness, colors, automatic brightness and edge smoothing.
-- **Nether and End.** The air and the sky of the other two worlds.
-- **Comfort Options.** See the next section.
-- **Pack and Mod Support.** Fixes for resource packs and mods. Most players do not need this page.
+- **Nether and End.** The air of the Nether and the fog of the End.
+- **Picture.** Colors, glow, corner shading, texture softness, eye adaptation and edge smoothing.
+- **Comfort.** See the next section.
+- **Mods and Packs.** Resource packs, Litematica and far terrain mods. Most players do not need this page.
+
+Some fine tuning settings have no button. You can change them in the option file of the pack. [OPTIONS_MAP.md](OPTIONS_MAP.md) lists them.
 
 ## What the Comfort page is for
 
-Some effects can bother some players. The Comfort page collects them in one place.
+Some effects can bother some players. The Comfort page collects most of them.
 
 - **Lightning Flash.** Turn it off if flashing light is a problem.
-- **Plants Swaying** and **Sway Speed.** Turn the sway down or off if moving leaves bother you.
 - **Heat Shimmer.** The wobble of surfaces near lava in the Nether.
 - **Calm Underwater.** One switch that reduces the wobble and the flicker under water and when you swim up. Turn it on if you get dizzy. It is also the first entry on the Underwater page. The two entries are intended.
 - **Underwater Wobble.** The slow warp of the view when you swim. Calm Underwater turns it off.
 - **Wet Lens After Diving.** Water drops on the screen after you leave the water.
 
+**Plants Swaying** and **Sway Speed** are on the Weather and Plants page. **Wave Speed** is on the Water page.
+
 ## If the game runs slowly
 
 1. Pick Fast. For an old computer, pick Low-end PC.
-2. Lower **Shadow Detail** and **Shadow Distance** (Lighting, then Shadows).
-3. Lower **Cloud Quality** (Sky and Clouds, then Clouds). The 3D clouds are the most costly single effect.
+2. Lower **Shadow Detail** and **Shadow Distance** (Shadows page).
+3. Lower **Cloud Quality** (Sky and Clouds). The 3D clouds are the most costly single effect.
 4. Set **Water Reflections** to Sky only.
-5. Turn **Colored Lights** off (main page, then Colored Light Options).
+5. Turn **Colored Lights** off (main page or Lighting, then Colored Light Options).
 
 Options with the cost "none" do not raise your frame rate. Do not change them for speed.
 
@@ -68,24 +72,22 @@ Options with the cost "none" do not raise your frame rate. Do not change them fo
 - Set **Lightning Flash** and **Heat Shimmer** to Off.
 - Set **Plants Swaying** to Off, or lower the **Sway Speed**.
 - Set **Calm Underwater** to Calm. It covers the underwater wobble, the wet lens and the flicker.
-- Keep **Smooth Jagged Edges** on Off or Fast. Smooth can leave faint trails behind fast movement. It is off by default.
+- Keep **Smooth Edges** on Off or Fast. Smooth can leave faint trails behind fast movement. It is off by default.
 
 ## Weather
 
-- **Wet Weather** sets puddles and rain ripples. **Puddle Amount** sets how much flat ground heavy rain covers.
+- **Wet Ground** sets puddles and rain ripples. **Puddle Amount** sets how much flat ground heavy rain covers.
 - **Drifting Snow and Sand** moves low streamers over open sand in deserts and badlands, and over snow where snow falls. It is on from Balanced up.
-- **Rain Style** gives each drop its own length, width and brightness.
 - **Rainy Sky Color** darkens the sky and the clouds in rain.
 
 ## More lighting and picture options
 
-- **Distant Shading** (Lighting, then Shadows) shades land beyond the shadow range. Far slopes and valleys then do not look flat.
+- **Far Land Shading** (Shadows) shades land beyond the shadow range. Far slopes and valleys then do not look flat.
 - **Contact Shadows** adds small shadows where objects touch the ground close to you. **Shadow Softness** sets how soft shadow edges are near you.
-- **Light Shaft Strength** and **Dawn and Dusk Boost** (Lighting) tune the light shafts.
+- **Light Shaft Strength** (Lighting) tunes the light shafts.
 - **Light Color Distance** (Colored Light Options) sets the distance at which colored light fades to warm light.
-- **Torch Light**, **Held Torch Light**, **Glowing Leaves** and **Light Block Glow** change block and item lighting.
-- **Corner Shading Power** sets how dark corner shading is. **Texture Softness** softens harsh speckle in leaf and ground textures.
-- **Soften Near Water** tones down water that looks too bright and like paint in strong sun.
+- **Torch and Lamp Light**, **Held Torch Light**, **Glowing Leaves** and **Light Block Glow** change block and item lighting.
+- **Texture Softness** softens harsh speckle in leaf and ground textures.
 
 ## Nether and End
 
@@ -94,17 +96,14 @@ Options with the cost "none" do not raise your frame rate. Do not change them fo
   - Fog layers adds layered haze.
   - Fog and lava glow adds lava glow to the haze. It is the default in Balanced, Quality and Ultra.
   - Full 3D fog is the thickest.
-  - **Nether Air Strength** scales all of them at once.
 - **Nether Embers** adds rising sparks. **Heat Shimmer** is on the Comfort page.
-- **End Sky Glow**, **End Stars**, **End Lighting Style** and **End Island Glow** change the look of the End sky and light.
 - **End Void Fog** blends far islands into the dark.
 - **End Glowing Fog** adds drifting violet fog in the void. Higher levels are thicker and cost more.
 
 ## Sky, haze and clouds
 
-- **Distance Haze**, **Haze Starts At** and **Horizon Haze** (Sky and Clouds) set how far land fades into the air and how it melts into the sky. The lowest Distance Haze value turns the haze off.
-- **Moon Shading** draws the moon as a ball with phases.
-- **Cloud Shadows** (Clouds page) lets clouds shade the ground. **Cloud Shadow Darkness** sets how dark the shadows are.
+- **Distance Haze** and **Horizon Haze** (Sky and Clouds) set how far land fades into the air and how it melts into the sky. The lowest Distance Haze value turns the haze off.
+- **Cloud Shadows** lets clouds shade the ground.
 
 ## Cloud height and tall builds
 
@@ -112,8 +111,7 @@ Options with the cost "none" do not raise your frame rate. Do not change them fo
 - **Cloud Amount** sets how much of the sky the clouds cover.
 - **Night Cloud Density** sets how solid clouds look at night. Dense gives dark thick cores with bright moonlit edges.
 - For a tower, pick a height well above the top of your build.
-- **Raise Clouds Up High** lifts the clouds when you build very high, so they stay above you.
-- **Changing Clouds** (Sky and Clouds, then Clouds) has three values:
+- **Changing Clouds** (Sky and Clouds) has three values:
   - Slow is on in Balanced, Quality and Ultra. Clouds grow, thin out and fade over minutes, and build up in rain.
   - Lively changes twice as fast.
   - Off keeps the shapes fixed. It is the default in Low-end PC and Fast.
@@ -129,13 +127,7 @@ All of these options are on the Underwater page. They change nothing above water
 - **Sky From Below** (default Combined). The sky that you see when you look up under water.
   - Combined (recommended) shows the whole sky and a readable surface. See Surface Visibility.
   - Clear sky shows the whole sky and no visible surface. Low-end PC and Fast start with Clear sky.
-- **Surface Ripples.** How strong the ripples look from below.
-- **Open Water Shading.** How the water around you is colored. The default is Depth shaded. Low-end PC uses Flat dark.
-  - Flat dark is one color.
-  - Depth shaded gets darker with depth and toward the floor.
-- **Underwater Range** (default Far). How far you can see when you swim. Short is the old look. Water Murkiness on the Water page still applies.
 - **Dancing Sunlight** (default on). Moving patches of sunlight on the bottom. They show only by day and only while you are under water.
-- **Sunlight Strength** (default Soft). How strongly the patches brighten and darken the bottom.
 
 ## Litematica
 
@@ -145,7 +137,7 @@ All of these options are on the Underwater page. They change nothing above water
 
 ## Far terrain mods
 
-- Set **Far Terrain Mod Range** (Sky and Clouds) to the range of your Voxy setting. The haze then ends where the world ends.
+- Set **Far Terrain Mod Range** (Mods and Packs) to the range of your Voxy setting. The haze then ends where the world ends.
 - Far terrain gets the same haze and sky. Clouds can look a little different far away.
 - The pack does not support Distant Horizons.
 

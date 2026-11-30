@@ -40,7 +40,7 @@ All pictures use the Ultra preset at 2560x1440, vanilla textures and a hidden in
 - **Nether and End.** The Nether has layered fog, lava glow and an ash option. The End has a sky with horizon glow, violet light that points at the main island and glowing fog in the void.
 - **Image.** Bloom, adaptive exposure that follows the scene slowly, a film-like tonemap, and optional temporal anti-aliasing (TAA) or a cheap edge smoothing.
 - **Resource packs.** Optional labPBR materials: normal maps, shine, metal and emissive pixels. Litematica ghost blocks and overlays render correctly.
-- **Comfort.** The Comfort Options page collects the effects that can bother some players: Calm Underwater, Surface Motion, Lightning Flash, Plants Swaying and Heat Shimmer.
+- **Comfort.** Calm Underwater, Surface Motion, Lightning Flash, Plants Swaying and Heat Shimmer can all be calmed or turned off. The Comfort page collects most of these switches.
 
 ## Requirements
 
@@ -72,7 +72,7 @@ The pack was tested on an AMD RX 9060 XT with Iris 1.11.7 on Windows 11. Intel a
 | Quality | Strong graphics cards | Sharper shadows, finer clouds, block light shadows, resource pack materials and sharper water. |
 | Ultra | Strong graphics cards and the longest view | Everything of Quality plus the finest clouds, the longest haze start and the longest End fog. |
 
-A preset sets every option except Calm Underwater. Calm Underwater is an accessibility switch.
+A preset sets every option except Calm Underwater and Surface Motion. They are accessibility switches.
 
 ### What each preset turns on
 
@@ -119,7 +119,7 @@ The method and more numbers are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Options
 
-The first settings page has the preset and six controls: Overall Brightness, Shadow Detail, Water Reflections, Light Shafts, Colored Light Options and Glow. These pages follow it: Sky and Clouds, Water, Lighting, Weather and Plants, Picture Effects, Nether and End, Comfort Options, and Pack and Mod Support.
+The first settings page has the preset and six controls: Overall Brightness, Shadow Detail, Water Reflections, Light Shafts, Colored Light Options and Glow. These pages follow it: Sky and Clouds, Water, Lighting, Shadows, Weather and Plants, Nether and End, Picture, Comfort, and Mods and Packs.
 
 - [Player guide](docs/PLAYER_GUIDE.md): what to change for your computer and your taste.
 - [Options map](docs/OPTIONS_MAP.md): the contents of every settings page.

@@ -11,31 +11,41 @@ This file lists the menu pages of the pack and the contents of each page. Open t
 | Shadow Detail | Sets how sharp shadows are. |
 | Water Reflections | Shows trees and buildings in the water. |
 | Light Shafts | Shows beams of sunlight through trees. |
-| Colored Light Options | A page with the switch for the colored glow from soul torches, lava and glowstone. It also has the strength, the spread and the distance of the glow. |
+| Colored Light Options | A page with the colored glow from soul torches, lava and glowstone. |
 | Glow | A soft glow around the sun and lamps. |
+
+Below these, the main page links to the pages.
 
 ## Pages
 
 | Page | What is on it |
 |---|---|
-| Sky and Clouds | Sun and moon size, night light, stars, moon shading, distance haze, haze start, horizon haze, far terrain mod range. Page Clouds: amount, quality, height, raise clouds up high, changing clouds, cloud shadows and their darkness, night cloud density. |
-| Water | Water detail, wave strength, murkiness, bending, soften near water, shore foam, far water waves, wave speed, reflections, glass reflections. Page Underwater: calm underwater, surface motion, sky from below, surface visibility, surface ripples, open water shading, underwater range, dancing sunlight, sunlight strength. |
-| Lighting | Sun, sky and torch brightness, held torch light, glowing leaves, light block glow, light shafts (quality, strength, dawn and dusk boost). Page Shadows: detail, distance, distant shading, contact shadows, softness, mob shadows, chest and sign shadows. Page Colored Light Options: switch, strength, spread, distance. |
-| Weather and Plants | Wet weather, puddle amount, rain style, rainy sky color, plants swaying and sway speed. |
-| Picture Effects | Corner shading and its power, texture softness, eye adaptation (how brightness follows the scene), smooth jagged edges (Off, Fast, Smooth). Page Colors: color strength, boost dull colors, screen color fix. |
-| Nether and End | Nether air, embers and strength. End sky glow, stars, lighting style, island glow, void fog and glowing fog. |
-| Comfort Options | Calm underwater (first on this page and first on the Underwater page), lightning flash, heat shimmer, plants swaying, sway speed, wave speed, underwater wobble, wet lens after diving. |
-| Pack and Mod Support | Resource pack bumps and shine, Litematica support. |
+| Sky and Clouds | Cloud amount, quality, height, changing clouds, cloud shadows, night cloud density, distance haze, horizon haze, sun and moon size, stars, night light. |
+| Water | Water detail, reflections, wave strength, wave speed, murkiness, bending, shore foam. Page Underwater: calm underwater, surface motion, sky from below, surface visibility, dancing sunlight. |
+| Lighting | Sun, sky, torch and lamp light, held torch light, light block glow, glowing leaves, light shafts and their strength. Link to Colored Light Options. |
+| Colored Light Options | Colored lights switch, color strength, distance, redstone wire glow. |
+| Shadows | Detail, distance, softness, contact shadows, far land shading, mob shadows, chest and sign shadows. |
+| Weather and Plants | Wet ground, puddle amount, rainy sky color, drifting snow and sand, plants swaying, sway speed. |
+| Nether and End | Nether air, Nether embers, End void fog, End glowing fog. |
+| Picture | Color strength, glow, corner shading, texture softness, smooth edges (Off, Fast, Smooth), eye adaptation. |
+| Comfort | Calm underwater (first on this page and first on the Underwater page), lightning flash, heat shimmer, underwater wobble, wet lens after diving. |
+| Mods and Packs | Resource pack bumps and shine, Litematica support, far terrain mod range. |
+
+Shadow Detail, Water Reflections, Light Shafts and Glow are on the main page and also on their own page.
 
 ## Hidden options
 
-Hidden options have no button. They work from the options file. `hidden: true` in `tools/options.mjs` marks them. `tools/check_options.mjs` reports every option that is on no screen and not marked hidden.
+Hidden options have no button. They work from the options file. `hidden: true` in `tools/options.mjs` marks them. `tools/check_options.mjs` reports every option that is on no screen and not marked hidden. A preset sets them too.
 
 | Group | Options |
 |---|---|
-| Internal markers (not for players) | `PROFILE_ID`, `COMPAT_SHADOW_MANUAL_COMPARE` (a compatibility switch for GPUs where shadows look fully lit or fully dark), `LIGHT_SHADOWS` (the Darker Room Corners test feature, on in the Quality preset) |
-| Set by the preset, one value is right | `COLORED_LIGHT_QUALITY`, `SHADOW_FADE_START`, `DIMVOL_SMOOTH` |
-| Look tuners with a tested default | `CLOUD_SUN_TINT`, `CLOUD_SUN_STRENGTH`, `SUNSET_WARMTH`, `EYES_GLOW_GAIN`, `GRADE_TOE`, `GRADE_DESAT`, `GRADE_COMPRESS`, `EXPOSURE_ADAPT_TIME` |
-| Only matters with a mode that is off in every preset | `TAA_BLEND`, `TAA_SHARPEN` (TAA needs `EDGE_SMOOTHING` 2) |
+| Internal markers and workarounds | `PROFILE_ID`, `COMPAT_SHADOW_MANUAL_COMPARE` (a compatibility switch for GPUs where shadows look fully lit or fully dark) |
+| Set by the preset | `HAZE_START`, `COLORED_LIGHT_QUALITY`, `LIGHT_SHADOWS` (an unfinished test feature, on in Quality and Ultra), `SHADOW_FADE_START`, `DIMVOL_SMOOTH`, `WATER_FAR_TEXTURE`, `UNDERWATER_MIRROR` |
+| Sky, clouds and weather | `CLOUD_SHADOW_STRENGTH`, `CLOUDS_LIFT_TALL`, `MOON_SHADING`, `RAIN_STYLE` |
+| Water and under water | `WATER_SAT_NEAR`, `GLASS_REFLECTIONS` (experimental), `UNDERWATER_RIPPLE`, `UNDERWATER_VIS`, `UNDERWATER_CAUSTIC_GAIN` |
+| Light and picture | `COLORED_LIGHT_RANGE`, `AO_STRENGTH`, `VL_TWILIGHT`, `GRADE_VIBRANCE`, `GRADE_SRGB` (screen troubleshooting) |
+| Nether and End | `NETHER_INTENSITY`, `END_SKY`, `END_STARS`, `END_KEY_LIGHT`, `END_HERO_GLOW` |
 
-`TAA_BLEND`, `TAA_SHARPEN` and `EXPOSURE_ADAPT_TIME` have tooltips and preset values, but no button. If you turn on TAA or eye adaptation, you cannot change these options in the menu.
+## Fixed values
+
+These are not options. `shaders/settings.glsl` defines them without a value list: `HAZE_KEEP_COLOR`, `CLOUD_SUN_TINT`, `CLOUD_SUN_STRENGTH`, `SUNSET_WARMTH`, `GRADE_TOE`, `GRADE_DESAT`, `GRADE_COMPRESS`, `EYES_GLOW_GAIN`, `EXPOSURE_ADAPT_TIME`, `TAA_BLEND`, `TAA_SHARPEN`.
