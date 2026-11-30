@@ -2,7 +2,7 @@
 
 Measured frame times of the five presets. Use them to compare the presets with each other. Your numbers depend on your graphics card, your drivers and your mods.
 
-> **Needs maintenance.** Both tables, the paragraph below them and the same table in [README.md](../README.md) are measurements. Update all of them, with the date, after a new measurement run. Current numbers: 2026-11-30.
+> **Needs maintenance.** Both tables and the paragraph below them are measurements. Update all of them, with the date, after a new measurement run. Current numbers: 2026-11-30.
 
 ## 2560x1440
 

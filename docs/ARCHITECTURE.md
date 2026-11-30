@@ -318,7 +318,7 @@ The gate cannot prove that Iris reads a moved directive, and it compares `workGr
 4. Add `profile.NAME` and `value.PROFILE_ID.<index>` to `shaders/lang/en_us.lang`.
 5. Run `npm run check`. The `<profile>` item of the menu and the identity gate pick up the new preset from the generated lines.
 
-Manual: check the text of `profile.comment`, the preset descriptions in README.md and PLAYER_GUIDE.md, and the performance of the preset in the game.
+Manual: check the text of `profile.comment`, the preset descriptions in PLAYER_GUIDE.md, and the performance of the preset in the game.
 
 ## How to add a pass
 
