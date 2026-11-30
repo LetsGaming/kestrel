@@ -1,6 +1,6 @@
 # KESTREL
 
-KESTREL is a shader pack for Minecraft Java Edition with Iris. It adds a physically based sky, volumetric clouds, animated water, soft shadows and colored block light.
+KESTREL is a shader pack for Minecraft Java Edition with Iris. It adds a new sky, volumetric clouds, animated water, soft shadows and colored block light.
 
 ![KESTREL shaders: sunset over open sea](docs/images/sea-sunset.jpg)
 
@@ -25,7 +25,7 @@ Pictures use the Ultra preset, vanilla textures and a hidden interface.
 ## Features
 
 **Sky and weather**
-- Physically based sky with sunsets, moon phases, stars and a faint Milky Way
+- A sky with sunsets, moon phases, stars and a faint Milky Way
 - Volumetric cumulus clouds that change over time, with cloud shadows on the ground
 - Rain, snow, puddles, storm skies and drifting sand and snow
 
