@@ -2,17 +2,19 @@
 
 This file describes the generated noise textures in `shaders/textures/`. It explains how to regenerate them and how Iris loads them, including 3D textures.
 
-`tools/gen_noise.mjs` generates the 2D blue noise texture. `tools/gen_cloud_noise.mjs` generates the 3D cloud noise. Both tools use their own PRNG and no third party data. The output is deterministic: the same seed gives the same bytes.
+`tools/gen_noise.mjs` generates the 2D blue noise texture. `tools/gen_cloud_noise.mjs` generates the 3D cloud noise. Both tools use their own PRNG and no third party data. The output is deterministic: the same seed gives the same bytes. Each tool has its own default seed.
 
 ## Regenerate and verify
 
 ```
-node tools/gen_noise.mjs                 # write all files, print size and SHA-256
-node tools/gen_noise.mjs --seed 42       # different seed (unsigned 32 bit integer)
-node tools/gen_noise.mjs --check         # regenerate in memory, compare SHA-256 with disk, exit 1 on mismatch
+node tools/gen_noise.mjs                 # write blue_noise.png, print size and SHA-256
+node tools/gen_cloud_noise.mjs           # write the cloud noise files
+node tools/gen_noise.mjs --check         # compare with the file on disk, exit 1 on mismatch
+node tools/gen_cloud_noise.mjs --check
+node tools/gen_noise.mjs --seed 42       # other seed (unsigned 32 bit integer), both tools
 ```
 
-The default seed is 1337. Unknown flags throw an error. The default run takes about 2.5 s. The PNGs use filter 0, zlib level 9 and no ancillary chunks. The byte hashes depend on the zlib build of the Node version. On a different Node major version, `--check` can report a mismatch although the pixels are the same.
+The byte hashes of the PNG depend on the zlib build of the Node version. On a different Node major version, `--check` can report a mismatch although the pixels are the same.
 
 ## Files
 
@@ -37,24 +39,17 @@ texture.deferred.cloud_detail3d = textures/cloud_detail.bin TEXTURE_3D RGBA8 32 
 
 Repeat the `texture.<stage>.<sampler>` line for every stage that samples the texture. To read blue noise, index with `texelFetch(tex, ivec2(gl_FragCoord.xy) & 255, 0)`. To animate it over time, add a golden ratio offset: `fract(v + 0.61803398875 * frameCounter)`.
 
-## Statistics (seed 1337)
+## Quality checks
 
-- Blue noise histogram: the minimum count is 256 and the maximum count is 256, so the histogram is exactly flat. R=G=B in `blue_noise.png`.
-- Spectrum, DFT of four 64x64 crops, DC removed: the energy within frequency radius 6 is 0.024 percent of the total for blue noise. For white noise it is 2.86 percent. The absolute low-frequency energy ratio blue/white is 0.0086. This is about 21 dB lower.
-- Worley 3D tileability: the absolute difference between neighboring voxels (max / mean), at the wrapped edge and in the interior:
+> **Needs maintenance.** These are one time measurements of the default seed output. Measure again if you change a generator or a seed.
 
-| Channel | Wrapped edge | Interior |
-| --- | --- | --- |
-| R (f4) | 17 / 7.95 | 17 / 7.74 |
-| G (f4) | 17 / 7.83 | 17 / 7.74 |
-| B (f8) | 33 / 14.79 | 33 / 14.86 |
-| A (f16) | 65 / 26.51 | 65 / 27.01 |
-
-The wrapped seam is statistically the same as any interior neighbor pair. The channel means are 122 to 124.
+- Blue noise histogram: exactly flat.
+- Blue noise spectrum: the low frequency energy is about 21 dB below white noise.
+- 3D tileability: the difference between neighbor voxels across the wrapped edge is statistically the same as inside the volume.
 
 ## 3D custom textures in Iris
 
-These facts come from the Iris source (branch 26.3).
+> **Needs maintenance.** These facts come from the Iris source (branch 26.3). Check them again after an Iris update.
 
 ### Syntax
 
@@ -88,5 +83,5 @@ texture.<stage>.<sampler> = <path> TEXTURE_3D <internalFormat> <sx> <sy> <sz> <p
 - The sampler name in GLSL must be the exact text after the stage in the key. The declaration must be a global `uniform sampler3D <name>;`.
 - The name must not collide with a function or a variable in the pack. `cloud_shape` and `cloud_detail` do collide, because the cloud code has a function `cloud_detail()`. For this reason the names are `cloud_shape3d` and `cloud_detail3d`.
 - To sample, use `texture(cloud_shape3d, p)` or `textureLod(..., 0.0)`. `p` is in repeat units: 1.0 equals one tile. Both calls give the same result, because there are no mips. With repeat wrap, `p = world / period` needs no half texel offset.
-- `shaders/include/sky/clouds/density.glsl` declares `cloud_shape3d` and `cloud_detail3d`. Other files that sample `cloud_shape3d` (`post/dimvol.glsl` and `post/nether.glsl`) declare it themselves.
+- `shaders/include/sky/clouds/density.glsl` declares `cloud_shape3d` and `cloud_detail3d`. Files outside the cloud code that sample `cloud_shape3d` declare it themselves.
 - The GLSL compiler removes an unused uniform. A declaration that is visible in extra programs costs nothing at run time.

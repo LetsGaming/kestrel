@@ -2,10 +2,12 @@
 
 This file lists the Iris and Voxy API facts that the pack follows: names, fields and required entry points.
 
-## Iris (1.11.x, Minecraft 26.3)
+> **Needs maintenance.** These facts depend on the Iris and Voxy versions, not on this repository. Check them after an update of Iris, Voxy or Minecraft. The tested versions are in [PERFORMANCE.md](PERFORMANCE.md#method).
+
+## Iris
 
 - Gbuffer vertex shaders use the core style attributes `vaPosition`, `vaColor`, `vaUV0` and `vaUV2`. They use the uniforms `modelViewMatrix`, `projectionMatrix`, `chunkOffset`, `gtexture` and `lightmap`. Fullscreen programs use `vaPosition` mapped with `step`.
-- `/* DRAWBUFFERS:12 */` comments select the outputs.
+- `/* DRAWBUFFERS:12 */` and `/* RENDERTARGETS: 12 */` comments select the outputs.
 - Render targets use RGBA8 by default. To set a format, write `const int colortexNFormat = ...;` in a multi-line comment block. See ARCHITECTURE.md. These tokens are not valid as live code in a fragment shader.
 - Custom images and compute shaders need `iris.features.required = CUSTOM_IMAGES COMPUTE_SHADERS` in `shaders.properties`. Without it, the pack fails to load and Iris falls back to no shader.
 - When a pack fails to load, the game runs without a shader. Check the log for compile errors.
@@ -25,7 +27,7 @@ This file lists the Iris and Voxy API facts that the pack follows: names, fields
   - `taaOffset`: the body of a GLSL expression that returns the jitter. KESTREL does not set it.
   - `useViewportDims`
   - `renderScale`
-  - `uniforms`: the Iris uniform names that the Voxy programs may read. Examples are gbufferModelView, gbufferProjection, shadowModelView, cameraPosition, frameCounter, sunAngle, rainStrength, worldTime, moonPhase, near and far.
+  - `uniforms`: the Iris uniform names that the Voxy programs may read. The list of this pack is in `shaders/program/voxy.json`.
 - The fragment entry point is `void voxy_emitFragment(VoxyFragmentParameters parameters)`. The pack uses these parameter fields:
   - `sampledColour`: the rgba texture sample.
   - `tinting`: the color of the vertex.

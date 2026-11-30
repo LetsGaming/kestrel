@@ -4,6 +4,8 @@ This file describes the passes after lighting: adaptive exposure, the film grade
 
 ## Pass list and buffers
 
+> **Needs maintenance.** Update this table when a post pass reads or writes a different buffer, or when a pass changes its place.
+
 | Order | Iris program | Source | Reads | Writes |
 |---|---|---|---|---|
 | 1 | `composite` | `composite_blend.glsl` | colortex0, colortex3, effect buffers (see ARCHITECTURE.md), depth | colortex0 (HDR) |
@@ -21,30 +23,21 @@ This file describes the passes after lighting: adaptive exposure, the film grade
 
 ## Exposure
 
-The switch is `EXPOSURE_MODE`: 0 is fixed plus floor, 1 is adaptive. The default is 0. The adaptive state is in the `exposurestate` image (see ARCHITECTURE.md).
+The switch is `EXPOSURE_MODE`: 0 is fixed plus floor, 1 is adaptive. The constants (`EXPOSURE_*`) are at the top of `include/post/exposure.glsl`. The adaptive state is in the `exposurestate` image (see ARCHITECTURE.md).
 
-**Measure** (`exposure_measure`): 20 x 12 = 240 `texelFetch` taps of colortex0 across the frame. A golden ratio offset shifts the taps every frame. The center weight is mild: `exp(-2 d^2)`. The luma of each tap is clamped at 4.0 (highlight rejection). The result is `avg = 0.5 * arith + 0.5 * geo`. `arith` is the arithmetic mean. `geo` is the geometric mean (the log mean). The single pixel (0, 0) of `composite5` runs the measure.
+**Measure** (`exposure_measure`): a grid of `texelFetch` taps of colortex0 across the frame, shifted every frame. The center weight is mild. The luma of each tap is clamped (`EXPOSURE_HIGHLIGHT_CLAMP`). The result is the mean of the arithmetic mean and the log mean. The single pixel (0, 0) of `composite5` runs the measure.
 
-**Target:** `gain = clamp(0.205 / avg, 0.80, max_gain)`.
-- `day_w = smoothstep(-0.12, 0.20, sin(2 pi sunAngle))`. Outside the Overworld it is 1.0.
-- `open_max = mix(EXPOSURE_NIGHT_GAIN, 1.35, day_w)`. `EXPOSURE_NIGHT_GAIN` is 3.2.
-- `enclosed = 1 - smoothstep(0.15, 0.70, eyeBrightnessSmooth.y / 240)`.
-- `max_gain = mix(open_max, max(open_max, 1.6), enclosed)`.
+**Target:** `gain = clamp(EXPOSURE_TARGET / avg, EXPOSURE_MIN_GAIN, max_gain)`. `max_gain` moves between a day value and a night value with the sun height, and rises for enclosed places (low eye sky light).
 
-**Adaptation** works on the log2 gain: `k = 1 - exp(-dt / EXPOSURE_ADAPT_TIME)`. `dt = clamp(frameTime, 0, 0.25)` in seconds. `EXPOSURE_ADAPT_TIME = 0.8` (twice that under water with `UNDERWATER_COMFORT`). This is a time constant: the gain covers 63 percent of a step in 0.8 s. It is the same for up and down. At 200 FPS, `k` is about 0.006 for each frame. The 16 bit store resolves 1.2e-4 log2 units. Adaptation stalls only within about 0.02 stops of the target.
+**Adaptation** works on the log2 gain: `k = 1 - exp(-dt / time)`, with the clamped frame time as `dt`. The time constant is `UW_ADAPT_TIME`: `EXPOSURE_ADAPT_TIME`, longer under water with Calm Underwater. It is the same for up and down.
 
-**State:** `rg` holds the 16 bit value of `(log2_gain + 4) / 8`, split over two 8 bit channels. `a = 1` means valid. `composite5` writes the state in frame N. `composite4` reads it in frame N + 1, so the state lags by one frame. When the state is not valid (alpha 0), the pass uses the target at once, with no smoothing. `composite4` then falls back to gain 1 plus the floor.
+**State:** `rg` holds the log2 gain as a 16 bit value over the range `EXPOSURE_LOG_RANGE`, split over two 8 bit channels. `a = 1` means valid. `composite5` writes the state in frame N. `composite4` reads it in frame N + 1, so the state lags by one frame. When the state is not valid (alpha 0), the pass uses the target at once, with no smoothing. `composite4` then falls back to gain 1 plus the floor.
 
 **Applied in `composite4`:** `c *= GRADE_EXPOSURE * uw_lift * adaptive_gain`. `uw_lift` is a small fixed gain under water (`UNDERWATER_VIS`).
 
 **Fixed arm:** the pass reads no state. The gain is `GRADE_EXPOSURE * uw_lift`.
 
-**Floor:** both arms add `exposure_floor` in the Overworld: `c += tint * a * exp(-luma(c) / (6a))`.
-- `a = EXPOSURE_FLOOR * night * skyLight`
-- `tint = (0.80, 0.95, 1.20)`
-- `night = 1 - day_w`
-- `skyLight = eyeBrightnessSmooth.y / 240`
-- The default floor is 0.0025. On an otherwise black pixel, this gives about luma 17 of 255 after the 1/2.2 encode.
+**Floor:** both arms add `exposure_floor` in the Overworld: a small cool lift of near black pixels at night under open sky (`EXPOSURE_FLOOR`).
 
 Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
 
@@ -53,50 +46,39 @@ Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
 1. Exposure and floor (see above).
 2. `bloom_apply` adds the bloom levels.
 3. `tonemap_apply`:
-   - The Overworld first applies a highlight shoulder: a peak above 1.6 approaches 3.7, so sunlit snow and other white blocks do not clip.
-   - Then extended Reinhard with white point 4, a smoothstep toe blend `GRADE_TOE` (reduced at night in the Overworld) and a highlight desaturation `GRADE_DESAT`.
-   - A higher `GRADE_TOE` gives deeper darks.
-4. `grade_compress` (GRADE_COMPRESS, default 0.6) works on the tonemapped linear color. It uses an HSV style `s = (max - min) / max` and `w = smoothstep(0.35, 0.85, luma) * smoothstep(0.04, 0.25, pink)`, where `pink = (min(r, b) - g) / max`. The cap is `mix(1.0, 0.42, w)`. The soft knee is at 0.6 of the cap with an exponential approach. The chroma scales about luma by `mix(1, s2 / s, GRADE_COMPRESS)`. Luma stays the same. This limits very saturated bright colors.
-5. `grade_saturation` (GRADE_SATURATION, default 1.1, in `color.glsl`). Then `grade_vibrance` (`amt = 1 + (GRADE_VIBRANCE - 1) * boost * (1 - s)`, default 1.1, in `tonemap.glsl`). Rain lowers `boost` for both. There is no contrast control.
-6. `linear_to_display`: `pow(1/2.2)` by default. With `GRADE_SRGB` it uses exact sRGB (`color.glsl`).
-7. Dither: triangular (TPDF) blue noise. `composite4` adds it after `linear_to_display`, in every configuration.
-   - The peak is 1 LSB (1/255) at display luma 0.45 and above.
-   - The peak is 2 LSB at display luma 0.10 and below. A smoothstep blends the two.
-   - It is the only dither in the pipeline. colortex2 is RGBA8, and TAA and FXAA read it. `composite5` adds no dither.
+   - The Overworld first applies a highlight shoulder (`HI_KNEE`, `HI_LIMIT`), so sunlit snow and other white blocks do not clip.
+   - Then extended Reinhard, a smoothstep toe blend `GRADE_TOE` (reduced at night in the Overworld) and a highlight desaturation `GRADE_DESAT`.
+4. `grade_compress` (`GRADE_COMPRESS`) limits the chroma of very bright, saturated pink and red colors, such as cherry leaves. Luma stays the same.
+5. `grade_saturation` (`GRADE_SATURATION`, in `color.glsl`), then `grade_vibrance` (`GRADE_VIBRANCE`, in `tonemap.glsl`). Rain lowers both boosts. There is no contrast control.
+6. `linear_to_display`: a 2.2 gamma by default, exact sRGB with `GRADE_SRGB` (`color.glsl`).
+7. Dither: triangular blue noise after `linear_to_display`, in every configuration. It is stronger in dark pixels. It is the only dither in the pipeline, because colortex2 is RGBA8 and TAA and FXAA read it.
 
-## TAA (TAA_ENABLED, default off)
+## TAA (TAA_ENABLED)
 
 `composite5` runs `taa_resolve` for each pixel:
 
 - **Jitter.** Halton (2, 3), period 16. The sub pixel offset `taa_jitter_px(frame)` is in pixels. The pixel at uv shows the surface at `uv - jitter / res`. The resolve and `deferred2` use `taa_unjitter_uv`.
 - **Reprojection.** Camera motion only. `rel` comes from depth with `gbufferProjectionInverse`. The previous position is `rel + cameraPosition - previousCameraPosition`. The shader projects it with `gbufferPreviousModelView` and `gbufferPreviousProjection`. Sky pixels (depth 1) skip the camera translation. The shader reads history at `uv_prev + jitter(frame - 1) / res`, so the jitter cancels exactly.
 - **History fetch.** Catmull-Rom with 12 taps (corners dropped). It uses `texelFetch`, so it does not depend on the sampler filter.
-- **Neighbourhood.** A 3x3 block of colortex2 gives the mean and sigma. The box is `mean +- 1.25 sigma`, limited to the min and max. The history is clipped toward the box center. Entities (flag 1) use 0.7 sigma.
-- **Disocclusion.** The history alpha stores `log2(1 + distance) / 13`. The shader rejects the history when the stored value at the nearest texel differs from the expected value by 0.02 or more (about 20 percent of the distance), or when the stored value is 0.
-- **Hand and entities.** The hand (flag 2, only where depth is below 1) has no history. Entities use a minimum blend of 0.35.
-- **Blend.** `TAA_BLEND` (0.15) rises to 0.45 with screen space velocity (0.5 to 6 px). The luma weight is `w = b / (1 + luma)`, against flicker.
-- **Output.** The history gets the unsharpened result. The shown image gets `TAA_SHARPEN` (0.15) times (result minus 3x3 mean), clamped to plus or minus 0.08.
+- **Neighbourhood.** A 3x3 block of colortex2 gives the mean and sigma. The box is the mean plus or minus a multiple of sigma, limited to the min and max. The history is clipped toward the box center. Entities use a tighter box.
+- **Disocclusion.** The history alpha stores `log2(1 + distance) / 13`. The shader rejects the history when the stored value at the nearest texel differs from the expected value too much, or when the stored value is 0.
+- **Hand and entities.** The hand (flag 2, only where depth is below 1) has no history. Entities use a higher minimum blend.
+- **Blend.** `TAA_BLEND` rises with the screen space velocity. The luma weight is `w = b / (1 + luma)`, against flicker.
+- **Output.** The history gets the unsharpened result. The shown image gets `TAA_SHARPEN` times (result minus 3x3 mean), with a clamp.
 
 **Off path.** When `TAA_ENABLED` is off, the jitter, the history, the flag passthrough and the display copy are gone. `AA_FXAA` works only when TAA is off. It runs `fxaa_lite`, an edge-only 3x3 blur on the display image.
 
 ## Jitter wiring
 
-- **Gbuffers.** `gbuffers_opaque.glsl`, `gbuffers_translucent.glsl`, `gbuffers_overlay.glsl` and `gbuffers_weather.glsl` include `/include/post/taa.glsl`. They add `gl_Position.xy += taa_jitter_ndc() * gl_Position.w;`. The opaque and translucent programs do this under `#if !(GBUF_FLAGS & 2)`, the overlay program skips hand draws, and the weather program always adds it. The translucent program sets `GBUF_FLAGS` to 0 by default. `world*/gbuffers_hand_water.vsh` defines `GBUF_FLAGS 2`. For this reason, both hand programs have no jitter. When `TAA_ENABLED` is off, the added term is exactly zero. The sky and shadow programs have no jitter.
+- **Gbuffers.** `gbuffers_opaque.glsl`, `gbuffers_translucent.glsl`, `gbuffers_overlay.glsl` and `gbuffers_weather.glsl` include `/include/post/taa.glsl`. They add `gl_Position.xy += taa_jitter_ndc() * gl_Position.w;`. The opaque and translucent programs do this under `#if !(GBUF_FLAGS & 2)`, the overlay program skips the glint on the hand, and the weather program always adds it. The translucent program sets `GBUF_FLAGS` to 0 by default. `world*/gbuffers_hand_water.vsh` defines `GBUF_FLAGS 2`. For this reason, both hand programs have no jitter. When `TAA_ENABLED` is off, the added term is exactly zero. The sky and shadow programs have no jitter.
 - **Deferred.** `deferred_lighting.glsl` rebuilds its positions from `taa_unjitter_uv`. Any later screen pass that rebuilds positions from depth must do the same.
 - **Voxy.** `voxy.json` has no `taaOffset`, so LOD pixels have no jitter. The resolve still works, because it reprojects from the shared depth. `taa.glsl` compiles its jitter functions only outside `LOD_PATH`. No Voxy program includes it.
 - **Uniforms.** `post_uniforms.glsl` declares its uniforms only under `STAGE_FRAGMENT` and `PASS_SCREEN`. No other file declares these names.
-- **Temporal noise.** When `TAA_ENABLED` is off, `deferred_lighting.glsl`, `gbuffers_opaque.glsl` and `gbuffers_translucent.glsl` define `frameCounter` as 0 before they include `lighting/surface.glsl`. The shadow filter rotation then does not animate. The define comes after the `taa.glsl` include, so that include keeps the real uniform.
+- **Temporal noise.** When `TAA_ENABLED` is off, `deferred_lighting.glsl` and the gbuffer programs define `frameCounter` as 0 before they include `lighting/surface.glsl`. The shadow filter rotation then does not animate. The define comes after the `taa.glsl` include, so that include keeps the real uniform.
 
 ## Options
 
-| Option | Default | Values | Notes |
-|---|---|---|---|
-| EDGE_SMOOTHING | 0 | 0, 1, 2 | 1 sets `AA_FXAA`, 2 sets `TAA_ENABLED` |
-| EXPOSURE_MODE | 0 | 0, 1 | 0 fixed plus floor, 1 adaptive |
-| GRADE_VIBRANCE | 1.1 | 1.0 to 1.2 | |
-| GRADE_EXPOSURE, GRADE_SATURATION, GRADE_SRGB | | | see `settings.glsl` |
-
-`EXPOSURE_NIGHT_GAIN` and `EXPOSURE_FLOOR` are constants in `include/post/exposure.glsl`, not options. `TAA_BLEND` (0.15), `TAA_SHARPEN` (0.15), `EXPOSURE_ADAPT_TIME` (0.8 s), `GRADE_TOE` (0.35), `GRADE_DESAT` (0.6) and `GRADE_COMPRESS` (0.6) are constants in `settings.glsl`, not options.
+`EDGE_SMOOTHING` (it derives `AA_FXAA` and `TAA_ENABLED` in `settings.glsl`), `EXPOSURE_MODE` and the `GRADE_*` options are in [tools/options.mjs](../tools/options.mjs). The values that are not options (`TAA_*`, `GRADE_TOE`, `GRADE_DESAT`, `GRADE_COMPRESS`, `EXPOSURE_ADAPT_TIME`) are fixed defines in `shaders/settings.glsl`. The `EXPOSURE_*` constants are in `include/post/exposure.glsl`.
 
 ## Assumptions
 
