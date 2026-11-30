@@ -6,8 +6,8 @@ A shader pack for Minecraft Java Edition with Iris: volumetric clouds, animated 
 
 | | |
 |---|---|
-| ![A bay at sunset](docs/images/bay-sunset.jpg) | ![A cherry grove at noon](docs/images/cherry-grove.jpg) |
-| ![A thunderstorm at dusk](docs/images/thunderstorm.jpg) | ![Under water, looking up](docs/images/underwater.jpg) |
+| ![Sunrise over frozen water](docs/images/snow-sunrise.jpg) | ![A swamp under a clear sky](docs/images/swamp.jpg) |
+| ![Lava in the Nether basalt deltas](docs/images/basalt-deltas.jpg) | ![The End highlands](docs/images/end-highlands.jpg) |
 
 ## Install
 
