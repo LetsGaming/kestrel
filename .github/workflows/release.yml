@@ -38,18 +38,18 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="dev-${GITHUB_SHA::7}"; fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           node tools/pack_release.mjs --version "$VERSION"
-          node tools/check_pack_files.mjs --zip "dist/kestrel-$VERSION.zip"
+          node tools/check_pack_files.mjs --zip "dist/solane-$VERSION.zip"
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             node tools/release_notes.mjs --version "$VERSION" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md" > notes.md
           fi
 
       - uses: actions/upload-artifact@v7
         with:
-          name: kestrel-${{ env.VERSION }}
-          path: dist/kestrel-${{ env.VERSION }}.zip
+          name: solane-${{ env.VERSION }}
+          path: dist/solane-${{ env.VERSION }}.zip
 
       - name: Publish the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "dist/kestrel-$VERSION.zip" --title "KESTREL $VERSION" --notes-file notes.md
+        run: gh release create "$GITHUB_REF_NAME" "dist/solane-$VERSION.zip" --title "Solane $VERSION" --notes-file notes.md

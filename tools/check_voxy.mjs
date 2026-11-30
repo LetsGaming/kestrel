@@ -41,7 +41,7 @@ export function voxyHeader(dim, { shaders = path.join(ROOT, 'shaders'), opaqueIn
 }
 
 export function checkVoxy({ bin, variants = VARIANTS, dims = DIMS, verbose = false } = {}) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel_voxy_'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'solane_voxy_'));
   const results = [];
   try {
     for (const variant of variants) {

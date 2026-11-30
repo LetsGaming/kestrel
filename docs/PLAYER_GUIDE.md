@@ -1,4 +1,4 @@
-# KESTREL player guide
+# Solane player guide
 
 This guide is for all players. You do not need to know how shaders work. To open the shader menu in game, go to Options, Video Settings, Shader Packs, Shader Pack Settings. Hover over an option to read what it does. The last words of each tip show how much the option slows the game: none, low, medium or high.
 
@@ -148,7 +148,7 @@ All of these options are on the Underwater page. They change nothing above water
 ## Troubleshooting
 
 **The shader fails to load, or the screen is black or pink.**
-1. Open `.minecraft/logs/latest.log`. Search for `KESTREL`, `error` or `compile`. The first error line names the program.
+1. Open `.minecraft/logs/latest.log`. Search for `Solane`, `error` or `compile`. The first error line names the program.
 2. Pick the Balanced preset again. You can also hold Shift and click **Reset** at the bottom of the shader settings screen.
 3. Close the game. Delete the option file of the pack in `.minecraft/shaderpacks/`. It is a `.txt` file with the name of the pack. Start the game again.
 4. Turn **Pack Bumps and Shine** off. Set **Cloud Quality** to Flat. Check if the error goes away. Report which option fixed it.

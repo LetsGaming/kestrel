@@ -1,4 +1,4 @@
-# Iris and Voxy interface facts used by KESTREL
+# Iris and Voxy interface facts used by Solane
 
 This file lists the Iris and Voxy API facts that the pack follows: names, fields and required entry points.
 
@@ -24,7 +24,7 @@ This file lists the Iris and Voxy API facts that the pack follows: names, fields
   - `opaqueDrawBuffers`: the colortex indices that the opaque program writes.
   - `translucentDrawBuffers`: the same for the translucent program.
   - `blending`: a map from draw buffer index to a blend string. The index -1 means the default. A blend string is `"off"` or, for example, `"ONE ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA"`.
-  - `taaOffset`: the body of a GLSL expression that returns the jitter. KESTREL does not set it.
+  - `taaOffset`: the body of a GLSL expression that returns the jitter. Solane does not set it.
   - `useViewportDims`
   - `renderScale`
   - `uniforms`: the Iris uniform names that the Voxy programs may read. The list of this pack is in `shaders/program/voxy.json`.

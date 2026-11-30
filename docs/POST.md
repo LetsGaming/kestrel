@@ -1,4 +1,4 @@
-# KESTREL post pipeline: exposure, TAA, tonemap and grade
+# Solane post pipeline: exposure, TAA, tonemap and grade
 
 This file describes the passes after lighting: adaptive exposure, the film grade, temporal anti-aliasing (TAA) and the final encode.
 

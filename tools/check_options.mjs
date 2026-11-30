@@ -340,7 +340,7 @@ export function loadInputs(dir, ledgerPath) {
 }
 
 function selfTest() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel_opts_'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'solane_opts_'));
   try {
     fs.mkdirSync(path.join(dir, 'lang'));
     fs.writeFileSync(path.join(dir, 'settings.glsl'), [

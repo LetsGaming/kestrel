@@ -1,4 +1,4 @@
-# KESTREL block light shadow volume
+# Solane block light shadow volume
 
 This file describes the optional volume that gives block light a direction and a shadow factor. Interiors then show light pools at lamps and darker corners. The in-game tooltip calls it an unfinished test feature.
 

@@ -1,4 +1,4 @@
-# KESTREL options map
+# Solane options map
 
 This file lists the menu pages of the pack and the contents of each page. Open the shader settings in game and follow the list. Each tip in game ends with the cost: none, low, medium or high.
 

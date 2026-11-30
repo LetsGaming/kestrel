@@ -1,4 +1,4 @@
-# KESTREL shadows
+# Solane shadows
 
 This file describes the shadow map passes, the receiver function, the distance fade and the far terrain shading.
 

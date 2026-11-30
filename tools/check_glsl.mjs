@@ -162,7 +162,7 @@ async function main() {
   const ver = spawnSync(bin, ['--version'], { encoding: 'utf8' }).stdout.split(/\r?\n/)[0];
   console.log(`glslang: ${bin} (${ver})`);
   const ignores = loadIgnores();
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel_glsl_'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'solane_glsl_'));
   const jobs = [];
   const setupErrors = [];
   for (const variant of o.variants) {

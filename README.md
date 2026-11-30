@@ -1,8 +1,8 @@
-# KESTREL
+# Solane
 
 A shader pack for Minecraft Java Edition with Iris: volumetric clouds, animated water, soft shadows and colored block light.
 
-![KESTREL: sunset over open sea](docs/images/sea-sunset.jpg)
+![Solane: sunset over open sea](docs/images/sea-sunset.jpg)
 
 | | |
 |---|---|
@@ -12,9 +12,9 @@ A shader pack for Minecraft Java Edition with Iris: volumetric clouds, animated 
 ## Install
 
 1. Install [Iris](https://irisshaders.dev/) and Sodium.
-2. Download the zip from [Releases](https://github.com/LetsGaming/kestrel/releases).
+2. Download the zip from [Releases](https://github.com/LetsGaming/solane/releases).
 3. Put the zip in `.minecraft/shaderpacks/`. Do not unzip it.
-4. Select KESTREL under **Options > Video Settings > Shader Packs**.
+4. Select Solane under **Options > Video Settings > Shader Packs**.
 
 Balanced is the default preset. Pick Fast or Low-end PC if the game runs slowly.
 
@@ -30,4 +30,4 @@ Balanced is the default preset. Pick Fast or Low-end PC if the game runs slowly.
 
 ## License
 
-Made by LetsGaming. You may use, change and share KESTREL under the terms of the [LICENSE](LICENSE). Official page: https://github.com/LetsGaming/kestrel
+Made by LetsGaming. You may use, change and share Solane under the terms of the [LICENSE](LICENSE). Official page: https://github.com/LetsGaming/solane

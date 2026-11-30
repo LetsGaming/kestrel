@@ -5,7 +5,7 @@
 ## 1.0.0 - 2026-11-30
 
 ### Highlights
-- First release of KESTREL, a shader pack for Minecraft Java Edition with Iris.
+- First release of Solane, a shader pack for Minecraft Java Edition with Iris.
 - Volumetric clouds that change over time and shade the ground, a sky with sunsets, moon phases and stars, and rain, snow, puddles and drifting sand.
 - Animated water with reflections, shore foam, and a view up through the surface from under water.
 - Soft shadows, colored block light, light shafts, bloom, and own looks for the Nether and the End.
@@ -143,7 +143,7 @@
 - Ambient occlusion: soft contact shading in creases, at block edges, under trees and leaves and in far terrain valleys, with a quality setting (off, standard, high) and a strength slider. It fades out smoothly with distance and never touches direct sun light.
 - Entities and block entities now glow where they should (blaze, magma cube, fireballs, glow squid, end crystal, end portal, conduit), the beacon beam and end crystal beam are bright and see-through, enchantment glint pulses and block cracking is drawn again.
 - Optional resource pack materials (labPBR): normal maps, shiny and metal highlights and emissive pixels, on by default at High and Ultra.
-- First playable version of the KESTREL shader: terrain, entities, the hand, water, sky and Voxy distant terrain render in the Overworld, Nether and End with deferred lighting, exponential fog, a film-like tonemap and dithering.
+- First playable version of the Solane shader: terrain, entities, the hand, water, sky and Voxy distant terrain render in the Overworld, Nether and End with deferred lighting, exponential fog, a film-like tonemap and dithering.
 - Shader settings screen with five presets (Low-end PC, Fast, Balanced, Quality, Ultra), a first set of lighting, fog, water and image options, and plain-language tooltips.
 - New Block Light Shadows option (High and Ultra, prototype): interiors get darker between lamps, light pools around lamps with a gradient on walls, and corners get contact darkening.
 - Adaptive exposure that follows the scene slowly, brightens dark nights and caves, and ignores single bright lights, with a fixed exposure mode that lifts dark nights slightly as the alternative.

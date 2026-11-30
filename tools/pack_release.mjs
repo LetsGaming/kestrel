@@ -29,12 +29,12 @@ if (!/^[\w.+-]+$/.test(version)) { console.error('bad version: ' + version); pro
 const src = path.join(root, 'shaders');
 if (!fs.existsSync(path.join(src, 'shaders.properties'))) { console.error('shaders/shaders.properties missing'); process.exit(2); }
 
-const outZip = path.join(root, 'dist', `kestrel-${version}.zip`);
+const outZip = path.join(root, 'dist', `solane-${version}.zip`);
 if (fs.existsSync(outZip) && !force) { console.error(`${outZip} exists, use --force to overwrite`); process.exit(1); }
 fs.mkdirSync(path.dirname(outZip), { recursive: true });
 
 // The zip root holds a shaders/ folder and the license, which has to travel with the pack.
-const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'kestrel_pack_'));
+const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'solane_pack_'));
 try {
   fs.cpSync(src, path.join(stage, 'shaders'), { recursive: true });
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'));

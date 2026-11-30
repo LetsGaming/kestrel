@@ -1,4 +1,4 @@
-# KESTREL architecture
+# Solane architecture
 
 This file describes the file layout, the pass list, the buffers, the shared interfaces and the checks of the pack. It ends with the steps to add an option, a preset, a pass and a block emitter. The rules for these docs come first.
 

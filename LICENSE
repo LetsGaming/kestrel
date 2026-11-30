@@ -1,25 +1,25 @@
-KESTREL License
+Solane License
 
 Copyright (c) 2026 LetsGaming. All rights reserved, except for the permissions below.
 
-You may use, copy, change and share KESTREL, and you may publish a shader pack that is based on it, also for money, either directly (for example a paid pack) or indirectly (for example donations, ads, sponsoring, paid videos or streams), if you follow the conditions below.
+You may use, copy, change and share Solane, and you may publish a shader pack that is based on it, also for money, either directly (for example a paid pack) or indirectly (for example donations, ads, sponsoring, paid videos or streams), if you follow the conditions below.
 
 Conditions
 
-1. Credit. Every distribution of KESTREL, and of every work based on it, shows this credit in plain sight: "Based on KESTREL by LetsGaming", with a link to the official KESTREL page. Plain sight means a place a user sees without searching: the first screen of the project page or readme, and the pack description or the credits entry of the in-game settings screen. A comment in a source file or a line deep inside a document is not enough. Keep this license file with the source.
+1. Credit. Every distribution of Solane, and of every work based on it, shows this credit in plain sight: "Based on Solane by LetsGaming", with a link to the official Solane page. Plain sight means a place a user sees without searching: the first screen of the project page or readme, and the pack description or the credits entry of the in-game settings screen. A comment in a source file or a line deep inside a document is not enough. Keep this license file with the source.
 
-2. Visible changes. A shader pack that is published as its own pack must differ from KESTREL in a way a player can see in the game: for example a clearly different look, or new or clearly changed visual features. Changes that only adjust values do not count, for example the speed of the clouds, a color tweak, other default settings or presets, a new name, or a new package. You may share such changes as settings or presets for KESTREL, but not as a separate pack.
+2. Visible changes. A shader pack that is published as its own pack must differ from Solane in a way a player can see in the game: for example a clearly different look, or new or clearly changed visual features. Changes that only adjust values do not count, for example the speed of the clouds, a color tweak, other default settings or presets, a new name, or a new package. You may share such changes as settings or presets for Solane, but not as a separate pack.
 
-3. Name. A work based on KESTREL must not use the name KESTREL, or a name that is easy to mistake for it, and must not claim to be the official pack or to be approved by the author.
+3. Name. A work based on Solane must not use the name Solane, or a name that is easy to mistake for it, and must not claim to be the official pack or to be approved by the author.
 
-4. Unchanged copies. You may add the unchanged KESTREL download to a modpack or a modpack list, with the credit from condition 1. You may not offer the unchanged download as a separate download on another site. Link to the official page instead.
+4. Unchanged copies. You may add the unchanged Solane download to a modpack or a modpack list, with the credit from condition 1. You may not offer the unchanged download as a separate download on another site. Link to the official page instead.
 
-5. Your own work. New code, textures and other parts that you add to a work based on KESTREL may have any license you choose. The parts that come from KESTREL stay under this license, and condition 1 and 2 apply to the whole work.
+5. Your own work. New code, textures and other parts that you add to a work based on Solane may have any license you choose. The parts that come from Solane stay under this license, and condition 1 and 2 apply to the whole work.
 
 6. Ending of the permission. If you break a condition, your permission ends. It starts again when you fix the problem.
 
-KESTREL runs on Iris, Sodium and Voxy. These keep their own licenses.
+Solane runs on Iris, Sodium and Voxy. These keep their own licenses.
 
-KESTREL is provided as it is, without any warranty. The author is not liable for any damage that comes from its use.
+Solane is provided as it is, without any warranty. The author is not liable for any damage that comes from its use.
 
 For permission outside these terms, or for any question about this license, open an issue on the official repository.

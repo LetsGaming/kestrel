@@ -1,4 +1,4 @@
-# KESTREL colored block light
+# Solane colored block light
 
 This file describes the voxel light field that tints block light. It covers the compute passes, the light table and the options.
 

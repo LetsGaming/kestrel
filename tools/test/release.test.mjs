@@ -39,7 +39,7 @@ test('a version without a section or without highlights fails', () => {
 });
 
 test('the release zip holds the license next to the shaders', () => {
-  const zip = path.join(root, 'dist', 'kestrel-0.0.0-test.zip');
+  const zip = path.join(root, 'dist', 'solane-0.0.0-test.zip');
   try {
     assert.equal(node(['tools/pack_release.mjs', '--version', '0.0.0-test', '--force']).status, 0);
     const checked = node(['tools/check_pack_files.mjs', '--zip', zip]);
