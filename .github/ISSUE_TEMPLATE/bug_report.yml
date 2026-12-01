@@ -1,0 +1,75 @@
+name: Bug report
+description: Something looks wrong, flickers, does not load, or an option does nothing.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the [troubleshooting steps](https://github.com/LetsGaming/solane/blob/main/docs/PLAYER_GUIDE.md#troubleshooting) first. One problem per report, please.
+  - type: textarea
+    id: what
+    attributes:
+      label: What goes wrong
+      description: Say what you see and what you expected. A screenshot or a short video helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: Where in the world, which time of day, which weather, what you did. The more exact, the faster it is fixed.
+      placeholder: "Stand at the shore, look at the water at sunset. The sun glint flickers."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Solane version
+      description: The number in the name of the zip file, for example 1.0.0.
+    validations:
+      required: true
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Preset
+      options:
+        - Low-end PC
+        - Fast
+        - Balanced
+        - Quality
+        - Ultra
+        - Changed single options
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Minecraft, Iris and Sodium versions
+      placeholder: "Minecraft 26.3, Iris 1.11.7, Sodium 0.8.0"
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and driver version
+      placeholder: "AMD RX 9060 XT, 26.5.1"
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods and resource packs
+      description: Name Voxy, Distant Horizons, Litematica, any resource pack, and any other mod that changes the picture.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: For a load error, a black screen or a pink screen, paste the first error line of `.minecraft/logs/latest.log`. For a long log, attach the file.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checked
+      options:
+        - label: The problem remains with the Balanced preset and no other shader options changed.
+        - label: I searched the open and closed issues.

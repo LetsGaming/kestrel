@@ -1,0 +1,55 @@
+name: Compatibility report
+description: Tell us that the pack works, or does not work, on your graphics card or setup.
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The pack was tested on one graphics card only (AMD RX 9060 XT). A short report from any other card helps, also when all is fine.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works, no problems
+        - Works, with small problems
+        - Loads, but looks wrong
+        - Does not load
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and driver version
+      placeholder: "NVIDIA RTX 4070, 560.94"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, and a laptop with two graphics chips if it applies.
+      placeholder: "Windows 11"
+  - type: input
+    id: game
+    attributes:
+      label: Solane, Minecraft, Iris and Sodium versions
+      placeholder: "Solane 1.0.0, Minecraft 26.3, Iris 1.11.7, Sodium 0.8.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Best preset that runs well
+      options:
+        - Low-end PC
+        - Fast
+        - Balanced
+        - Quality
+        - Ultra
+        - Not tested
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Frame rate you see, what looks wrong, and for a load error the first error line of `.minecraft/logs/latest.log`.

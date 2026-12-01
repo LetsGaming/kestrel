@@ -1,0 +1,67 @@
+name: Feature request
+description: Suggest a new effect, an option, or a change of a look.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every effect costs frame time and menu space. A good request says what you want to see and why. One idea per request.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+      description: Describe the result you want to see in the game, not how to code it.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What is missing or wrong today? Which scene shows it?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Clouds
+        - Sky, sun, moon and stars
+        - Water and under water
+        - Weather
+        - Shadows
+        - Block light and colored light
+        - Terrain, plants and materials
+        - Nether
+        - End
+        - Far terrain (Voxy)
+        - Menu and options
+        - Performance
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: cost
+    attributes:
+      label: Frame time
+      description: How much would you give for it?
+      options:
+        - It must cost nothing
+        - A small cost is fine
+        - Fine as an option that is off by default
+        - Not important
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Pictures
+      description: Your own screenshots of the scene, or photos of the real effect. Do not upload other people's shader screenshots.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checked
+      options:
+        - label: I read the player guide and the changelog. The feature is not already there.
+        - label: I searched the open and closed issues.

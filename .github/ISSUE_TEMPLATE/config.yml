@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting in the player guide
+    url: https://github.com/LetsGaming/solane/blob/main/docs/PLAYER_GUIDE.md#troubleshooting
+    about: Black or pink screen, slow game, an option that does nothing. Check this first.
+  - name: Performance numbers
+    url: https://github.com/LetsGaming/solane/blob/main/docs/PERFORMANCE.md
+    about: Frame times of the five presets, and how they were measured.
