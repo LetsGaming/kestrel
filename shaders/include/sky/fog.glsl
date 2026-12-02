@@ -26,9 +26,12 @@ float fog_airmass(float y0, float dy, float d, float start_y, float h) {
   if (dy < 0.0) {
     dfloor = a > 0.0 ? min(d, a * h / -dy) : 0.0;
   }
-  float x = k * dfloor;
-  float ex = abs(x) < 0.001 ? dfloor : (1.0 - exp(-x)) / k;
-  return exp(-a) * ex + (d - dfloor);
+  // A camera below start_y that looks up first crosses the part where the density is 1, then the falloff starts.
+  float dbelow = (dy > 0.0 && y0 < start_y) ? min(d, (start_y - y0) / dy) : 0.0;
+  float de = dfloor - dbelow;
+  float x = k * de;
+  float ex = abs(x) < 0.001 ? de : (1.0 - exp(-x)) / k;
+  return exp(-a) * ex + (d - dfloor) + dbelow;
 }
 
 float fog_hg(float c, float g) {

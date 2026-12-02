@@ -111,3 +111,42 @@ test('#12 the option that could not lift the clouds above the player is gone', (
     assert.doesNotMatch(read(file), /CLOUDS_LIFT_TALL/, file);
   }
 });
+
+// A bilinear fetch in one dimension at texel space coordinate x (texel n has its center at n + 0.5), with clamp to edge.
+const bilinear = (t, x) => {
+  const p = x - 0.5, n = Math.floor(p), f = p - n;
+  const at = i => t[Math.min(Math.max(i, 0), t.length - 1)];
+  return at(n) * (1 - f) + at(n + 1) * f;
+};
+
+// JavaScript twin of fog_airmass: the integral of a density that is 1 below startY and falls off exponentially above it.
+const airmass = (y0, dy, d, startY, h) => {
+  const a = Math.max(y0 - startY, 0) / h, k = dy / h;
+  let dfloor = d;
+  if (dy < 0) dfloor = a > 0 ? Math.min(d, (a * h) / -dy) : 0;
+  const dbelow = dy > 0 && y0 < startY ? Math.min(d, (startY - y0) / dy) : 0;
+  const de = dfloor - dbelow;
+  const x = k * de;
+  const ex = Math.abs(x) < 0.001 ? de : (1 - Math.exp(-x)) / k;
+  return Math.exp(-a) * ex + (d - dfloor) + dbelow;
+};
+const airmassByStepping = (y0, dy, d, startY, h, n = 200000) => {
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 0.5) / n) * d, y = y0 + dy * t;
+    sum += (y < startY ? 1 : Math.exp(-(y - startY) / h)) * (d / n);
+  }
+  return sum;
+};
+
+test('#23 the haze air mass counts the part of the ray below the start height for a camera below it looking up', () => {
+  for (const [y0, dy, d] of [[30, 0.3, 400], [10, 0.1, 600], [62, 0.2, 300], [100, -0.2, 700], [100, 0.4, 500], [40, -0.5, 200], [40, 0.02, 3000]]) {
+    for (const h of [150, 40]) {
+      const exact = airmassByStepping(y0, dy, d, 62, h), formula = airmass(y0, dy, d, 62, h);
+      assert.ok(Math.abs(exact - formula) < 1e-3 * Math.max(exact, 1), `y0 ${y0} dy ${dy} d ${d} h ${h}: ${formula} against ${exact}`);
+    }
+  }
+  const fog = read('include/sky/fog.glsl');
+  assert.match(fog, /float dbelow = \(dy > 0\.0 && y0 < start_y\) \? min\(d, \(start_y - y0\) \/ dy\) : 0\.0;/);
+  assert.match(fog, /return exp\(-a\) \* ex \+ \(d - dfloor\) \+ dbelow;/);
+});
