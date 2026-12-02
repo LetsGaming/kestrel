@@ -244,6 +244,11 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   float hit_t = 0.0;
   float tt = t_start + jit * mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, CLOUD_STEP_FAR, t_start));
   float pixel_angle = CLOUD_PIXEL_ANGLE * (CLOUD_REF_HEIGHT / viewHeight) * (CLOUD_REF_PROJ / gbufferProjection[1][1]);
+#if CLOUD_DEV_UNDERWATER > 0
+  // Under water the clouds are only seen through the surface: longer steps, and the light is measured half as often.
+  float uw_step = isEyeInWater == 1 ? 1.5 : 1.0;
+  int light_every = isEyeInWater == 1 ? 2 * CLOUD_LIGHT_EVERY : CLOUD_LIGHT_EVERY;
+#endif
   for (int i = 0; i < CLOUD_FINE_STEPS; i++) {
     if (tt >= t1) {
       break;
@@ -251,6 +256,9 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     float ds = mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, CLOUD_STEP_FAR, tt));
 #if CLOUD_QUALITY < 3
     ds *= 1.0 + CLOUD_STEP_JITTER * (fract(jit + 0.7548776662 * float(i + 1)) - 0.5);
+#endif
+#if CLOUD_DEV_UNDERWATER > 0
+    ds *= uw_step;
 #endif
     vec3 p = org + dir * tt;
     float fp = max(tt * pixel_angle, 0.35 * ds);
@@ -277,7 +285,11 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     float tr = exp(-ext);
 
     if (ext > 0.01) {
+#if CLOUD_DEV_UNDERWATER > 0
+      if (n_lit % light_every == 0) {
+#else
       if (n_lit % CLOUD_LIGHT_EVERY == 0) {
+#endif
         if (sun_vis > 0.01) {
           od_light = 0.0;
           float s_prev = 0.0;

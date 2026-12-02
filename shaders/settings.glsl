@@ -146,6 +146,8 @@
 #define SKYMAP_DEV_BACK 0
 // 1: with no water on screen the sky map only gets a slow refresh.
 #define SKYMAP_DEV_IDLE 0
+// 1: a cheaper cloud march while the eye is under water.
+#define CLOUD_DEV_UNDERWATER 0
 
 // Derived switches. Defines inside a conditional are not options. Shaders read TAA_ENABLED, AA_FXAA and CLOUD_DENOISE.
 #if EDGE_SMOOTHING == 2
