@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Leads no longer glow in the dark with Litematica Support on, and lines now take the haze.
 - With Water Detail Simple, loaded water and far water now look the same, without a step between them.
 - Open water no longer shows a ring where the shadow of the loaded chunks switched off early.
 - With reflections off, the clouds mirrored in the water no longer end in a line where far terrain begins.

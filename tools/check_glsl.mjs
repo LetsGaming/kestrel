@@ -29,6 +29,7 @@ const PRELUDE = [
   '#define MC_GLSL_VERSION 330',
   '#define MC_RENDER_STAGE_HAND_SOLID 1',
   '#define MC_RENDER_STAGE_HAND_TRANSLUCENT 2',
+  '#define MC_RENDER_STAGE_ENTITIES 3',
 ].join('\n');
 
 export function findBinary() {

@@ -30,7 +30,7 @@
 #endif
 #include "/include/compat/labpbr.glsl"
 
-#if defined(GBUF_LABPBR) || defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY) || defined(GBUF_DRIFT)
+#if defined(GBUF_LABPBR) || defined(GBUF_HAND_LIT) || defined(GBUF_ENTITY) || defined(GBUF_DRIFT) || (defined(GBUF_BASIC) && LITEMATICA_FIX)
 #define GBUF_NEED_REL 1
 #endif
 
@@ -122,7 +122,11 @@ flat in float v_emit_id;
 
 #if defined(GBUF_BASIC) && LITEMATICA_FIX
 #include "/include/color.glsl"
+#include "/include/lighting/surface.glsl"
+#include "/include/sky/fog.glsl"
+uniform int renderStage;
 // Overlay boxes and lines (Litematica, malilib, block outline) are drawn as forward, unlit colour with the vertex alpha.
+// Leads come through the same program in the entity stage: they are world geometry and take the light.
 // Alpha is doubled and clamped because the vertex alpha of vanilla style overlays is low for the HDR scene.
 layout(location = 0) out vec4 out_c3;
 
@@ -131,7 +135,12 @@ void main() {
   if (a < 0.004) {
     discard;
   }
-  out_c3 = vec4(hdr_safe(srgb_to_linear(v_color.rgb) * a), a);
+  vec3 col = srgb_to_linear(v_color.rgb);
+  if (renderStage == MC_RENDER_STAGE_ENTITIES) {
+    col = light_surface(col, vec3(0.0, 1.0, 0.0), v_lm, 1.0, GB_FLAG_NO_SHADOW, v_rel);
+  }
+  col = fog_apply(col, v_rel, v_rel / max(length(v_rel), 0.0001));
+  out_c3 = vec4(hdr_safe(col * a), a);
 }
 #else
 #ifdef GBUF_DRIFT
