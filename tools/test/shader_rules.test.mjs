@@ -282,3 +282,15 @@ test('#23 with TAA the picture is dithered after the history, at the 8 bit outpu
   const finalPass = read('program/final.glsl');
   assert.match(finalPass, /#if TAA_ENABLED\n(?:  \/\/.*\n)*  shown \+= dither_tpdf\(px, frameCounter\) \/ 255\.0;\n#endif\n  out_screen/);
 });
+
+test('#23 the ember field is the same on both sides of its wrap', () => {
+  const nether = read('include/post/nether.glsl');
+  const period = Number(nether.match(/#define EMBER_PERIOD (\d+)\.0/)[1]);
+  const sizes = [...nether.matchAll(/ember_layer\(ro, dir, scene_dist, ([\d.]+),/g)].map(m => Number(m[1]));
+  assert.equal(sizes.length, 2);
+  for (const size of sizes) assert.ok(Number.isInteger(period / size), `${size} block cubes`);
+  assert.equal(30000 % period, 0, 'the camera position shift of Iris');
+  assert.match(nether, /vec3 ro = mod\(cameraPosition, EMBER_PERIOD\);/);
+  assert.match(nether, /vec3 key = mod\(cell \+ 0\.5, cells\);/);
+  assert.doesNotMatch(nether, /ember_hash\(cell,/);
+});

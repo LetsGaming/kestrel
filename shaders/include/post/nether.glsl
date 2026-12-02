@@ -129,6 +129,10 @@ vec3 nethervol_apply(vec3 scene, ivec2 px) {
 
 #ifdef NETHER_EMBERS_ACTIVE
 
+// The ember field repeats every EMBER_PERIOD blocks, so the camera position stays small. The period is a whole number of
+// cubes of both layers and divides the 30000 block steps by which Iris shifts cameraPosition.
+#define EMBER_PERIOD 2000.0
+
 float ember_hash(vec3 c, float salt) {
   return fract(sin(dot(c, vec3(127.1, 311.7, 74.7)) + salt * 74.7) * 43758.5453);
 }
@@ -145,12 +149,15 @@ vec3 ember_layer(vec3 ro, vec3 rd, float scene_dist, float cell_size, int steps,
   vec3 t_max = ((cell + max(stp, vec3(0.0))) * cell_size - ro) * inv;
   vec3 t_delta = abs(cell_size * inv);
   vec3 acc = vec3(0.0);
+  float cells = EMBER_PERIOD / cell_size;
   for (int i = 0; i < steps; i++) {
-    if (ember_hash(cell, salt) < density) {
-      float h1 = ember_hash(cell, salt + 1.0);
-      float h2 = ember_hash(cell, salt + 2.0);
-      float h3 = ember_hash(cell, salt + 3.0);
-      float h4 = ember_hash(cell, salt + 4.0);
+    // The half keeps mod off the multiples of cells, where a rounded division would give cells instead of 0.
+    vec3 key = mod(cell + 0.5, cells);
+    if (ember_hash(key, salt) < density) {
+      float h1 = ember_hash(key, salt + 1.0);
+      float h2 = ember_hash(key, salt + 2.0);
+      float h3 = ember_hash(key, salt + 3.0);
+      float h4 = ember_hash(key, salt + 4.0);
       float age = fract(tm / life + h4);
       vec2 sway = 0.18 * cell_size * vec2(sin(tm * wrap_rate(1.1) + h1 * 6.2831853), sin(tm * wrap_rate(0.8) + h2 * 6.2831853));
       vec3 c = (cell + vec3(0.25 + 0.5 * h1, 0.1 + 0.75 * age, 0.25 + 0.5 * h3)) * cell_size;
@@ -182,7 +189,7 @@ vec3 ember_layer(vec3 ro, vec3 rd, float scene_dist, float cell_size, int steps,
 
 vec3 nether_embers(vec3 dir, float scene_dist) {
   float tm = frameTimeCounter;
-  vec3 ro = mod(cameraPosition, 2048.0);
+  vec3 ro = mod(cameraPosition, EMBER_PERIOD);
   float pix_ang = 2.0 / (gbufferProjection[1][1] * viewHeight);
   return ember_layer(ro, dir, scene_dist, 4.0, 8, 0.45, 0.05, 6.0, 0.0, tm, pix_ang)
        + ember_layer(ro, dir, scene_dist, 10.0, 6, 0.50, 0.12, 8.0, 11.0, tm, pix_ang);

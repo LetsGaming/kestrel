@@ -16,6 +16,7 @@
 - The world border is visible again.
 - Wide bloom sits on its light source at view sizes that are not a multiple of 32, such as 1920x1080.
 - Smooth Edges: Smooth no longer shows color bands in smooth gradients.
+- Nether embers no longer change when you cross certain block coordinates.
 
 ## 1.1.0 - 2026-12-02
 
