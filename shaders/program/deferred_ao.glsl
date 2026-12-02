@@ -17,7 +17,13 @@
 
 layout(location = 0) out vec4 out_ao;
 
-#if AO_QUALITY > 0
+// The only reader of this buffer weights the result by the sky light, which the Nether and the End do not have, so only the
+// Overworld runs the trace.
+#if AO_QUALITY > 0 && DIMENSION == 0
+#define AO_ACTIVE 1
+#endif
+
+#ifdef AO_ACTIVE
 
 #define AO_HALF_PI 1.5707963
 #define AO_TAPS_PER_SIDE (AO_QUALITY + 2)
@@ -94,7 +100,7 @@ float ao_trace(ivec2 px, vec3 vp, vec3 vn, float rot, float jit) {
 void main() {
   float vis = 1.0;
   float z = AO_SKY_Z;
-#if AO_QUALITY > 0
+#ifdef AO_ACTIVE
   vec2 res = vec2(viewWidth, viewHeight);
   ivec2 hp = ivec2(gl_FragCoord.xy);
   ivec2 px = min(hp * 2, ivec2(res) - 1);

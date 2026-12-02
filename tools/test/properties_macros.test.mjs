@@ -225,8 +225,9 @@ const PAIRS = [
     check: (p, m, d) => gate(p, m, d, 'deferred4', isOn(m, 'SKYMAP_ACTIVE'), ['colortex12']) },
   { title: 'deferred4 <-> SSR_ACTIVE (same gate as the sky map)', dims: [0], files: [...WATER, '/include/ssr.glsl'],
     check: (p, m, d) => gate(p, m, d, 'deferred4', isOn(m, 'SSR_ACTIVE')) },
-  { title: 'deferred (AO) <-> AO_TAPS_PER_SIDE, colortex4 sized', dims: [-1, 0, 1], files: ['/settings.glsl', '/program/deferred_ao.glsl'],
-    check: (p, m, d) => gate(p, m, d, 'deferred', isOn(m, 'AO_TAPS_PER_SIDE'), ['colortex4']) },
+  { title: 'deferred (AO) <-> AO_TAPS_PER_SIDE, colortex4 sized (Overworld only)', dims: [-1, 0, 1], files: ['/settings.glsl', '/program/deferred_ao.glsl'],
+    // Buffer sizes are global, so colortex4 stays sized in the Nether and the End, where the pass is off (nothing writes or reads it there).
+    check: (p, m, d) => gate(p, m, d, 'deferred', isOn(m, 'AO_TAPS_PER_SIDE'), d === 0 ? ['colortex4'] : []) },
   { title: 'deferred3 (Overworld volumetric light) <-> VL_ACTIVE', dims: [0], files: ['/settings.glsl', '/include/post/vl.glsl'],
     check: (p, m, d) => gate(p, m, d, 'deferred3', isOn(m, 'VL_ACTIVE')) },
   { title: 'deferred3 (Nether) <-> NETHERVOL_ACTIVE', dims: [-1], files: ['/settings.glsl', '/include/post/nether.glsl'],

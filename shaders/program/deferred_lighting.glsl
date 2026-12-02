@@ -158,7 +158,7 @@ void main() {
     int flags;
     decode_gbuffer(texelFetch(colortex1, px, 0), texelFetch(colortex2, px, 0), n, lm, albedo, ao, material, flags);
     float ssao = 1.0;
-#if AO_QUALITY > 0
+#if AO_QUALITY > 0 && DIMENSION == 0
     // ao_sky_term weights ssao by smoothstep(0.1, 0.7, sky light), exactly 0 for sky light <= 0.1.
     if (dist < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0 && lm.y > 0.1) {
       vec3 vp = view_pos_from_depth(uv, depth);
