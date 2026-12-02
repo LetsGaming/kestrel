@@ -64,6 +64,14 @@ in vec3 v_haze_add;
 
 layout(location = 0) out vec4 out_c3;
 
+#if RAIN_STYLE == 1
+// Rain and snow come through this one program with no uniform that tells them apart. The vanilla snow texels are white and
+// the vanilla rain texels are blue.
+bool snow_texel(vec4 c) {
+  return c.a > 0.0 && c.b - c.r < 0.15 * c.b;
+}
+#endif
+
 void main() {
 #if RAIN_STYLE == 1
   ivec2 cell = ivec2(floor(v_key));
@@ -71,16 +79,25 @@ void main() {
   float h_wid = hash12(cell + ivec2(-31, 11));
   float h_br = hash12(cell + ivec2(7, -23));
   float h_keep = hash12(cell + ivec2(53, 41));
+  // Snow keeps its flakes as they are. Where only the stretched lookup meets a flake, nothing is drawn.
+  vec4 plain = texture(gtexture, v_uv);
   vec4 tex = texture(gtexture, vec2(v_uv.x, v_uv.y / mix(0.6, 1.4, h_len)));
-  float lo = mix(0.3, 0.12, (mix(0.45, 0.9, h_wid) - 0.45) / 0.45);
-  tex.a *= smoothstep(lo, lo + 0.35, tex.a) * mix(0.7, 1.0, h_br);
+  bool snow = snow_texel(plain);
+  if (snow) {
+    tex = plain;
+  } else if (snow_texel(tex)) {
+    tex.a = 0.0;
+  } else {
+    float lo = mix(0.3, 0.12, (mix(0.45, 0.9, h_wid) - 0.45) / 0.45);
+    tex.a *= smoothstep(lo, lo + 0.35, tex.a) * mix(0.7, 1.0, h_br);
+  }
 #else
   vec4 tex = texture(gtexture, v_uv);
 #endif
   float alpha = tex.a * v_color.a;
   float dist = length(v_rel);
 #if RAIN_STYLE == 1
-  float thin = 0.6 * smoothstep(4.0, 14.0, dist);
+  float thin = snow ? 0.0 : 0.6 * smoothstep(4.0, 14.0, dist);
   alpha *= clamp((h_keep - thin) * 6.0 + 1.0, 0.0, 1.0);
 #endif
   alpha *= smoothstep(0.4, 1.6, dist) * far_fade(dist, 8.0, 15.0);

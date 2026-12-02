@@ -304,3 +304,15 @@ test('#23 the cloud detail fade follows the pixel size and is unchanged at 1440p
   assert.match(march, /float pixel_angle = CLOUD_PIXEL_ANGLE \* \(CLOUD_REF_HEIGHT \/ viewHeight\) \* \(CLOUD_REF_PROJ \/ gbufferProjection\[1\]\[1\]\);/);
   assert.match(march, /float fp = max\(tt \* pixel_angle, 0\.35 \* ds\);/);
 });
+
+test('#23 the rain style leaves snow alone: white texels are snow, the blue vanilla rain texels are not', () => {
+  const snowTexel = ([r, , b, a]) => a > 0 && b - r < 0.15 * b;
+  assert.ok(snowTexel([1, 1, 1, 1]), 'vanilla snow is pure white');
+  // Darkest and lightest opaque texel of the vanilla rain texture, and a transparent texel of both textures.
+  for (const rain of [[47, 80, 166, 14], [96, 129, 204, 255]]) assert.ok(!snowTexel(rain.map(v => v / 255)), String(rain));
+  assert.ok(!snowTexel([0, 0, 0, 0]));
+  const weather = read('program/gbuffers_weather.glsl');
+  assert.match(weather, /return c\.a > 0\.0 && c\.b - c\.r < 0\.15 \* c\.b;/);
+  assert.match(weather, /if \(snow\) \{\n    tex = plain;\n  \} else if \(snow_texel\(tex\)\) \{\n    tex\.a = 0\.0;/);
+  assert.match(weather, /float thin = snow \? 0\.0 : /);
+});
