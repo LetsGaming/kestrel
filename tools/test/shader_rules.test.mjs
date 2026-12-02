@@ -67,3 +67,8 @@ test('#9 the colored light fades to zero at the edge of its window on every axis
   assert.match(read('include/lighting/blocklight.glsl'), /float fade = \(1\.0 - t \* t \* \(3\.0 - 2\.0 \* t\)\) \* lf_box_fade\(p\);/);
   assert.match(read('program/shadowcomp_light.glsl'), /w\.y == 0 \|\| w\.y == LF_SIZE\.y - 1/);
 });
+
+test('#16 the lines program has its blend state set in both states of Litematica Support', () => {
+  const props = read('shaders.properties');
+  assert.match(props, /#if LITEMATICA_FIX\nblend\.gbuffers_basic = ONE ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA\n#else\nblend\.gbuffers_basic = off\n#endif/);
+});
