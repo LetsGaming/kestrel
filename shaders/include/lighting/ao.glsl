@@ -6,7 +6,10 @@
 #define AO_POWER 1.4
 #define AO_RADIUS_NEAR 1.5
 #define AO_RADIUS_GROWTH 0.02
+// Largest radius of the trace in pixels at the reference height, which scales with the screen height so the AO covers the same
+// share of the picture at every resolution. 1440 is the height the values were tuned at.
 #define AO_MAX_PIXELS 96.0
+#define AO_REF_HEIGHT 1440.0
 #define AO_FADE_START 160.0
 #define AO_FADE_END 480.0
 #define AO_SKY_Z 60000.0

@@ -49,7 +49,7 @@ float ao_trace(ivec2 px, vec3 vp, vec3 vn, float rot, float jit) {
   float dist = length(vp);
   vec3 v = -vp / dist;
   float radius = AO_RADIUS_NEAR + dist * AO_RADIUS_GROWTH;
-  float rpix = clamp(radius * gbufferProjection[1][1] * 0.5 * viewHeight / -vp.z, 2.0, AO_MAX_PIXELS);
+  float rpix = clamp(radius * gbufferProjection[1][1] * 0.5 * viewHeight / -vp.z, 2.0, AO_MAX_PIXELS * viewHeight / AO_REF_HEIGHT);
   float bias = 0.02 + dist * 0.0001;
 
   float phi = rot * 3.14159265;

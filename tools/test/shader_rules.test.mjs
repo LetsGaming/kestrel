@@ -77,3 +77,9 @@ test('#23 rain only reduces a color boost and does not undo a choice for less co
   assert.match(read('include/color.glsl'), /float sat = 1\.0 \+ \(GRADE_SATURATION - 1\.0\) \* \(GRADE_SATURATION > 1\.0 \? boost_scale : 1\.0\);/);
 });
 
+test('#22 the AO radius cap follows the screen height and the respawn anchor lights only when charged', () => {
+  assert.match(read('include/lighting/ao.glsl'), /#define AO_REF_HEIGHT 1440\.0/);
+  assert.match(read('program/deferred_ao.glsl'), /AO_MAX_PIXELS \* viewHeight \/ AO_REF_HEIGHT\)/);
+  const anchor = read('block.properties').match(/^block\.28 = (.+)$/m)[1].trim().split(/\s+/);
+  assert.deepEqual(anchor, [1, 2, 3, 4].map(n => `minecraft:respawn_anchor:charges=${n}`));
+});
