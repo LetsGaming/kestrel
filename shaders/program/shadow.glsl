@@ -20,8 +20,10 @@ in vec2 vaUV0;
 #ifdef SHADOW_ALPHA_TEST
 out vec2 v_uv;
 #endif
-#if defined(LF_ACTIVE) || FOLIAGE_WAVING > 0
+#if defined(LF_ACTIVE) || FOLIAGE_WAVING > 0 || defined(SHADOW_WATER_CLIP)
 in vec4 mc_Entity;
+#endif
+#if defined(LF_ACTIVE) || FOLIAGE_WAVING > 0
 in vec3 vaNormal;
 #endif
 #if FOLIAGE_WAVING > 0 || defined(LF_FACE_TEST)
@@ -123,6 +125,13 @@ void main() {
   // The light block entities are in the shadow pass for the voxels only and cast no shadow. Terrain has -1, entities 0
   // and block items 1.
   if (blockEntityId > 1) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }
+#endif
+#ifdef SHADOW_WATER_CLIP
+  // This program draws the translucent terrain. The pack samples shadowtex1 only, which Iris copies before that draw,
+  // so no reader ever sees the depth of water.
+  if (int(mc_Entity.x + 0.5) == BLOCK_ID_WATER) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }
 #endif

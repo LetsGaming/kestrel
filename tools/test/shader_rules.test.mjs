@@ -333,3 +333,15 @@ test('#35 the voxel write of the shadow vertex stage tests the block id before t
   assert.ok(body.indexOf('if (!emitter)') < body.indexOf('at_midBlock.xyz'));
   assert.ok(body.indexOf('if (code != 0u)') < body.indexOf('vec3 center = rel + m;'));
 });
+
+test('#35 water stays out of the shadow map, which no program reads where the translucent draw can change it', () => {
+  const files = fs.readdirSync(shaders, { recursive: true }).filter(f => /\.(glsl|vsh|fsh|csh|gsh|json)$/.test(f));
+  assert.ok(files.length > 100);
+  for (const f of files) {
+    assert.doesNotMatch(read(f), /uniform\s+\w*sampler\w*\s+(shadowtex0|shadowcolor\w*|shadow|watershadow)\b/, f);
+  }
+  assert.match(read('world0/shadow.vsh'), /#define SHADOW_WATER_CLIP/);
+  for (const f of ['world0/shadow_solid.vsh', 'world0/shadow_cutout.vsh']) assert.doesNotMatch(read(f), /SHADOW_WATER_CLIP/, f);
+  assert.match(read('program/shadow.glsl'), /if \(int\(mc_Entity\.x \+ 0\.5\) == BLOCK_ID_WATER\) \{\n    gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\);/);
+  assert.ok(!fs.existsSync(path.join(shaders, 'world0', 'shadow_water.vsh')), 'a shadow_water program would take the translucent terrain');
+});

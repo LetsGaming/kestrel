@@ -24,7 +24,7 @@ Let `D` = `SHADOW_DISTANCE`, `N` = `SHADOW_QUALITY` and `k` = `SHADOW_DISTORT`. 
 - **Texel size in blocks at radius `r`.** `T(r) = (2D/N) * d^2 / k` with `d = r (1 - k) + k`. It sets the bias.
 - **Normal offset.** `rel' = rel + n * T * (0.5 + 1.5 * sin_theta)`.
 - **Slope scaled depth bias in blocks.** `T * (0.5 + kernel * min(tan_theta, 4))`. The shader converts it to map depth with `shadowProjection[2][2]`, so the unknown near and far planes do not matter.
-- **Filter.** A rotated Vogel disk of hardware compare taps on `shadowtex1`. This texture holds opaque casters only, so water and glass cast no shadow. The rotation comes from the blue noise.
+- **Filter.** A rotated Vogel disk of hardware compare taps on `shadowtex1`. This texture holds opaque casters only, so water and glass cast no shadow. The program of the translucent terrain (`shadow`) clips water, which no reader would see. The rotation comes from the blue noise.
 - **Output.** `mix(vis * gate, fallback, fade)`. The gate uses the sky light and stops leaks in caves. The fallback is a function of the sky light, shaded by the far terrain term.
 
 ## Fade
