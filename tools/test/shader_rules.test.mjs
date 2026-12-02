@@ -55,6 +55,17 @@ test('#15 the glint program adds its light to the forward colortex3 of the hand 
   assert.match(props, /^blend\.gbuffers_armor_glint\.colortex3 = ONE ONE ZERO ONE$/m);
 });
 
+test('#5 the range 0 ends the haze and the terrain fade at the render distance', () => {
+  const fog = read('include/sky/fog.glsl');
+  assert.match(fog, /float fog_range\(\) \{\s*return LOD_RANGE_HINT == 0 \? far : float\(LOD_RANGE_HINT\);/);
+  assert.match(fog, /fog_scatter\(fog_range\(\), dir, fog_color_at\(dir\), lin\)/);
+  assert.match(fog, /dist \/ fog_range\(\)/);
+  assert.doesNotMatch(fog, /float\(LOD_RANGE_HINT\)\)/, 'the range is read through fog_range only');
+  assert.match(read('settings.glsl'), /#define LOD_RANGE_HINT 2048 \/\/\[0 512 /);
+  const lang = read('lang/en_us.lang');
+  assert.match(lang, /^value\.LOD_RANGE_HINT\.0=/m);
+});
+
 test('#8 a glass or ice fragment clears the water marker where it covers water', () => {
   const translucent = read('program/gbuffers_translucent.glsl');
   assert.match(translucent, /#ifdef TRANS_SLOPE\n(?:  \/\/.*\n)*  out_slope = vec4\(0\.0, 0\.0, 0\.0, 1\.0\);/);
@@ -94,3 +105,4 @@ test('#23 the drifting snow and sand blend the two time bases at the wrap of fra
   assert.match(drift, /wrap_weight\(k, i\) \* drift_streamers\(xz, wrap_time\(t, i\), footprint, shaded\)/);
   assert.match(drift, /drift_streamers_wrapped\(texel, frameTimeCounter, footprint, snow\)/);
 });
+

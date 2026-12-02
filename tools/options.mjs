@@ -32,7 +32,7 @@ export const GROUPS = [
     { name: 'HAZE_START', def: '64', values: '0 32 48 56 64 80 96 128 256', hidden: true,
       profiles: { LOW: '48', LEAN: '56', HIGH: '80', ULTRA: '96' } },
     { name: 'HORIZON_FOG', def: '0.75', values: '0.0 0.25 0.5 0.75 1.0 1.5 2.0', slider: true },
-    { name: 'LOD_RANGE_HINT', def: '2048', values: '512 1024 1536 2048 3072 4096' },
+    { name: 'LOD_RANGE_HINT', def: '2048', values: '0 512 1024 1536 2048 3072 4096' },
     { name: 'CLOUDS_HEIGHT', def: '0', values: '0 96 112 128 144 160 176 192 208 224 240 256 288 320 352 384 416 448 480 512', slider: true, partialLabels: true },
     { name: 'CLOUDS_LIFT_TALL', def: '0', values: '0 1', hidden: true },
     { name: 'CLOUD_SHADOWS', def: '1', values: '0 1 2',

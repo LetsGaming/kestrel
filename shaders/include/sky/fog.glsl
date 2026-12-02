@@ -56,7 +56,12 @@ vec3 fog_scatter(float dist, vec3 dir, vec3 fc, out vec3 lin) {
   return t;
 }
 
-// Sky pixels take the same haze over a fixed path of LOD_RANGE_HINT, so the lowest degrees of sky brighten toward
+// Where the terrain ends: the range of the far terrain mod, or with LOD_RANGE_HINT 0 (no far terrain mod) the render distance.
+float fog_range() {
+  return LOD_RANGE_HINT == 0 ? far : float(LOD_RANGE_HINT);
+}
+
+// Sky pixels take the same haze over a fixed path of fog_range, so the lowest degrees of sky brighten toward
 // the color the far terrain fades into. HORIZON_FOG 0 leaves the sky untouched.
 vec3 fog_sky_air(vec3 sky, vec3 dir) {
   float w = saturate(HORIZON_FOG / 0.75);
@@ -64,7 +69,7 @@ vec3 fog_sky_air(vec3 sky, vec3 dir) {
     return sky;
   }
   vec3 lin;
-  vec3 t = fog_scatter(float(LOD_RANGE_HINT), dir, fog_color_at(dir), lin);
+  vec3 t = fog_scatter(fog_range(), dir, fog_color_at(dir), lin);
   return mix(sky, sky * t + lin, w);
 }
 
@@ -108,7 +113,7 @@ vec3 fog_world(vec3 color, float dist, vec3 dir) {
     vec3 res = mix(wash, keep, HAZE_KEEP_COLOR);
     float edge_w = 0.15 * HORIZON_FOG;
     if (edge_w > 0.0) {
-      float e = smoothstep(1.0 - edge_w, 1.0, dist / float(LOD_RANGE_HINT));
+      float e = smoothstep(1.0 - edge_w, 1.0, dist / fog_range());
       res = mix(res, fc, e * e);
     }
     return res;

@@ -141,7 +141,7 @@ All of these options are on the Underwater page. They change nothing above water
 
 ## Far terrain mods
 
-- Set **Far Terrain Mod Range** (Mods and Packs) to the range of your Voxy setting. The haze then ends where the world ends.
+- Set **Far Terrain Mod Range** (Mods and Packs) to the range of your Voxy setting. The haze then ends where the world ends. Without a far terrain mod, set it to None: the haze and the fade then end at your render distance and the loaded land melts into the sky.
 - Far terrain gets the same haze and sky. Clouds can look a little different far away.
 - The pack does not support Distant Horizons.
 
