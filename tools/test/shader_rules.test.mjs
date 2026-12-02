@@ -112,6 +112,19 @@ test('#12 the option that could not lift the clouds above the player is gone', (
   }
 });
 
+test('#34 the shadow filter rotates a constant tap table with one sine and cosine, and the table is the golden angle spiral', () => {
+  const shadow = read('include/lighting/shadow.glsl');
+  assert.doesNotMatch(shadow, /vec2\(cos\(a\), sin\(a\)\)/);
+  assert.match(shadow, /vec2 rot_cs = vec2\(cos\(rot\), sin\(rot\)\);/);
+  const table = [...shadow.match(/const vec2 SHADOW_TAP_DIR\[6\] = vec2\[6\]\(([^;]+)\);/)[1].matchAll(/vec2\(([-\d.]+), ([-\d.]+)\)/g)];
+  assert.equal(table.length, 6);
+  table.forEach((m, i) => {
+    const a = i * 2.39996323;
+    assert.ok(Math.abs(Number(m[1]) - Math.cos(a)) < 2e-6 && Math.abs(Number(m[2]) - Math.sin(a)) < 2e-6, `tap ${i}`);
+  });
+  assert.match(shadow, /#define SHADOW_FILTER_TAPS 6[^]*#define SHADOW_FILTER_TAPS 4/);
+});
+
 // A bilinear fetch in one dimension at texel space coordinate x (texel n has its center at n + 0.5), with clamp to edge.
 const bilinear = (t, x) => {
   const p = x - 0.5, n = Math.floor(p), f = p - n;

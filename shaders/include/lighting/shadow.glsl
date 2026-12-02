@@ -175,6 +175,16 @@ vec3 shadow_clip_pos(vec3 rel) {
 }
 
 // rel is the camera relative world position, n a unit world normal, l the unit world direction to the light.
+// Filter taps lie on a golden angle spiral, rotated per pixel. These are cos and sin of i * 2.39996323 for the six possible taps.
+const vec2 SHADOW_TAP_DIR[6] = vec2[6](
+  vec2(1.000000000, 0.000000000),
+  vec2(-0.737368878, 0.675490294),
+  vec2(0.087425725, -0.996171041),
+  vec2(0.608438860, 0.793600752),
+  vec2(-0.984713485, -0.174181951),
+  vec2(0.843755296, -0.536728051)
+);
+
 float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   float fb = shadow_fallback(sky_lm);
   if ((flags & (GB_FLAG_LOD | GB_FLAG_NO_SHADOW)) != 0) {
@@ -215,12 +225,13 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   float z = sc.z * 0.5 + 0.5 - texel * (0.5 + kernel * tan_t) * depth_per_block;
 
   float rot = blue(ivec2(gl_FragCoord.xy), noise_frame()) * 6.2831853;
+  vec2 rot_cs = vec2(cos(rot), sin(rot));
   float radius_uv = kernel / float(SHADOW_QUALITY);
   float sum = 0.0;
   for (int i = 0; i < SHADOW_FILTER_TAPS; i++) {
-    float a = float(i) * 2.39996323 + rot;
+    vec2 b = SHADOW_TAP_DIR[i];
+    vec2 dir = vec2(b.x * rot_cs.x - b.y * rot_cs.y, b.x * rot_cs.y + b.y * rot_cs.x);
     float rr = sqrt((float(i) + 0.5) / float(SHADOW_FILTER_TAPS));
-    vec2 dir = vec2(cos(a), sin(a));
     sum += shadow_tap(uv + dir * (rr * radius_uv), z);
   }
   float vis = sum / float(SHADOW_FILTER_TAPS);
