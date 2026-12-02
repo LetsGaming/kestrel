@@ -13,6 +13,7 @@ int skymap_frame_index() {
   return frameCounter;
 }
 #define CLOUD_JITTER_FRAME skymap_frame_index()
+#define SKYMAP_PASS 1
 #include "/include/sky/fog.glsl"
 #include "/include/sky/clouds.glsl"
 #include "/include/sky/skymap.glsl"

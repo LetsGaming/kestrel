@@ -306,7 +306,9 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
         // camera only, so the gaps between bumps go grey and the bump tops stay bright.
         od_short = 0.0;
         od_ao = 0.0;
-#if CLOUD_QUALITY >= 3
+#ifdef CLOUD_NO_SHORT_TAPS
+        if (false) {
+#elif CLOUD_QUALITY >= 3
         if (fp < 10.0) {
 #else
         if (CLOUD_SHORT_TAPS > 0 && fp < 10.0) {

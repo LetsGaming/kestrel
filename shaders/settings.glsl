@@ -139,6 +139,9 @@
 // the cloud weather map into images (sky/clouds/bake.glsl). The texel width is 4 or 8 blocks.
 #define CLOUD_WEATHER_BAKE 0
 #define CLOUD_WEATHER_TEXEL 8
+// Dev switches, 0 is off. They are not menu options.
+// Sky map pass: 1 marches the clouds cheaper, 2 also leaves out the detail noise.
+#define SKYMAP_DEV_CLOUDS 0
 
 // Derived switches. Defines inside a conditional are not options. Shaders read TAA_ENABLED, AA_FXAA and CLOUD_DENOISE.
 #if EDGE_SMOOTHING == 2

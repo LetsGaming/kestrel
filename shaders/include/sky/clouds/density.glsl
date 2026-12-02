@@ -134,7 +134,11 @@ float cloud_density_t(vec3 p, float t, float fp, int lod, out float hf, out floa
   float e1 = mix(0.45, smoothstep(0.25, 0.72, 1.0 - mix(sh.g, sh.b, lw)), 1.0 - smoothstep(40.0, 110.0, fp));
   float e2 = 0.5;
   float bump = 0.0;
+#ifdef CLOUD_NO_DETAIL
+  if (false) {
+#else
   if (lod > 0) {
+#endif
     vec2 rr = CLOUD_ROT * pw.xz;
     // Cauliflower: three finer billow octaves (27, 13 and 7 blocks) are added as bumps, strongest where the density is low
     // (edges and tops). Each fades to its mean with the pixel footprint, so it never aliases.

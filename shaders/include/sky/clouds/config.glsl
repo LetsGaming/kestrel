@@ -205,6 +205,24 @@ const float CLOUD_STEP_JITTER = 0.4;
 const float CLOUD_CLEAR_SKIP = 1.5;
 #endif
 
+// Cheaper march of the sky map pass: half the sun taps, one sky tap, light reused longer, longer fine steps, no crevice
+// taps. The range and the fade stay those of the tier. Each macro replaces the tier constant of that name from here on.
+#if defined(SKYMAP_PASS) && SKYMAP_DEV_CLOUDS > 0 && CLOUD_QUALITY > 0
+const int CLOUD_SKY_LIGHT_TAPS = (CLOUD_LIGHT_TAPS + 1) / 2;
+const int CLOUD_SKY_LIGHT_EVERY = CLOUD_LIGHT_EVERY + 1;
+const float CLOUD_SKY_FINE_MIN = CLOUD_FINE_MIN * 1.5;
+const float CLOUD_SKY_FINE_MAX = CLOUD_FINE_MAX * 1.25;
+#define CLOUD_LIGHT_TAPS CLOUD_SKY_LIGHT_TAPS
+#define CLOUD_LIGHT_EVERY CLOUD_SKY_LIGHT_EVERY
+#define CLOUD_FINE_MIN CLOUD_SKY_FINE_MIN
+#define CLOUD_FINE_MAX CLOUD_SKY_FINE_MAX
+#define CLOUD_UP_TAPS 1
+#define CLOUD_NO_SHORT_TAPS 1
+#if SKYMAP_DEV_CLOUDS >= 2
+#define CLOUD_NO_DETAIL 1
+#endif
+#endif
+
 // Storm. Each value scales through the storm factor (thunder inside the rain deck). Dark and sun lower the sky light and the
 // sun term on the cloud, cool shifts the shade per channel, lower and thick move the base down and thicken the deck (blocks),
 // density lifts the extinction in rain cloud and tower raises the type toward towering in the cores. 0 gives the plain rain look.
