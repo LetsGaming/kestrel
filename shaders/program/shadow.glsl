@@ -63,19 +63,24 @@ void lf_voxelize_block_entity(uint code) {
 }
 
 void lf_voxelize(vec3 rel) {
+  int id = int(mc_Entity.x + 0.5);
+  bool emitter = id >= 1 && id <= LF_VOXEL_MAX;
+#ifndef LF_SOLID_WRITE
+  if (!emitter) {
+    return;
+  }
+#endif
   // Conservative reject before the center math: most shadow vertices lie far outside the voxel volume.
   if (dot(rel, rel) > float((COLORED_LIGHT_DISTANCE + 5) * (COLORED_LIGHT_DISTANCE + 5))) {
     return;
   }
+  // at_midBlock points from the vertex to the block center.
   vec3 m = at_midBlock.xyz / 64.0;
   if (dot(m, m) < 0.000001) {
     return;
   }
-  // at_midBlock points from the vertex to the block center.
-  vec3 center = rel + m;
-  int id = int(mc_Entity.x + 0.5);
   uint code = 0u;
-  if (id >= 1 && id <= LF_VOXEL_MAX) {
+  if (emitter) {
     code = uint(id);
   }
 #ifdef LF_SOLID_WRITE
@@ -93,6 +98,7 @@ void lf_voxelize(vec3 rel) {
   }
 #endif
   if (code != 0u) {
+    vec3 center = rel + m;
     lf_store(center, code);
   }
 }

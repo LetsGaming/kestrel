@@ -326,3 +326,10 @@ test('#23 the TAA camera motion is built from whole blocks and fractions, which 
   assert.ok(Math.abs(splitDelta - 0.0123) < 1e-6);
   assert.match(read('include/post/taa.glsl'), /prev_rel = rel \+ \(vec3\(cameraPositionInt - previousCameraPositionInt\) \+ \(cameraPositionFract - previousCameraPositionFract\)\);/);
 });
+
+test('#35 the voxel write of the shadow vertex stage tests the block id before the position work', () => {
+  const body = read('program/shadow.glsl').match(/void lf_voxelize\(vec3 rel\) \{[^]*?\n\}/)[0];
+  assert.match(body, /#ifndef LF_SOLID_WRITE\n  if \(!emitter\) \{\n    return;/);
+  assert.ok(body.indexOf('if (!emitter)') < body.indexOf('at_midBlock.xyz'));
+  assert.ok(body.indexOf('if (code != 0u)') < body.indexOf('vec3 center = rel + m;'));
+});
