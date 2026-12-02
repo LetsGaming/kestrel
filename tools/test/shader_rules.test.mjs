@@ -83,3 +83,7 @@ test('#22 the AO radius cap follows the screen height and the respawn anchor lig
   const anchor = read('block.properties').match(/^block\.28 = (.+)$/m)[1].trim().split(/\s+/);
   assert.deepEqual(anchor, [1, 2, 3, 4].map(n => `minecraft:respawn_anchor:charges=${n}`));
 });
+
+test('#23 only up facing water writes the water marker that the screen reflection reads', () => {
+  assert.match(read('program/gbuffers_translucent.glsl'), /out_slope = n\.y > 0\.9 \? water_pack\(sl, sky_w\) : vec4\(0\.0, 0\.0, 0\.0, 1\.0\);/);
+});

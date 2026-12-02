@@ -205,7 +205,8 @@ void main() {
                          water_rough_floor(dist, dir.y) + 2.0 * far_lost, a, sky_w);
     c = water_far_grade(c, lod_k);
 #ifdef TRANS_SLOPE
-    out_slope = water_pack(sl, sky_w);
+    // The reflection pass reads a slope of a horizontal surface, so vertical faces such as waterfalls clear the marker.
+    out_slope = n.y > 0.9 ? water_pack(sl, sky_w) : vec4(0.0, 0.0, 0.0, 1.0);
 #endif
     c = fog_apply(c, v_rel, dir);
     out_c3 = vec4(hdr_safe(c * a), a);
