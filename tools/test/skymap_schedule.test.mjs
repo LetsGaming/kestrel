@@ -77,7 +77,47 @@ test('the marched share of a level view is near 17.5 percent, down from 25', () 
   assert.ok(Math.abs(share / texels - 0.175) < 0.005, String(share / texels));
 });
 
+const seen = read('include/sky/skymap_seen.glsl');
+const seenConstant = name => Number(seen.match(new RegExp(String.raw`${name} = (\d+);`))[1]);
+const IDLE_PERIOD = seenConstant('SKYMAP_IDLE_PERIOD');
+const SEEN_FRAMES = seenConstant('SKYMAP_SEEN_FRAMES');
+
+test('with no water every row is still updated once per idle period, with the same jitter step', () => {
+  for (const row of [0, 8, 215]) {
+    let hits = 0;
+    for (let f = 500; f < 500 + IDLE_PERIOD; f++) hits += marched(row, f, IDLE_PERIOD) ? 1 : 0;
+    assert.equal(hits, 1);
+  }
+  assert.equal(FRONT_PERIOD << seenConstant('SKYMAP_IDLE_JITTER_SHIFT'), IDLE_PERIOD);
+});
+
+// The idle period does not divide the counter wrap, so one cycle there is irregular.
+test('the idle refresh never leaves a gap of more than 80 frames, also across the counter wrap', () => {
+  for (let band = 0; band < IDLE_PERIOD; band++) {
+    let last = null;
+    for (let i = -3 * IDLE_PERIOD; i < 3 * IDLE_PERIOD; i++) {
+      if (!marched(band * BAND_ROWS, (i + FRAME_WRAP) % FRAME_WRAP, IDLE_PERIOD)) continue;
+      if (last !== null) assert.ok(i - last <= 80, `band ${band} gap ${i - last}`);
+      last = i;
+    }
+  }
+});
+
+test('the water flag survives the 8 bit round trip and ends after SKYMAP_SEEN_FRAMES counts', () => {
+  const store = v => Math.round(Math.min(Math.max(v, 0), 1) * 255) / 255;
+  assert.ok(SEEN_FRAMES > 1 && SEEN_FRAMES <= 255);
+  let b = store(SEEN_FRAMES / 255);
+  let frames = 0;
+  while (!(b < 0.5 / 255) && frames < 1000) {
+    b = store(b - 1 / 255);
+    frames++;
+  }
+  assert.equal(frames, SEEN_FRAMES);
+});
+
 test('the shader uses the formulas tested here', () => {
+  assert.match(seen, /bool idle = s\.b < 0\.5 \/ 255\.0;/);
+  assert.match(seen, /s\.b -= 1\.0 \/ 255\.0;/);
   assert.match(map, /return r > SKYMAP_CAP_R && f > 0\.1 && dot\(disc, fwd\) < SKYMAP_BEHIND_COS \* r \* f;/);
   assert.match(pass, /if \(\(\(\(px\.y >> 3\) \+ frameCounter\) & \(period - 1\)\) != 0\)/);
   assert.equal(BAND_ROWS, 1 << 3);

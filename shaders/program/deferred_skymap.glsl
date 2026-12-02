@@ -9,7 +9,7 @@
 
 #include "/include/math.glsl"
 #include "/include/post/post_uniforms.glsl"
-#if SKYMAP_DEV_BACK > 0
+#if SKYMAP_DEV_BACK > 0 || SKYMAP_DEV_IDLE > 0
 int skymap_jitter_shift = 0;
 int skymap_frame_index() {
   return frameCounter >> skymap_jitter_shift;
@@ -24,6 +24,9 @@ int skymap_frame_index() {
 #include "/include/sky/fog.glsl"
 #include "/include/sky/clouds.glsl"
 #include "/include/sky/skymap.glsl"
+#if SKYMAP_DEV_IDLE > 0 && defined(SKYMAP_ACTIVE)
+#include "/include/sky/skymap_seen.glsl"
+#endif
 
 layout(location = 0) out vec4 out_map;
 
@@ -39,6 +42,10 @@ void main() {
     return;
   }
   ivec2 px = ivec2(gl_FragCoord.xy);
+#if SKYMAP_DEV_IDLE > 0
+  // Before the early returns, because the counting texel is a corner outside the disc.
+  bool no_water = skymap_seen_idle(px);
+#endif
   vec4 h = texelFetch(colortex12, px, 0);
   // The map is a disc in a rectangle. Texels beyond the reach of the reader keep their history and are not marched.
   vec2 size = vec2(textureSize(colortex12, 0));
@@ -54,7 +61,14 @@ void main() {
   }
   // Spread: bands of 8 rows, one band in four per frame while the camera is still. The updated texels use a lower history
   // weight, so the averaged cloud jitter and the lag stay near a half rate update.
-  if (k > 0.4) {
+  bool spread = k > 0.4;
+#if SKYMAP_DEV_IDLE > 0
+  // With no water on screen only a slow refresh runs. A texel without history and a jump of the camera give k = 0 and
+  // are marched at once.
+  bool slow = no_water && k > 0.0;
+  spread = spread || slow;
+#endif
+  if (spread) {
     int period = 4;
     float keep = 0.75;
 #if SKYMAP_DEV_BACK > 0
@@ -62,6 +76,13 @@ void main() {
       period = SKYMAP_BEHIND_PERIOD;
       keep = 0.5;
       skymap_jitter_shift = SKYMAP_BEHIND_JITTER_SHIFT;
+    }
+#endif
+#if SKYMAP_DEV_IDLE > 0
+    if (slow) {
+      period = SKYMAP_IDLE_PERIOD;
+      keep = 0.5;
+      skymap_jitter_shift = SKYMAP_IDLE_JITTER_SHIFT;
     }
 #endif
     if ((((px.y >> 3) + frameCounter) & (period - 1)) != 0) {
