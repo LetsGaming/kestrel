@@ -14,6 +14,12 @@ test('#17 the wet lens offset depends on the fade, never on the absolute time', 
   assert.match(finalPass, /q\.y \+= WL_SLIDE \* \(1\.0 - wl\);/);
 });
 
+test('#13 the TAA history is read at the pixel position, which the current jitter shifts back', () => {
+  const taa = read('include/post/taa.glsl');
+  assert.match(taa, /vec2 uvh = uvp \+ taa_jitter_px\(frameCounter\) \/ res;/);
+  assert.doesNotMatch(taa, /taa_jitter_px\(frameCounter \+ 15\)/);
+});
+
 // The sun direction of the pack is (cos a, sin a, 0) with a = sunAngle * 2 pi (rising toward +x, elevation sin a), and the moon
 // is its opposite. A star fixed to the sky must keep its lookup r while its world direction turns with a, so the lookup is the
 // rotation of the view direction by -a. This is the same arithmetic as the shader line that the next test pins.
@@ -48,3 +54,4 @@ test('#15 the glint program adds its light to the forward colortex3 of the hand 
   const props = read('shaders.properties');
   assert.match(props, /^blend\.gbuffers_armor_glint\.colortex3 = ONE ONE ZERO ONE$/m);
 });
+

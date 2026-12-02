@@ -153,7 +153,7 @@ void taa_resolve(ivec2 px, out vec3 hist_rgb, out float depth_code, out vec3 dis
   float prev_dist;
   bool ok = taa_reproject(uv0, depth, uvp, cur_dist, prev_dist);
   depth_code = taa_depth_code(cur_dist);
-  vec2 uvh = uvp + taa_jitter_px(frameCounter + 15) / res;
+  vec2 uvh = uvp + taa_jitter_px(frameCounter) / res;
   ok = ok && !is_hand && all(greaterThan(uvh, vec2(0.0))) && all(lessThan(uvh, vec2(1.0)));
 
   vec3 result = cur;
