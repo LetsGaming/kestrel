@@ -72,3 +72,8 @@ test('#16 the lines program has its blend state set in both states of Litematica
   const props = read('shaders.properties');
   assert.match(props, /#if LITEMATICA_FIX\nblend\.gbuffers_basic = ONE ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA\n#else\nblend\.gbuffers_basic = off\n#endif/);
 });
+
+test('#23 rain only reduces a color boost and does not undo a choice for less color', () => {
+  assert.match(read('include/color.glsl'), /float sat = 1\.0 \+ \(GRADE_SATURATION - 1\.0\) \* \(GRADE_SATURATION > 1\.0 \? boost_scale : 1\.0\);/);
+});
+

@@ -17,7 +17,8 @@ vec3 linear_to_display(vec3 c) {
 }
 
 vec3 grade_saturation(vec3 c, float boost_scale) {
-  float sat = 1.0 + (GRADE_SATURATION - 1.0) * boost_scale;
+  // Rain scales a boost down. A choice for less color stays as it is.
+  float sat = 1.0 + (GRADE_SATURATION - 1.0) * (GRADE_SATURATION > 1.0 ? boost_scale : 1.0);
   return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat);
 }
 
