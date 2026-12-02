@@ -294,3 +294,13 @@ test('#23 the ember field is the same on both sides of its wrap', () => {
   assert.match(nether, /vec3 key = mod\(cell \+ 0\.5, cells\);/);
   assert.doesNotMatch(nether, /ember_hash\(cell,/);
 });
+
+test('#23 the cloud detail fade follows the pixel size and is unchanged at 1440p with a field of view of 70', () => {
+  const config = read('include/sky/clouds/config.glsl');
+  const proj = Number(config.match(/const float CLOUD_REF_PROJ = ([\d.]+);/)[1]);
+  assert.ok(Math.abs(proj - 1 / Math.tan((35 * Math.PI) / 180)) < 1e-5);
+  assert.match(config, /const float CLOUD_REF_HEIGHT = 1440\.0;/);
+  const march = read('include/sky/clouds/march.glsl');
+  assert.match(march, /float pixel_angle = CLOUD_PIXEL_ANGLE \* \(CLOUD_REF_HEIGHT \/ viewHeight\) \* \(CLOUD_REF_PROJ \/ gbufferProjection\[1\]\[1\]\);/);
+  assert.match(march, /float fp = max\(tt \* pixel_angle, 0\.35 \* ds\);/);
+});

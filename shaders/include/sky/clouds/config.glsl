@@ -71,10 +71,13 @@ const float CLOUD_HANG_BLOCKS = 50.0;
 const float CLOUD_ZENITH_GAP = 0.35;
 const float CLOUD_DECK_STREAK = 0.8;
 
-// Density and edges. Sigma is the extinction per block at full density. The pixel angle is the width of one half
-// resolution pixel (the detail octaves fade out by it). Crisp and soft are the width of the final contrast ramp at the top
-// and at the base of a cloud.
+// Density and edges. Sigma is the extinction per block at full density. The pixel angle is the width of one cloud buffer
+// pixel (the detail octaves fade out by it) at the reference screen height and the reference projection scale (a vertical
+// field of view of 70 degrees); march.glsl scales it to the real ones. Crisp and soft are the width of the final contrast
+// ramp at the top and at the base of a cloud.
 const float CLOUD_SIGMA = 0.045;
+const float CLOUD_REF_HEIGHT = 1440.0;
+const float CLOUD_REF_PROJ = 1.428148;
 #if CLOUD_QUALITY >= 3
 const float CLOUD_PIXEL_ANGLE = 0.0045;
 #elif CLOUD_QUALITY == 2

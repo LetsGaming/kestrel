@@ -243,6 +243,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   vec3 acc = vec3(0.0);
   float hit_t = 0.0;
   float tt = t_start + jit * mix(CLOUD_FINE_MIN, CLOUD_FINE_MAX, smoothstep(600.0, CLOUD_STEP_FAR, t_start));
+  float pixel_angle = CLOUD_PIXEL_ANGLE * (CLOUD_REF_HEIGHT / viewHeight) * (CLOUD_REF_PROJ / gbufferProjection[1][1]);
   for (int i = 0; i < CLOUD_FINE_STEPS; i++) {
     if (tt >= t1) {
       break;
@@ -252,7 +253,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     ds *= 1.0 + CLOUD_STEP_JITTER * (fract(jit + 0.7548776662 * float(i + 1)) - 0.5);
 #endif
     vec3 p = org + dir * tt;
-    float fp = max(tt * CLOUD_PIXEL_ANGLE, 0.35 * ds);
+    float fp = max(tt * pixel_angle, 0.35 * ds);
     float hf;
     float skip;
     float d = cloud_density(p, time, fp, 1, hf, skip);

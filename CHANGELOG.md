@@ -17,6 +17,7 @@
 - Wide bloom sits on its light source at view sizes that are not a multiple of 32, such as 1920x1080.
 - Smooth Edges: Smooth no longer shows color bands in smooth gradients.
 - Nether embers no longer change when you cross certain block coordinates.
+- Cloud detail follows the screen height and the field of view, so it no longer fades too early at 4K.
 
 ## 1.1.0 - 2026-12-02
 
