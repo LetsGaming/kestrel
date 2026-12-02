@@ -156,7 +156,8 @@ vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
 #endif
   float n4 = 0.5;
   float s2 = 0.5;
-  if (lod > 0) {
+  // The fine noise counts only where the regional noise scatters the cover.
+  if (lod > 0 && reg > 0.45) {
     s2 = cloud_vnoise2(CLOUD_ROT * a * (1.0 / 160.0) + vec2(2.2, 8.8));
   }
   if (fine) {
@@ -180,7 +181,7 @@ vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
   float c = smoothstep(thr, thr + CLOUD_COV_SOFT, s + deck);
   c = saturate(c + rk * 0.6);
   float k = saturate((s + deck - thr) * (1.0 / CLOUD_COV_CORE));
-  float tyr = lod > 0 ? cloud_vnoise2(a * (1.0 / 3000.0) + vec2(5.5, 2.2)) : 0.5;
+  float tyr = lod > 0 && c > 0.0 ? cloud_vnoise2(a * (1.0 / 3000.0) + vec2(5.5, 2.2)) : 0.5;
   float tb = saturate(0.5 + (mix(n2, tyr, CLOUD_TYPE_REGION) - 0.5) * 1.5 + 0.35 * (k - 0.5) + CLOUD_STORM_TOWER * cs.storm * (k - 0.3));
   float ty = mix(tb, 0.3, scat * (1.0 - k));
   return vec4(c, ty, rk, k);

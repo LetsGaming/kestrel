@@ -116,6 +116,15 @@ float cloud_density_t(vec3 p, float t, float fp, int lod, out float hf, out floa
     skip = 1.4;
     return 0.0;
   }
+  if (lod == 0) {
+    // A light tap has the fixed fine term, so its erosion is at least this. A sample that cannot pass the ramp even then
+    // skips the shape fetch.
+    float we0 = 0.6 * (1.0 - 0.3 * hf);
+    float d1_max = d0 - CLOUD_P_ERODE * (we0 * 0.25) * (1.0 + 0.5 * (1.0 - d0)) * (1.0 + 0.6 * rk) + 0.03 + 0.2 * rk;
+    if (d1_max <= 0.08) {
+      return 0.0;
+    }
+  }
   // The shape texture is read at 3.5 times its scale (its y period is half the xz period, so the height factor is 1.75):
   // round cells of about 170 and 85 blocks, mixed by a 700 block noise. The detail term is two billow octaves (80 and 40
   // blocks) that fade by footprint. At CLOUD_QUALITY 1 the march steps are 24 to 48 blocks, about one sample per

@@ -49,8 +49,11 @@ vec4 cloud_cirrus_t(vec3 dir, vec3 sky, float time) {
   float fx = q.x / 2800.0;
   float fy = q.y / 520.0;
   float n = 0.6 * cloud_vnoise2(vec2(fx + 1.3, fy)) + 0.4 * cloud_vnoise2(vec2(fx * 2.7 + 3.7, fy * 2.3));
-  float cov = smoothstep(0.55, 0.78, cloud_vnoise2(q * (1.0 / 4200.0) + vec2(6.3, 2.1)));
   float thr = 0.74 - 0.14 * amt;
+  if (n <= thr) {
+    return none;
+  }
+  float cov = smoothstep(0.55, 0.78, cloud_vnoise2(q * (1.0 / 4200.0) + vec2(6.3, 2.1)));
   float a = smoothstep(thr, thr + 0.2, n) * cov * 0.16 * smoothstep(0.08, 0.2, ay);
   if (a < 0.004) {
     return none;
