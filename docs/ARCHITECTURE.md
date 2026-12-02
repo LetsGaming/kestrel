@@ -118,7 +118,7 @@ A buffer without a clear directive is cleared every frame.
 | colortex0 | RGBA16F | 1 | yes | `deferred2`, `composite`, `gbuffers_water` (tint), `gbuffers_hand` | `composite`, `composite1`, `composite4`, `composite5` |
 | colortex1 | RGBA8 | 1 | yes | opaque gbuffers, Voxy opaque | `deferred`, `deferred2`, and in dim -1 `deferred3`, `composite` |
 | colortex2 | RGBA8 | 1 | yes | opaque gbuffers, overlays, Voxy opaque, then `composite4` | `deferred`, `deferred2`, `composite4`, `composite5`, `final`, and in dim -1 `deferred3`, `composite` |
-| colortex3 | RGBA16F | 1 | yes | translucent gbuffers, weather, `gbuffers_basic`, `entities`, `hand`, `spidereyes`, Voxy translucent, then `composite5` | `composite`, `final` |
+| colortex3 | RGBA16F | 1 | yes | translucent gbuffers, weather, the world border, `gbuffers_basic`, `entities`, `hand`, `spidereyes`, Voxy translucent, then `composite5` | `composite`, `final` |
 | colortex4 | RG16F | 0.5 | yes | `deferred` | `deferred2` |
 | colortex5 | RGBA16F | 1 | no | `composite5` | `composite5` |
 | colortex6 | RGBA16F | 0.5 | yes | `composite1` | `composite2`, `composite4` |

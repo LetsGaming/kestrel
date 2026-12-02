@@ -53,7 +53,7 @@ The number of taps follows `SHADOW_QUALITY` (`SHADOW_FILTER_TAPS`). `SHADOW_SOFT
 
 - The shadow vertex shader uses `vaPosition`, `modelViewMatrix`, `projectionMatrix` and `chunkOffset`. The alpha test uses `gtexture` and `vaUV0`. It also applies the plant sway, so shadows move with the plants.
 - Constants: `shadowMapResolution`, `shadowDistance`, `shadowHardwareFiltering` and `shadowIntervalSize`.
-- Uniforms: `shadowModelView` and `shadowProjection`. Sampler: `shadowtex1`.
-- Properties: `shadowPlayer`, `shadowEntities` and `shadowBlockEntities`.
+- Uniforms: `shadowModelView`, `shadowModelViewInverse`, `shadowProjection` and `blockEntityId`. Sampler: `shadowtex1`.
+- Properties: `shadowPlayer`, `shadowEntities`, `shadowBlockEntities` and, with colored light on, `shadowLightBlockEntities` (see [COLORED_LIGHT.md](COLORED_LIGHT.md)).
 - The map follows the light that Iris chooses. The receiver uses `light_direction()`. The two can differ a little at the horizon, where the light is near zero.
 - The pack does not set `shadowDistanceRenderMul`: any value of 0 or more locks the Iris Max Shadow Render Distance slider. Without it, that slider sets how far Iris looks for shadow casters.
