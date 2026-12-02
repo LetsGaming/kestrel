@@ -2,14 +2,15 @@
 #define INCLUDE_FOLIAGE_WIND 1
 
 #include "/include/sky/cloud_wind.glsl"
+#include "/include/block_ids.glsl"
 
 #ifndef FW_TIME_DECLARED
 #define FW_TIME_DECLARED 1
 uniform float frameTimeCounter;
 #endif
 
-#define FW_ID_MIN 101
-#define FW_ID_MAX 112
+#define FW_ID_MIN BLOCK_ID_LEAVES
+#define FW_ID_MAX BLOCK_ID_LILY_PAD
 #define FW_FADE_START 80.0
 #define FW_FADE_END 128.0
 
@@ -43,7 +44,7 @@ vec3 foliage_wind(vec3 rel, float id_f, float top, vec3 n) {
   vec3 wp = rel + cameraPosition;
   float t = frameTimeCounter;
   // The ids are the wind classes of block.properties.
-  if (id == 112) {
+  if (id == BLOCK_ID_LILY_PAD) {
     return vec3(0.0, 0.015 * amp * sin(fw_w(0.5) * t + dot(wp.xz, vec2(0.9, 0.5))), 0.0);
   }
   float a = 0.0;
@@ -53,25 +54,25 @@ vec3 foliage_wind(vec3 rel, float id_f, float top, vec3 n) {
   float y_phase = 0.0;
   bool slide = false;
   bool sink = true;
-  if (id == 101) {
+  if (id == BLOCK_ID_LEAVES) {
     a = 0.03; hz = 0.55; flut = 0.3; w = 1.0; sink = false;
-  } else if (id == 102) {
+  } else if (id == BLOCK_ID_GROUND_PLANT) {
     a = 0.12; hz = 0.75; flut = 0.25;
-  } else if (id == 103) {
+  } else if (id == BLOCK_ID_FLOWER) {
     a = 0.08; hz = 0.65; flut = 0.2;
-  } else if (id == 104) {
+  } else if (id == BLOCK_ID_CROP) {
     a = 0.07; hz = 0.7; flut = 0.2;
-  } else if (id == 105) {
+  } else if (id == BLOCK_ID_TALL_PLANT_LOWER) {
     a = 0.22; hz = 0.45; flut = 0.2; w = pow(0.5 * top, 1.5);
-  } else if (id == 106) {
+  } else if (id == BLOCK_ID_TALL_PLANT_UPPER) {
     a = 0.22; hz = 0.45; flut = 0.2; w = pow(0.5 + 0.5 * top, 1.5);
-  } else if (id == 107) {
+  } else if (id == BLOCK_ID_CLIMBING_PLANT) {
     a = 0.04; hz = 0.65; w = 1.0; y_phase = 0.5; slide = true; sink = false;
-  } else if (id == 108) {
+  } else if (id == BLOCK_ID_SEAGRASS) {
     a = 0.1; hz = 0.42;
-  } else if (id == 109) {
+  } else if (id == BLOCK_ID_TALL_SEAGRASS_LOWER) {
     a = 0.14; hz = 0.38; w = pow(0.5 * top, 1.5);
-  } else if (id == 110) {
+  } else if (id == BLOCK_ID_TALL_SEAGRASS_UPPER) {
     a = 0.14; hz = 0.38; w = pow(0.5 + 0.5 * top, 1.5);
   } else {
     a = 0.12; hz = 0.32; w = 1.0; y_phase = 0.6; sink = false;

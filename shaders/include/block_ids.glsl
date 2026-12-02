@@ -1,0 +1,75 @@
+#ifndef INCLUDE_BLOCK_IDS
+#define INCLUDE_BLOCK_IDS 1
+
+// Block ids of block.properties, by name. tools/test/block_ids.test.mjs checks every id against that file: the id must
+// exist there and its blocks must carry the name. Ranges in the shaders (for example torch to soul fire) rely on the order
+// here, so keep the ids as block.properties has them.
+
+// Emitters 1 to 43 are the colored light table (index into LF_EMIT_COLOR in include/lighting/lightfield.glsl).
+#define BLOCK_ID_TORCH 1
+#define BLOCK_ID_SOUL_TORCH 2
+#define BLOCK_ID_LANTERN 3
+#define BLOCK_ID_SOUL_LANTERN 4
+#define BLOCK_ID_CAMPFIRE 5
+#define BLOCK_ID_SOUL_CAMPFIRE 6
+#define BLOCK_ID_FIRE 7
+#define BLOCK_ID_SOUL_FIRE 8
+#define BLOCK_ID_LAVA 9
+#define BLOCK_ID_GLOWSTONE 10
+#define BLOCK_ID_SEA_LANTERN 11
+#define BLOCK_ID_SHROOMLIGHT 12
+#define BLOCK_ID_JACK_O_LANTERN 13
+#define BLOCK_ID_REDSTONE_LAMP 14
+#define BLOCK_ID_COPPER_BULB 15
+#define BLOCK_ID_EXPOSED_COPPER_BULB 16
+#define BLOCK_ID_WEATHERED_COPPER_BULB 17
+#define BLOCK_ID_OXIDIZED_COPPER_BULB 18
+#define BLOCK_ID_CANDLE 19
+#define BLOCK_ID_AMETHYST_CLUSTER 20
+#define BLOCK_ID_END_ROD 21
+#define BLOCK_ID_OCHRE_FROGLIGHT 22
+#define BLOCK_ID_VERDANT_FROGLIGHT 23
+#define BLOCK_ID_PEARLESCENT_FROGLIGHT 24
+#define BLOCK_ID_BEACON 25
+#define BLOCK_ID_CRYING_OBSIDIAN 26
+#define BLOCK_ID_MAGMA_BLOCK 27
+#define BLOCK_ID_RESPAWN_ANCHOR 28
+#define BLOCK_ID_NETHER_PORTAL 29
+#define BLOCK_ID_CONDUIT 30
+#define BLOCK_ID_ENCHANTING_TABLE 31
+#define BLOCK_ID_ENDER_CHEST 32
+#define BLOCK_ID_REDSTONE_TORCH 33
+#define BLOCK_ID_LIT_FURNACE 34
+#define BLOCK_ID_REDSTONE_ORE 35
+#define BLOCK_ID_COPPER_TORCH 36
+#define BLOCK_ID_COPPER_LANTERN 37
+#define BLOCK_ID_EXPOSED_COPPER_LANTERN 38
+#define BLOCK_ID_WEATHERED_COPPER_LANTERN 39
+#define BLOCK_ID_OXIDIZED_COPPER_LANTERN 40
+#define BLOCK_ID_REDSTONE_BLOCK 41
+#define BLOCK_ID_REDSTONE_WIRE_HIGH 42
+#define BLOCK_ID_REDSTONE_WIRE_LOW 43
+
+#define BLOCK_ID_WATER 100
+
+// Foliage 101 to 113, each id a wind class of include/foliage_wind.glsl.
+#define BLOCK_ID_LEAVES 101
+#define BLOCK_ID_GROUND_PLANT 102
+#define BLOCK_ID_FLOWER 103
+#define BLOCK_ID_CROP 104
+#define BLOCK_ID_TALL_PLANT_LOWER 105
+#define BLOCK_ID_TALL_PLANT_UPPER 106
+#define BLOCK_ID_CLIMBING_PLANT 107
+#define BLOCK_ID_SEAGRASS 108
+#define BLOCK_ID_TALL_SEAGRASS_LOWER 109
+#define BLOCK_ID_TALL_SEAGRASS_UPPER 110
+#define BLOCK_ID_KELP 111
+#define BLOCK_ID_LILY_PAD 112
+#define BLOCK_ID_STILL_PLANT 113
+
+#define BLOCK_ID_END_PORTAL 140
+
+#define BLOCK_ID_DRIFT_SAND 150
+#define BLOCK_ID_DRIFT_SNOW 151
+
+#endif

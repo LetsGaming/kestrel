@@ -5,9 +5,8 @@
 // travels with the clouds (against CLOUD_WIND_DIR). The camera biome gates it, because a pixel cannot know its own biome.
 #include "/include/noise.glsl"
 #include "/include/sky/cloud_wind.glsl"
+#include "/include/block_ids.glsl"
 
-#define BLOCK_ID_DRIFT_SAND 150
-#define BLOCK_ID_DRIFT_SNOW 151
 
 uniform float driftSand;
 uniform float driftSnow;

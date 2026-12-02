@@ -3,12 +3,13 @@
 
 #include "/include/math.glsl"
 #include "/include/gbuffer.glsl"
+#include "/include/block_ids.glsl"
 
 // Ids come from entity.properties (entityId) and block.properties (blockEntityId).
 #define ENTITY_ID_EMISSIVE 1
 #define ENTITY_ID_GLOW 2
-#define BLOCK_ENTITY_ID_PORTAL 140
-#define BLOCK_ENTITY_ID_CONDUIT 30
+#define BLOCK_ENTITY_ID_PORTAL BLOCK_ID_END_PORTAL
+#define BLOCK_ENTITY_ID_CONDUIT BLOCK_ID_CONDUIT
 
 // Glow classes light only the bright texels, so the dark parts of the model keep normal lighting.
 int entity_emissive_flags(int id, vec3 tex_srgb) {

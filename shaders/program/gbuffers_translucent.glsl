@@ -2,6 +2,7 @@
 #include "/include/uniforms.glsl"
 #include "/include/post/taa.glsl"
 #include "/include/math.glsl"
+#include "/include/block_ids.glsl"
 #include "/include/color.glsl"
 #include "/include/water/packed.glsl"
 
@@ -24,8 +25,6 @@ out vec3 v_normal;
 out vec3 v_rel;
 flat out float v_proj_diff;
 #ifdef TRANS_REFLECT
-// Must match the water entry in block.properties.
-#define WATER_BLOCK_ID 100
 in vec4 mc_Entity;
 out float v_water;
 #endif
@@ -44,7 +43,7 @@ void main() {
   v_rel = (gbufferModelViewInverse * view_pos).xyz;
   v_proj_diff = abs(projectionMatrix[2][2] - gbufferProjection[2][2]);
 #ifdef TRANS_REFLECT
-  v_water = abs(mc_Entity.x - float(WATER_BLOCK_ID)) < 0.5 ? 1.0 : 0.0;
+  v_water = abs(mc_Entity.x - float(BLOCK_ID_WATER)) < 0.5 ? 1.0 : 0.0;
 #endif
 }
 
