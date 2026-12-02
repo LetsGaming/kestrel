@@ -7,7 +7,7 @@
 // a: hand mask: the first person arm and held items write 1. The a of water_pack is only the blend weight for rgb:
 //    shaders.properties keeps the destination alpha in gbuffers_water.
 // Writers: gbuffers_water (water_pack), the hand programs (mask), gbuffers_entities and gbuffers_entities_translucent
-// (clear). Readers: composite_blend, water/refract.glsl, ssr.glsl,
+// (clear). Glass and ice clear it too, where they cover water. Readers: composite_blend, water/refract.glsl, ssr.glsl,
 // composite_bloom, deferred_lighting.
 
 // Lowest r that marks water.

@@ -55,3 +55,9 @@ test('#15 the glint program adds its light to the forward colortex3 of the hand 
   assert.match(props, /^blend\.gbuffers_armor_glint\.colortex3 = ONE ONE ZERO ONE$/m);
 });
 
+test('#8 a glass or ice fragment clears the water marker where it covers water', () => {
+  const translucent = read('program/gbuffers_translucent.glsl');
+  assert.match(translucent, /#ifdef TRANS_SLOPE\n(?:  \/\/.*\n)*  out_slope = vec4\(0\.0, 0\.0, 0\.0, 1\.0\);/);
+  assert.match(read('include/water/packed.glsl'), /glass and ice clear/i);
+});
+

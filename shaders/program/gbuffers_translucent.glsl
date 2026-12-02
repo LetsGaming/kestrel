@@ -98,7 +98,8 @@ void main() {
   out_c0 = vec4(1.0);
 #endif
 #ifdef TRANS_SLOPE
-  out_slope = vec4(0.0);
+  // Glass and ice share this program. Their alpha 1 replaces the water marker, so water behind a pane gets no water pass.
+  out_slope = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
 #if defined(TRANS_REFLECT) && LITEMATICA_FIX
   vec4 tex4 = atlas_sample_nearest(gtexture, v_uv);
