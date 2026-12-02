@@ -33,7 +33,7 @@ Each vertex of the shadow pass computes its block center and writes one byte int
 
 - **Torus addressing.** A world cell lives at index `cell & LF_MASK`. A camera move needs no copy. The update skips neighbors across the window border, so it never reads a wrapped voxel as a neighbor. Voxels beyond `COLORED_LIGHT_DISTANCE` are set to zero.
 - **Update rule.** The level of a voxel is the maximum of its own emitter level and of each neighbor level minus one step. The step follows `COLORED_LIGHT_RANGE`. The hue is a weighted average of the candidates with a softmax weight (`LF_BLEND_SHARPNESS`): the strongest light dominates and equal lights mix. Opaque voxels store zero.
-- **Slow fade.** The shadow pass can skip a chunk for a few frames. A voxel that is a local maximum therefore fades by `LF_HOLD_DROP` for each update instead of dropping at once.
+- **Slow fade.** The shadow pass can skip a chunk for a few frames. A voxel that is a local maximum therefore fades by `LF_HOLD_RATE` times the frame time for each update instead of dropping at once, so the fade takes the same time at every frame rate.
 - **Half rate without a second image.** The pass uses a red-black update. A dispatch updates only the voxels of one world cell parity. Neighbors always have the other parity, so there is no race and no second image. Half rate runs `shadowcomp` only. Full rate (`COLORED_LIGHT_QUALITY`) also runs `shadowcomp1`, one parity each.
 - **Reach speed.** Light spreads one block per dispatch. The speed in seconds therefore depends on the frame rate.
 - **Off.** When `COLORED_LIGHT_ENABLE` is off, `shaders.properties` disables the compute programs, and the voxelization code is not compiled. The images stay declared.

@@ -9,7 +9,10 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 layout(rgba8) uniform image3D lightfield;
 layout(r8ui) uniform readonly uimage3D lightvoxel;
 
-#define LF_HOLD_DROP (2.0 / 255.0)
+// Fade of a vanished emitter in image levels (1/255) per second: an update drops the share of one frame time, 2 levels at 60 fps.
+#define LF_HOLD_RATE 120.0
+
+uniform float frameTime;
 
 const ivec3 LF_DIRS[6] = ivec3[6](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0),
                                   ivec3(0, 0, 1), ivec3(0, 0, -1));
@@ -72,7 +75,9 @@ void main() {
   // An emitter that vanishes from the voxel image for a few frames (the shadow pass skipped its chunk) fades out slowly
   // instead of dropping at once. A strict local maximum of the field can only be a source.
   if (code == 0u && own_prev.a > nb_raw_max + 0.5 * dec) {
-    float held = own_prev.a - LF_HOLD_DROP;
+    // The image holds whole levels only, so the fraction of the step counts as one more level on that share of the updates.
+    float drop = floor(LF_HOLD_RATE * frameTime + fract(float(frameCounter % 1024) * 0.61803398875)) / 255.0;
+    float held = own_prev.a - drop;
     if (held > 0.0) {
       cand_hue[6] = own_prev.rgb;
       cand_lvl[6] = held;

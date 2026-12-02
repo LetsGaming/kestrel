@@ -237,3 +237,19 @@ test('#22 conduits and ender chests reach the voxel image as block entities and 
   assert.match(shadow, /if \(blockEntityId == BLOCK_ID_CONDUIT \|\| blockEntityId == BLOCK_ID_ENDER_CHEST\)/);
   assert.match(shadow, /#if defined\(LF_ACTIVE\) && SHADOW_BLOCK_ENTITIES == 0[^#]*if \(blockEntityId > 1\) \{\n    gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\);/);
 });
+
+// JavaScript twin of the fade of a vanished emitter at half rate (one update every second frame), in image levels.
+const heldAfter = (fps, seconds) => {
+  let level = 255;
+  for (let frame = 0; frame < seconds * fps; frame += 2) level -= Math.floor(120 / fps + ((frame % 1024) * 0.61803398875) % 1);
+  return level;
+};
+
+test('#22 a removed light fades in the same time at every frame rate', () => {
+  const at60 = heldAfter(60, 2);
+  assert.equal(at60, 255 - 120, 'two levels per update at 60 fps');
+  for (const fps of [30, 90, 144, 240, 500]) assert.ok(Math.abs(heldAfter(fps, 2) - at60) <= 6, `${fps} fps: ${heldAfter(fps, 2)}`);
+  const shadowcomp = read('program/shadowcomp_light.glsl');
+  assert.match(shadowcomp, /#define LF_HOLD_RATE 120\.0/);
+  assert.match(shadowcomp, /floor\(LF_HOLD_RATE \* frameTime \+ fract\(float\(frameCounter % 1024\) \* 0\.61803398875\)\) \/ 255\.0;/);
+});
