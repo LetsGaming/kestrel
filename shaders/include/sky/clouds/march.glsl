@@ -80,12 +80,13 @@ bool cloud_roots(float b, float c, out float lo, out float hi) {
 bool cloud_span(vec3 dir, out float t0, out float t1) {
   t0 = 0.0;
   t1 = 0.0;
-  if (dir.y < -0.05) {
+  // The fade of cloud_main is 0 below -0.16, so no ray under it is marched.
+  if (dir.y < -0.16) {
     return false;
   }
   vec2 sl = cloud_slab();
-  float y0 = sl.x;
-  float y1 = y0 + sl.y;
+  float y0 = sl.x - CLOUD_BASE_DROP;
+  float y1 = sl.x + sl.y;
   float cy = cameraPosition.y;
   float b = (CLOUD_EARTH_R + cy) * dir.y;
   float ci = (cy - y0) * (2.0 * CLOUD_EARTH_R + cy + y0);
@@ -96,12 +97,22 @@ bool cloud_span(vec3 dir, out float t0, out float t1) {
   float ohi;
   bool hit_i = cloud_roots(b, ci, ilo, ihi);
   bool hit_o = cloud_roots(b, co, olo, ohi);
+  // The 1500 block window starts where the ray enters the real slab at its base. Counted from the dropped shell, a low ray
+  // would lose the part of the window that it spends in the empty drop zone.
+  float tw = 0.0;
   if (cy < y0) {
     if (!hit_i || !hit_o) {
       return false;
     }
     t0 = ihi;
     t1 = ohi;
+    tw = t0;
+    float cb = (cy - sl.x) * (2.0 * CLOUD_EARTH_R + cy + sl.x);
+    float blo;
+    float bhi;
+    if (cloud_roots(b, cb, blo, bhi)) {
+      tw = max(t0, bhi);
+    }
   } else if (cy <= y1) {
     t0 = 0.0;
     t1 = hit_o ? ohi : 0.0;
@@ -114,6 +125,7 @@ bool cloud_span(vec3 dir, out float t0, out float t1) {
     }
     t0 = olo;
     t1 = ohi;
+    tw = t0;
     if (hit_i && ilo > 0.0) {
       t1 = ilo;
     }
@@ -122,7 +134,7 @@ bool cloud_span(vec3 dir, out float t0, out float t1) {
   if (t1 <= t0 || t0 > CLOUD_RANGE_END) {
     return false;
   }
-  t1 = min(min(t1, t0 + 1500.0), CLOUD_RANGE_END);
+  t1 = min(min(t1, tw + 1500.0), CLOUD_RANGE_END);
   return true;
 }
 
@@ -159,7 +171,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   vec2 sl = cloud_slab();
   float y1 = sl.x + sl.y;
   float cy = cameraPosition.y;
-  bool inside = cy > sl.x && cy < y1;
+  bool inside = cy > sl.x - CLOUD_BASE_DROP && cy < y1;
   float time = frameTimeCounter;
   vec3 org = vec3(cameraPosition.x, cy, cameraPosition.z);
   float jit = cloud_ign();
@@ -223,12 +235,10 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   cool = mix(cool, vec3(0.86, 0.72, 1.12), 0.6 * golden);
 
   float trans = 1.0;
-  float od_view = 0.0;
   float od_light = 0.0;
   float od_up = 0.0;
   float od_short = 0.0;
   float od_ao = 0.0;
-  float dmax = 0.0;
   int n_lit = 0;
   vec3 acc = vec3(0.0);
   float hit_t = 0.0;
@@ -250,7 +260,6 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     if (inside) {
       d *= smoothstep(0.0, 24.0, tt);
     }
-    dmax = max(dmax, d);
     if (d <= 0.0003) {
       tt += ds * min(skip, CLOUD_CLEAR_SKIP);
       continue;
@@ -362,7 +371,6 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     if (hit_t == 0.0) {
       hit_t = t_here;
     }
-    od_view += ext;
     trans *= tr;
     if (trans < CLOUD_STOP) {
       acc += trans * l;
@@ -384,7 +392,7 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
   vec3 rgb = cloud_finish(rgb0, (hit_t > 0.0 ? hit_t : t0) * mix(0.55, 0.3, core), dir, sky, dw, 1.0);
   rgb *= 1.0 + 0.5 * cs.rain_k * (1.0 - smoothstep(0.02, 0.3, dir.y));
   float fade_k = nkn * (1.0 - dw);
-  float fade = smoothstep(-0.02, mix(0.02, 0.1, fade_k), dir.y) * (1.0 - smoothstep(mix(CLOUD_FADE_START, 0.55 * CLOUD_RANGE_END, fade_k), CLOUD_RANGE_END, hit_t));
+  float fade = smoothstep(-0.16, -0.1, dir.y) * (1.0 - smoothstep(mix(CLOUD_FADE_START, 0.55 * CLOUD_RANGE_END, fade_k), CLOUD_RANGE_END, hit_t));
   return vec4(rgb * a * fade, 1.0 - a * fade);
 }
 

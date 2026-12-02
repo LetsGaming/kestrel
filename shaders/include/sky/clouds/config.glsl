@@ -57,6 +57,17 @@ const float CLOUD_P_ERODE = 1.8;
 const float CLOUD_P_BUMP = 1.1;
 const float CLOUD_BASE_SHIFT = 70.0;
 const float CLOUD_BASE_THIN = 0.3;
+// Ragged bottoms, all in blocks and the same in every weather, so a thin rain deck is dented as much as a thick layer.
+// Roll, noise and fine are the full spans by which the base moves down or up: between clouds (550 blocks), within a cloud
+// (230 blocks) and in small shreds (85 blocks). Drop is how far a bottom can hang below the slab base; the march starts
+// there, so it must be larger than half the sum of the three spans plus CLOUD_BASE_SHIFT. Hang thin is the density left in
+// the lowest hanging parts, and hang blocks the height over which they thin out, so they read as wisps and not as lumps.
+const float CLOUD_BASE_ROLL = 90.0;
+const float CLOUD_BASE_NOISE = 60.0;
+const float CLOUD_BASE_FINE = 26.0;
+const float CLOUD_BASE_DROP = 130.0;
+const float CLOUD_HANG_THIN = 0.45;
+const float CLOUD_HANG_BLOCKS = 50.0;
 const float CLOUD_ZENITH_GAP = 0.35;
 const float CLOUD_DECK_STREAK = 0.8;
 

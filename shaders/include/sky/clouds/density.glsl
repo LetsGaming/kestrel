@@ -24,7 +24,7 @@ float cloud_alt(vec3 p) {
 
 // Cloud extinction per block at world position p. hf returns the height inside the cloud, 0 at the base and 1 at its
 // top. skip returns how much longer than normal the march may step from here (CLOUD_CLEAR_SKIP in clear sky, 1.4 in air above a dome,
-// 1 inside or next to cloud). lod 1 is the view march, lod 0 the light taps. The shape is a footprint rule: the core
+// 1.4 under a cloud bottom, 1 inside or next to cloud). lod 1 is the view march, lod 0 the light taps. The shape is a footprint rule: the core
 // measure k of the weather blob minus a ramp that grows with the height fraction u, so the base is wide and
 // flat, the top is round and the middle of a big blob is the tallest. Noises on the height vary the tops further. Worley
 // erosion and bumps cut lobes into it (after a two scale domain warp) and a ramp ends it: sharp at the sides, soft at the
@@ -35,7 +35,7 @@ float cloud_density_t(vec3 p, float t, float fp, int lod, out float hf, out floa
   vec2 sl = cloud_slab();
   float alt = cloud_alt(p);
   float h0 = (alt - sl.x) / sl.y;
-  if (h0 < -0.25 || h0 > 1.0) {
+  if (h0 < -CLOUD_BASE_DROP / sl.y || h0 > 1.0) {
     return 0.0;
   }
   float hs = max(h0, 0.0) * sl.y;
@@ -52,23 +52,41 @@ float cloud_density_t(vec3 p, float t, float fp, int lod, out float hf, out floa
   float cellw = (1.0 - smoothstep(0.05, 0.55, cw.w)) * (1.0 - rk);
   cloud_cell_w = cellw;
   float h = h0 - (cw.y - 0.5) * (CLOUD_BASE_SHIFT / sl.y) * (1.0 - rk);
-  if (h < 0.0 || h > 1.0) {
+  if (h > 1.0) {
+    return 0.0;
+  }
+  float flat_k = 1.0 - smoothstep(0.15, 0.45, cw.y);
+  // The base noise moves the bottom both ways, by the same number of blocks in every weather. Each noise term is at most half its
+  // span, so the height is tested with the bounds first, and a sample under the base never computes the noises.
+  float noise_span = CLOUD_BASE_NOISE * (1.0 - 0.5 * flat_k);
+  float hb_max = h + 0.5 * (noise_span + CLOUD_BASE_FINE + CLOUD_BASE_ROLL) / sl.y;
+  if (hb_max <= 0.0) {
+    skip = 1.4;
+    return 0.0;
+  }
+  float bn = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 230.0) + vec2(3.3, 8.8));
+  float b2 = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 85.0) + vec2(8.1, 2.4));
+  float hb_part = h + ((bn - 0.5) * noise_span + (b2 - 0.5) * CLOUD_BASE_FINE + 0.5 * CLOUD_BASE_ROLL) / sl.y;
+  if (hb_part <= 0.0) {
+    skip = 1.4;
+    return 0.0;
+  }
+  float roll = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 550.0) + vec2(1.4, 6.9));
+  float hb = h + ((bn - 0.5) * noise_span + (b2 - 0.5) * CLOUD_BASE_FINE + (roll - 0.5) * CLOUD_BASE_ROLL) / sl.y;
+  if (hb <= 0.0) {
+    skip = 1.4;
     return 0.0;
   }
   float tall = smoothstep(0.65, 0.95, cw.y);
-  float flat_k = 1.0 - smoothstep(0.15, 0.45, cw.y);
   float thin = 1.0 - smoothstep(0.04, 0.16, cw.y);
   float ht = mix(mix(0.28, 0.46, tall), 0.15, flat_k);
   ht = mix(ht, 0.1, thin);
   ht = mix(ht, 0.5, rk);
-  float bn = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 230.0) + vec2(3.3, 8.8));
   ht *= mix(0.78, 1.22, bn);
   ht *= mix(0.65, 1.45, cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 1500.0) + vec2(9.7, 4.1)));
-  float b2 = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 85.0) + vec2(8.1, 2.4));
   ht *= 1.0 + CLOUD_CELL_TOP * cellw * (b2 - 0.5) * 1.6;
-  float hb = h + (bn - 0.5) * 0.16 * (1.0 - 0.5 * flat_k) + (b2 - 0.5) * 0.08;
   float bot = smoothstep(0.0, mix(0.05, 0.11, flat_k) * (1.0 - CLOUD_CELL_BASE * cellw), hb);
-  float u = h / ht;
+  float u = max(h, 0.0) / ht;
   float kk = saturate(cw.w * 1.15 + 0.05);
   vec2 wnd = cloud_wind(t);
   vec3 pw = vec3(p.x + wnd.x, alt + t * 0.4, p.z + wnd.y);
@@ -88,6 +106,7 @@ float cloud_density_t(vec3 p, float t, float fp, int lod, out float hf, out floa
     d0 *= mix(1.0, 0.4 + 1.1 * st, rk * CLOUD_DECK_STREAK);
   }
   d0 *= smoothstep(0.02, 0.5, cw.x) * (1.0 - 0.6 * thin * (1.0 - rk));
+  d0 *= mix(1.0, CLOUD_HANG_THIN, saturate(-h * sl.y / CLOUD_HANG_BLOCKS));
   if (rk > 0.02) {
     float rp = cloud_vnoise2(CLOUD_ROT * (p.xz + cloud_wind(t)) * (1.0 / 260.0) + vec2(5.2, 1.9));
     d0 *= mix(1.0, 0.45 + 1.2 * rp, rk * 0.9);
