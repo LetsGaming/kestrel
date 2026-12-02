@@ -55,7 +55,8 @@ bool taa_reproject(vec2 uv0, float depth, out vec2 uv_prev, out float cur_dist, 
   vec3 rel = view_to_world_rel(view_pos_from_depth(uv0, depth));
   vec3 prev_rel = rel;
   if (depth < 1.0) {
-    prev_rel = rel + (cameraPosition - previousCameraPosition);
+    // Whole blocks and fractions apart: a float camera position is only exact to 1/512 block 30000 blocks out.
+    prev_rel = rel + (vec3(cameraPositionInt - previousCameraPositionInt) + (cameraPositionFract - previousCameraPositionFract));
   }
   cur_dist = length(rel);
   prev_dist = length(prev_rel);

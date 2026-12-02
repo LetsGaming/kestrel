@@ -316,3 +316,13 @@ test('#23 the rain style leaves snow alone: white texels are snow, the blue vani
   assert.match(weather, /if \(snow\) \{\n    tex = plain;\n  \} else if \(snow_texel\(tex\)\) \{\n    tex\.a = 0\.0;/);
   assert.match(weather, /float thin = snow \? 0\.0 : /);
 });
+
+test('#23 the TAA camera motion is built from whole blocks and fractions, which stay exact far from the origin', () => {
+  const prev = 29999.7, now = 29999.7123;
+  const f = Math.fround;
+  const floatDelta = f(f(now) - f(prev));
+  const splitDelta = f(f(Math.floor(now) - Math.floor(prev)) + f(f(now - Math.floor(now)) - f(prev - Math.floor(prev))));
+  assert.ok(Math.abs(floatDelta - 0.0123) > 1e-3, 'a float position loses the motion');
+  assert.ok(Math.abs(splitDelta - 0.0123) < 1e-6);
+  assert.match(read('include/post/taa.glsl'), /prev_rel = rel \+ \(vec3\(cameraPositionInt - previousCameraPositionInt\) \+ \(cameraPositionFract - previousCameraPositionFract\)\);/);
+});

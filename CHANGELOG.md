@@ -19,6 +19,7 @@
 - Nether embers no longer change when you cross certain block coordinates.
 - Cloud detail follows the screen height and the field of view, so it no longer fades too early at 4K.
 - Snow is no longer stretched and thinned by the rain style.
+- Smooth Edges: Smooth keeps its precision while you move far from the world origin.
 
 ## 1.1.0 - 2026-12-02
 
