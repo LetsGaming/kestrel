@@ -74,12 +74,11 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
   {
     c = light_surface(srgb_to_linear(col.rgb), n, lm, 1.0, GB_FLAG_LOD);
     a = col.a;
+#if WATER_QUALITY == 0
     if (isEyeInWater == 0) {
-      float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, -dir)), 5.0);
-      vec3 refl = sky_radiance(reflect(dir, n)) * (0.15 + 0.85 * lm.y);
-      c = mix(c, refl, fres);
-      a = mix(a, 1.0, fres);
+      c = water_simple(c, n, dir, lm.y, a);
     }
+#endif
   }
   c = fog_apply(c, rel, dir);
   out_c3 = vec4(hdr_safe(c * a), a);

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- With Water Detail Simple, loaded water and far water now look the same, without a step between them.
 - Open water no longer shows a ring where the shadow of the loaded chunks switched off early.
 - With reflections off, the clouds mirrored in the water no longer end in a line where far terrain begins.
 - At sunset and sunrise the clouds no longer switch to moon light while the sun is still up.

@@ -140,6 +140,16 @@ float water_schlick(float c) {
   return 0.02 + 0.98 * p2 * p2 * p;
 }
 
+#if WATER_QUALITY == 0
+// Water Detail Simple, one model for chunk and LOD water so no border shows: the lit texture under a sky mirror.
+vec3 water_simple(vec3 lit, vec3 n, vec3 dir, float sky_light, inout float alpha) {
+  float fres = water_schlick(saturate(dot(n, -dir)));
+  vec3 refl = sky_radiance(reflect(dir, n)) * (0.15 + 0.85 * sky_light);
+  alpha = mix(alpha, 1.0, fres);
+  return mix(lit, refl, fres);
+}
+#endif
+
 #if WATER_FOAM && !defined(LOD_PATH)
 // Thin white edge where the water is shallow (vertical depth to the opaque pixel behind it below about 0.3 blocks),
 // broken up by two slow sines and lapping in and out. Fades out between 28 and 80 blocks. thick is the path length

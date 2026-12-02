@@ -245,11 +245,20 @@ void main() {
   alpha = col.a * col.a;
 #endif
 #if defined TRANS_REFLECT && GLASS_REFLECTIONS
-  if (isEyeInWater == 0) {
+  if (isEyeInWater == 0 && !(WATER_QUALITY == 0 && v_water > 0.5)) {
     float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, -dir)), 5.0);
     vec3 refl = sky_radiance(reflect(dir, n)) * (0.15 + 0.85 * v_lm.y);
     lit = mix(lit, refl, fres);
     alpha = mix(alpha, 1.0, fres);
+  }
+#endif
+#if defined TRANS_REFLECT && WATER_QUALITY == 0
+  if (v_water > 0.5 && isEyeInWater == 0) {
+#ifdef TRANS_TINT
+    out_c0 = vec4(1.0);
+#endif
+    alpha = col.a;
+    lit = water_simple(lit, n, dir, v_lm.y, alpha);
   }
 #endif
   lit = fog_apply(lit, fp_hand ? vec3(0.0) : v_rel, dir);
