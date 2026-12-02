@@ -165,17 +165,21 @@ vec3 bloom_down(sampler2D src, vec2 frag, int ratio, float prefilter_gain) {
 }
 
 // 3 by 3 tent of bilinear taps one texel apart (weights 1 2 1 per axis), so a coarse level shows neither blocks nor a
-// square footprint.
+// square footprint. That tent is four texel weights per axis, (1 - f, 2 - f, 1 + f, f) / 4 with f the fraction of the sample
+// position, and two bilinear taps read them as two pairs: one at the first pair of texels, one at the second. 4 taps, not 9.
 vec3 bloom_up(sampler2D lvl, vec2 uv) {
-  vec2 h = 1.0 / vec2(textureSize(lvl, 0));
-  vec3 s = vec3(0.0);
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      float w = ((i == 0) ? 2.0 : 1.0) * ((j == 0) ? 2.0 : 1.0) * 0.0625;
-      s += texture(lvl, uv + vec2(float(i), float(j)) * h).rgb * w;
-    }
-  }
-  return s;
+  vec2 size = vec2(textureSize(lvl, 0));
+  vec2 pf = uv * size - 0.5;
+  vec2 m = floor(pf);
+  vec2 f = pf - m;
+  vec2 wa = (3.0 - 2.0 * f) * 0.25;
+  vec2 wb = (1.0 + 2.0 * f) * 0.25;
+  vec2 pa = (m - 0.5 + (2.0 - f) / (3.0 - 2.0 * f)) / size;
+  vec2 pb = (m + 1.5 + f / (1.0 + 2.0 * f)) / size;
+  return texture(lvl, vec2(pa.x, pa.y)).rgb * (wa.x * wa.y)
+       + texture(lvl, vec2(pb.x, pa.y)).rgb * (wb.x * wa.y)
+       + texture(lvl, vec2(pa.x, pb.y)).rgb * (wa.x * wb.y)
+       + texture(lvl, vec2(pb.x, pb.y)).rgb * (wb.x * wb.y);
 }
 
 vec3 bloom_gather(vec2 uv) {

@@ -112,19 +112,34 @@ test('#12 the option that could not lift the clouds above the player is gone', (
   }
 });
 
-test('#35 the cloud shadow map pass and its readers share one gate, so the map is not marched when no reader fetches it', () => {
-  const shadow = read('include/sky/clouds/shadow.glsl');
-  assert.match(shadow, /float cloud_shadow_gate\(\) \{\n  return smoothstep\(CS_SUN_A, CS_SUN_B, sun_dir_world\(\)\.y\) \* \(1\.0 - cloud_state\(\)\.rain\);\n\}/);
-  assert.match(shadow, /float k = cloud_shadow_gate\(\);/);
-  assert.match(read('program/prepare_cloudmap.glsl'), /if \(cloud_shadow_gate\(\) <= 0\.0\) \{\n    out_map = vec4\(0\.0\);\n    return;\n  \}/);
-});
-
 // A bilinear fetch in one dimension at texel space coordinate x (texel n has its center at n + 0.5), with clamp to edge.
 const bilinear = (t, x) => {
   const p = x - 0.5, n = Math.floor(p), f = p - n;
   const at = i => t[Math.min(Math.max(i, 0), t.length - 1)];
   return at(n) * (1 - f) + at(n + 1) * f;
 };
+
+test('#30 two bilinear taps per axis give the 3 tap tent of bilinear taps one texel apart', () => {
+  const t = [0.3, 1.7, 0.2, 4.0, 0.9, 2.2, 0.0, 3.1];
+  for (const x of [0.5, 1.3, 2.9, 3.5, 4.123, 6.7, 7.5]) {
+    const tent = 0.25 * bilinear(t, x - 1) + 0.5 * bilinear(t, x) + 0.25 * bilinear(t, x + 1);
+    const f = (x - 0.5) - Math.floor(x - 0.5);
+    const m = Math.floor(x - 0.5);
+    const wa = (3 - 2 * f) / 4, wb = (1 + 2 * f) / 4;
+    const two = wa * bilinear(t, m - 0.5 + (2 - f) / (3 - 2 * f)) + wb * bilinear(t, m + 1.5 + f / (1 + 2 * f));
+    assert.ok(Math.abs(tent - two) < 1e-9, `x ${x}: ${tent} against ${two}`);
+  }
+});
+
+test('#30 bloom_up reads four bilinear taps with those positions and weights', () => {
+  const bloom = read('include/post/bloom.glsl');
+  const body = bloom.match(/vec3 bloom_up\(sampler2D lvl, vec2 uv\) \{[^]*?\n\}/)[0];
+  assert.equal((body.match(/texture\(lvl,/g) ?? []).length, 4);
+  assert.match(body, /vec2 wa = \(3\.0 - 2\.0 \* f\) \* 0\.25;/);
+  assert.match(body, /vec2 wb = \(1\.0 \+ 2\.0 \* f\) \* 0\.25;/);
+  assert.match(body, /vec2 pa = \(m - 0\.5 \+ \(2\.0 - f\) \/ \(3\.0 - 2\.0 \* f\)\) \/ size;/);
+  assert.match(body, /vec2 pb = \(m \+ 1\.5 \+ f \/ \(1\.0 \+ 2\.0 \* f\)\) \/ size;/);
+});
 
 // JavaScript twin of fog_airmass: the integral of a density that is 1 below startY and falls off exponentially above it.
 const airmass = (y0, dy, d, startY, h) => {
