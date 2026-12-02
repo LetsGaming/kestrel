@@ -230,3 +230,10 @@ test('#22 only a full cube face stores the opaque voxel code, once', () => {
   assert.match(shadow, /all\(lessThan\(d \* tang - \(vec3\(1\.0\) - tang\), vec3\(-0\.45\)\)\)/);
   assert.match(shadow, /#define LF_FACE_MIN_ASPECT 0\.8/);
 });
+
+test('#22 conduits and ender chests reach the voxel image as block entities and cast no new shadow', () => {
+  assert.match(read('shaders.properties'), /#if COLORED_LIGHT_ENABLE == 1\nshadowLightBlockEntities = true\n#endif/);
+  const shadow = read('program/shadow.glsl');
+  assert.match(shadow, /if \(blockEntityId == BLOCK_ID_CONDUIT \|\| blockEntityId == BLOCK_ID_ENDER_CHEST\)/);
+  assert.match(shadow, /#if defined\(LF_ACTIVE\) && SHADOW_BLOCK_ENTITIES == 0[^#]*if \(blockEntityId > 1\) \{\n    gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\);/);
+});

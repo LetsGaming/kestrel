@@ -24,6 +24,7 @@ Each vertex of the shadow pass computes its block center and writes one byte int
 
 - **Block center.** `at_midBlock.xyz / 64` is the offset from the vertex to the block center.
 - **Codes.** An emitter vertex writes its table index (up to `LF_VOXEL_MAX`). Only `shadow_solid` also writes the opaque code, and only for full cube faces, one store per quad. A face counts as full when its corner lies at the block edges and its texture is about square, so slab sides and fence post tops do not count. For this reason leaves, glass panes and plants never block light.
+- **Block entities.** Conduits and ender chests have no chunk geometry. `shadowLightBlockEntities` puts their models into the shadow pass, and `lf_voxelize_block_entity` writes their code. They cast no shadow unless `SHADOW_BLOCK_ENTITIES` is on.
 - **Range guard.** The shader writes only cells inside the window and near `COLORED_LIGHT_DISTANCE`. Lights outside the shadow pass are not injected.
 
 ### Hue field (compute)

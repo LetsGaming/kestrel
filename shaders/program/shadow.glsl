@@ -2,6 +2,7 @@
 #include "/include/uniforms.glsl"
 #include "/include/lighting/shadow.glsl"
 #include "/include/lighting/lightfield.glsl"
+#include "/include/block_ids.glsl"
 
 #ifdef STAGE_VERTEX
 
@@ -33,6 +34,33 @@ in vec4 mc_midTexCoord;
 #ifdef LF_ACTIVE
 in vec4 at_midBlock;
 layout(r8ui) uniform writeonly uimage3D lightvoxel;
+uniform int blockEntityId;
+uniform mat4 shadowModelViewInverse;
+
+// center is the camera relative position of any point inside the block.
+void lf_store(vec3 center, uint code) {
+  vec3 frac_cam = cameraPosition - floor(cameraPosition);
+  vec3 cam = floor(cameraPosition);
+  ivec3 cf = ivec3(cam);
+  ivec3 cell = ivec3(floor(center + frac_cam)) + cf;
+  ivec3 w = cell - lf_origin(cf);
+  if (lf_outside(w)) {
+    return;
+  }
+  vec3 from_cam = vec3(w - LF_HALF) + 0.5;
+  if (dot(from_cam, from_cam) > float((COLORED_LIGHT_DISTANCE + 2) * (COLORED_LIGHT_DISTANCE + 2))) {
+    return;
+  }
+  imageStore(lightvoxel, lf_index(cell), uvec4(code, 0u, 0u, 0u));
+}
+
+// Conduits and ender chests have no chunk geometry, so their block entity model injects them. Its vertices are in shadow
+// view space, and the block is the one just behind the face of the vertex.
+void lf_voxelize_block_entity(uint code) {
+  vec3 rel = (shadowModelViewInverse * (modelViewMatrix * vec4(vaPosition + chunkOffset, 1.0))).xyz;
+  vec3 n = mat3(shadowModelViewInverse) * (normalMatrix * vaNormal);
+  lf_store(rel - n * 0.01, code);
+}
 
 void lf_voxelize(vec3 rel) {
   // Conservative reject before the center math: most shadow vertices lie far outside the voxel volume.
@@ -45,7 +73,6 @@ void lf_voxelize(vec3 rel) {
   }
   // at_midBlock points from the vertex to the block center.
   vec3 center = rel + m;
-  vec3 frac_cam = cameraPosition - floor(cameraPosition);
   int id = int(mc_Entity.x + 0.5);
   uint code = 0u;
   if (id >= 1 && id <= LF_VOXEL_MAX) {
@@ -65,27 +92,19 @@ void lf_voxelize(vec3 rel) {
     }
   }
 #endif
-  if (code == 0u) {
-    return;
+  if (code != 0u) {
+    lf_store(center, code);
   }
-  vec3 cam = floor(cameraPosition);
-  ivec3 cf = ivec3(cam);
-  ivec3 cell = ivec3(floor(center + frac_cam)) + cf;
-  ivec3 w = cell - lf_origin(cf);
-  if (lf_outside(w)) {
-    return;
-  }
-  vec3 from_cam = vec3(w - LF_HALF) + 0.5;
-  if (dot(from_cam, from_cam) > float((COLORED_LIGHT_DISTANCE + 2) * (COLORED_LIGHT_DISTANCE + 2))) {
-    return;
-  }
-  imageStore(lightvoxel, lf_index(cell), uvec4(code, 0u, 0u, 0u));
 }
 #endif
 
 void main() {
 #ifdef LF_ACTIVE
-  lf_voxelize(vaPosition + chunkOffset);
+  if (blockEntityId == BLOCK_ID_CONDUIT || blockEntityId == BLOCK_ID_ENDER_CHEST) {
+    lf_voxelize_block_entity(uint(blockEntityId));
+  } else {
+    lf_voxelize(vaPosition + chunkOffset);
+  }
 #endif
   vec3 pos = vaPosition + chunkOffset;
 #if FOLIAGE_WAVING > 0
@@ -94,6 +113,13 @@ void main() {
   vec4 p = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
   p.xy = shadow_distort(p.xy);
   gl_Position = p;
+#if defined(LF_ACTIVE) && SHADOW_BLOCK_ENTITIES == 0
+  // The light block entities are in the shadow pass for the voxels only and cast no shadow. Terrain has -1, entities 0
+  // and block items 1.
+  if (blockEntityId > 1) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  }
+#endif
 #ifdef SHADOW_ALPHA_TEST
   v_uv = vaUV0;
 #endif

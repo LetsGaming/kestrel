@@ -11,6 +11,7 @@
 - Peaks and tall builds inside the cloud layer are now behind the clouds instead of clear in front of them (not at the Flat cloud quality).
 - The light of a held item no longer goes missing far from the world origin (beyond 30000 blocks).
 - Colored light is no longer stopped by the sides of slabs and the tops of fence posts.
+- Conduits and ender chests now give colored light.
 
 ## 1.1.0 - 2026-12-02
 
