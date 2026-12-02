@@ -87,3 +87,10 @@ test('#22 the AO radius cap follows the screen height and the respawn anchor lig
 test('#23 only up facing water writes the water marker that the screen reflection reads', () => {
   assert.match(read('program/gbuffers_translucent.glsl'), /out_slope = n\.y > 0\.9 \? water_pack\(sl, sky_w\) : vec4\(0\.0, 0\.0, 0\.0, 1\.0\);/);
 });
+
+test('#23 the drifting snow and sand blend the two time bases at the wrap of frameTimeCounter', () => {
+  const drift = read('include/drift.glsl');
+  assert.match(drift, /float k = smoothstep\(0\.0, DRIFT_WRAP_FADE, t\);/);
+  assert.match(drift, /wrap_weight\(k, i\) \* drift_streamers\(xz, wrap_time\(t, i\), footprint, shaded\)/);
+  assert.match(drift, /drift_streamers_wrapped\(texel, frameTimeCounter, footprint, snow\)/);
+});

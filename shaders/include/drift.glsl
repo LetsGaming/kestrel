@@ -53,6 +53,21 @@ vec2 drift_streamers(vec2 xz, float t, float footprint, bool shaded) {
   return vec2(cover, shade);
 }
 
+// The pattern moves with frameTimeCounter, which wraps at 3600 s and would move it by an hour of wind at once. For
+// DRIFT_WRAP_FADE seconds after the wrap the old and the new time base are blended, like the clouds and the water waves do.
+const float DRIFT_WRAP_FADE = 6.0;
+vec2 drift_streamers_wrapped(vec2 xz, float t, float footprint, bool shaded) {
+  float k = smoothstep(0.0, DRIFT_WRAP_FADE, t);
+  if (k >= 1.0) {
+    return drift_streamers(xz, t, footprint, shaded);
+  }
+  vec2 acc = vec2(0.0);
+  for (int i = 0; i < 2; i++) {
+    acc += wrap_weight(k, i) * drift_streamers(xz, wrap_time(t, i), footprint, shaded);
+  }
+  return acc;
+}
+
 // Tints the sRGB encoded albedo of an upward, sky open sand or snow face.
 vec3 drift_apply(vec3 albedo, int id, vec3 world, vec3 n_world, float sky_light) {
   bool sand = id == BLOCK_ID_DRIFT_SAND;
@@ -68,7 +83,7 @@ vec3 drift_apply(vec3 albedo, int id, vec3 world, vec3 n_world, float sky_light)
   float strength = (DRIFT_SAND_SNOW >= 2 ? 0.8 : 0.6) * (0.75 + 0.25 * storm) * k;
   // The pattern is sampled once per texel of a 16 pixel block face, so it matches the blocky surface.
   vec2 texel = (floor(world.xz * 16.0) + 0.5) / 16.0;
-  vec2 s = drift_streamers(texel, frameTimeCounter, footprint, snow) * strength;
+  vec2 s = drift_streamers_wrapped(texel, frameTimeCounter, footprint, snow) * strength;
   vec3 dust = sand ? min(albedo * vec3(1.16, 1.13, 1.08) + 0.07, vec3(1.0)) : vec3(1.0);
   return mix(albedo, dust, saturate(s.x)) * (1.0 - vec3(0.12, 0.09, 0.04) * s.y);
 }
