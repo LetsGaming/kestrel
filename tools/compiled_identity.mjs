@@ -168,14 +168,46 @@ function profileSets(props, name) {
   return sets;
 }
 
-// A single option value can only change programs whose source names the option.
-function referencing(root, option) {
+// Every macro of settings.glsl whose value can depend on the option: the option itself, macros whose value names a derived
+// name, and macros defined inside an #if or #elif branch whose condition names a derived name. Repeated until no new name
+// appears. The branch rule is conservative: #else counts as the condition of the whole group.
+export function derivedNames(settings, option) {
+  const names = new Set([option]);
+  const mentions = text => [...names].some(n => new RegExp(String.raw`\b${n}\b`).test(text));
+  const defines = [];
+  const stack = [];
+  for (const line of settings.split(/\r?\n/)) {
+    const d = line.match(/^\s*#\s*(if|ifdef|ifndef|elif|else|endif|define)\b(.*)$/);
+    if (!d) continue;
+    if (d[1] === 'if' || d[1] === 'ifdef' || d[1] === 'ifndef') stack.push(d[2]);
+    else if (d[1] === 'elif') stack[stack.length - 1] += ' ' + d[2];
+    else if (d[1] === 'endif') stack.pop();
+    else if (d[1] === 'define') {
+      const m = d[2].match(/^\s+(\w+)\s*(.*)$/);
+      if (m) defines.push({ name: m[1], value: m[2], conditions: stack.join(' ') });
+    }
+  }
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const def of defines) {
+      if (!names.has(def.name) && (mentions(def.value) || mentions(def.conditions))) { names.add(def.name); grown = true; }
+    }
+  }
+  return names;
+}
+
+// Option names of --set that settings.glsl does not define.
+export function unknownOptions(root, names) {
+  const settings = fs.readFileSync(path.join(root, 'shaders', 'settings.glsl'), 'utf8');
+  const known = new Set([...settings.matchAll(/^\s*#\s*define\s+(\w+)/gm)].map(m => m[1]));
+  return names.filter(n => !known.has(n));
+}
+
+// A single option value can only change programs whose source names the option or a name derived from it.
+export function referencing(root, option) {
   const pack = treeOf(root, {});
-  const re = new RegExp(String.raw`\b${option}\b`);
   const files = new Map([...pack.tree].filter(([rel]) => rel !== 'settings.glsl').map(([rel, full]) => [rel, fs.readFileSync(full, 'utf8')]));
-  const derived = [option];
-  const settings = fs.readFileSync(pack.tree.get('settings.glsl'), 'utf8');
-  for (const m of settings.matchAll(/^\s*#define\s+(\w+)\s+(.*)$/gm)) if (re.test(m[2]) && m[1] !== option) derived.push(m[1]);
+  const derived = [...derivedNames(fs.readFileSync(pack.tree.get('settings.glsl'), 'utf8'), option)];
   const any = new RegExp(String.raw`\b(${derived.join('|')})\b`);
   return rel => {
     try {
@@ -199,6 +231,8 @@ async function main() {
     else { console.error(`unknown argument: ${argv[i]}`); process.exit(2); }
   }
   if (!o.a || !o.b) { console.error('usage: node tools/compiled_identity.mjs --a DIR --b DIR [--set N=V,..] [--tier fast|full] [--show N] [--no-meta]'); process.exit(2); }
+  const unknown = [...unknownOptions(o.a, Object.keys(o.sets)), ...unknownOptions(o.b, Object.keys(o.sets))];
+  if (unknown.length) { console.error(`unknown option name in --set: ${[...new Set(unknown)].join(', ')}`); process.exit(2); }
   const bin = findBinary();
   const configs = Object.keys(o.sets).length ? [{ name: 'custom', sets: o.sets }] : configurations(o.b, o.tier);
   const cache = new Map();

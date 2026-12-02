@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { compareTrees } from '../compiled_identity.mjs';
+import { compareTrees, derivedNames, referencing, unknownOptions } from '../compiled_identity.mjs';
 
 const FRAG = `#version 330 core
 #include "/settings.glsl"
@@ -102,4 +103,40 @@ test('option overrides reach both trees', async () => {
   const lib = LIB.replace('float(MODE)', '(MODE == 1 ? 1.0 : 3.0)');
   assert.equal((await run({ 'lib.glsl': lib })).ok, true);
   assert.equal((await run({ 'lib.glsl': lib }, { sets: { MODE: '2' } })).ok, false);
+});
+
+const DERIVED_SETTINGS = `#define EDGE_SMOOTHING 0 //[0 1 2]
+#define OTHER 5 //[5 6]
+#if EDGE_SMOOTHING == 2
+#define TAA_ENABLED 1
+#else
+#define TAA_ENABLED 0
+#endif
+#define AA_FXAA (TAA_ENABLED == 0)
+#define UNRELATED 3
+`;
+
+test('names set inside an #if on the option, and names derived from those, are derived', () => {
+  const names = derivedNames(DERIVED_SETTINGS, 'EDGE_SMOOTHING');
+  assert.deepEqual([...names].sort(), ['AA_FXAA', 'EDGE_SMOOTHING', 'TAA_ENABLED']);
+  assert.deepEqual([...derivedNames(DERIVED_SETTINGS, 'OTHER')], ['OTHER']);
+});
+
+test('a program that uses only a derived name is reached by the option', () => {
+  const root = pack({ 'settings.glsl': DERIVED_SETTINGS, 'lib.glsl': LIB.replace('float(MODE)', 'float(TAA_ENABLED)') });
+  const reached = referencing(root, 'EDGE_SMOOTHING');
+  assert.equal(reached('world0/final.fsh'), true);
+  assert.equal(referencing(root, 'OTHER')('world0/final.fsh'), false);
+});
+
+test('an option name that does not exist is reported', () => {
+  const root = pack({ 'settings.glsl': DERIVED_SETTINGS });
+  assert.deepEqual(unknownOptions(root, ['EDGE_SMOOTHING', 'EDGE_SMOOTHNG', 'OTHER']), ['EDGE_SMOOTHNG']);
+});
+
+test('--set with a misspelled option name exits with 2 and names it', () => {
+  const root = pack({ 'settings.glsl': DERIVED_SETTINGS });
+  const r = spawnSync(process.execPath, ['tools/compiled_identity.mjs', '--a', root, '--b', root, '--set', 'EDGE_SMOOTHNG=2'], { cwd: path.resolve(import.meta.dirname, '..', '..'), encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /EDGE_SMOOTHNG/);
 });
