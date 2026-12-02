@@ -201,7 +201,8 @@ void main() {
     int w_flags = 0;
     // The LOD water takes sky light 1.0 and the LOD light model; the chunk water joins it over the same range.
     w_lm.y = mix(v_lm.y, 1.0, lod_k);
-    if (lod_k > 0.999) {
+    // The LOD light model has no shadow map, so it starts only where the map has ended. Sooner it draws a ring.
+    if (lod_k > 0.999 && dist >= float(SHADOW_DISTANCE)) {
       w_flags = GB_FLAG_LOD;
     }
     vec3 c = water_shade(nw, n, v_rel, dir, thick, shore_k, v_color.rgb, w_lm, w_flags,
