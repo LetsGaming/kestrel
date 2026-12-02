@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyze, lightShadowIssues, parseProperties, tooltipValueMismatches, HIDDEN_OPTIONS, MAX_TITLE, REQUIRED_PROFILES } from '../check_options.mjs';
+import { analyze, lightShadowIssues, parseArgs, parseProperties, tooltipValueMismatches, HIDDEN_OPTIONS, MAX_TITLE, REQUIRED_PROFILES } from '../check_options.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const settingsText = ['#define SHOWN 1 //[0 1]', '#define SECRET 0 //[0 1]', '#define LOOSE 0 //[0 1]'].join('\n');
@@ -217,4 +217,9 @@ test('light shadow rule reaches analyze for a profile and lists the selectable b
   const r = analyze({ settingsText: s, propsText: p, langText: '', ledgerText: null, hidden: [] });
   assert.ok(r.warnings.some(w => w.startsWith('profile low: SHADOW_DISTANCE 64 is below')));
   assert.ok(r.info.some(i => i.includes('(64, 48) (64, 64)')));
+});
+
+test('the removed --no-matrix flag is an unknown flag', () => {
+  assert.throws(() => parseArgs(['--no-matrix']), /unknown flag/);
+  assert.deepEqual(parseArgs(['--strict']), { strict: true });
 });

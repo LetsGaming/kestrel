@@ -399,7 +399,7 @@ function selfTest() {
 
 const KNOWN = {
   value: ['shaders', 'ledger'],
-  bool: ['no-matrix', 'strict', 'quiet', 'self-test'],
+  bool: ['strict', 'quiet', 'self-test'],
 };
 export function parseArgs(argv) {
   const a = {};

@@ -1,13 +1,18 @@
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { applySets, configurationsFor } from './lib/option_sets.mjs';
 
 // Offline GLSL compile check, no GPU. Needs the glslang binary (PATH, GLSLANG, or ~/tools/glslang/bin).
 //   node tools/check_glsl.mjs [--variant deferred|forward] [--dim world0|world-1|world1] [--file SUBSTR]
+//                             [--configs defaults|presets|sweep] [--root DIR]
 //                             [--jobs N] [--show-ignored] [--keep-tmp] [--verbose]
-// Exit code: 0 clean, 1 real errors, 2 setup problem.
+// --configs presets (the default) compiles every program with the defaults and with each preset. sweep adds every other
+// value of every option on its own (about 270 configurations, several minutes).
+// Exit code: 0 clean, 1 real errors, 2 setup problem or nothing to compile.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The forward variant exists only when a shaders_forward overlay folder is present.
 export const VARIANTS = fs.existsSync(path.join(ROOT, 'shaders_forward')) ? ['deferred', 'forward'] : ['deferred'];
@@ -22,6 +27,8 @@ const PRELUDE = [
   '#define MC_VERSION 12100',
   '#define MC_GL_VERSION 460',
   '#define MC_GLSL_VERSION 330',
+  '#define MC_RENDER_STAGE_HAND_SOLID 1',
+  '#define MC_RENDER_STAGE_HAND_TRANSLUCENT 2',
 ].join('\n');
 
 export function findBinary() {
@@ -50,11 +57,18 @@ export function walk(dir, base = dir, out = []) {
   return out;
 }
 
-// Virtual pack tree: rel path (posix) to real file. The forward overlay replaces or adds files.
-export function packTree(variant) {
+// Virtual pack tree: rel path (posix) to real file. The forward overlay replaces or adds files. With sets, settings.glsl is
+// a copy in tmp with those option values.
+export function packTree(variant, { root = ROOT, sets = {}, tmp = os.tmpdir() } = {}) {
   const tree = new Map();
-  for (const f of walk(path.join(ROOT, 'shaders'))) tree.set(f.rel, f.full);
-  if (variant === 'forward') for (const f of walk(path.join(ROOT, 'shaders_forward'))) tree.set(f.rel, f.full);
+  for (const f of walk(path.join(root, 'shaders'))) tree.set(f.rel, f.full);
+  if (variant === 'forward') for (const f of walk(path.join(root, 'shaders_forward'))) tree.set(f.rel, f.full);
+  if (Object.keys(sets).length && tree.has('settings.glsl')) {
+    const text = applySets(fs.readFileSync(tree.get('settings.glsl'), 'utf8'), sets);
+    const file = path.join(tmp, `settings_${crypto.createHash('sha1').update(text).digest('hex')}.glsl`);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, text);
+    tree.set('settings.glsl', file);
+  }
   return tree;
 }
 
@@ -139,13 +153,15 @@ export function runGlslang(bin, srcPath, stage) {
 }
 
 function parseArgs(argv) {
-  const o = { variants: VARIANTS, dims: DIMS, file: null, jobs: Math.max(2, os.cpus().length - 1), showIgnored: false, keepTmp: false, verbose: false };
+  const o = { variants: VARIANTS, dims: DIMS, file: null, root: ROOT, configs: 'presets', jobs: Math.max(2, os.cpus().length - 1), showIgnored: false, keepTmp: false, verbose: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => argv[++i];
     if (a === '--variant') { o.variants = [val()]; if (!VARIANTS.includes(o.variants[0])) throw new Error(`--variant needs ${VARIANTS.join('|')}`); }
     else if (a === '--dim') { o.dims = [val()]; if (!DIMS.includes(o.dims[0])) throw new Error('--dim needs world0|world-1|world1'); }
     else if (a === '--file') o.file = val();
+    else if (a === '--root') o.root = path.resolve(val());
+    else if (a === '--configs') { o.configs = val(); configurationsFor(o.configs, ROOT); }
     else if (a === '--jobs') o.jobs = Math.max(1, Number(val()) || 1);
     else if (a === '--show-ignored') o.showIgnored = true;
     else if (a === '--keep-tmp') o.keepTmp = true;
@@ -165,17 +181,25 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'solane_glsl_'));
   const jobs = [];
   const setupErrors = [];
-  for (const variant of o.variants) {
-    const tree = packTree(variant);
-    for (const rel of [...tree.keys()].sort()) {
-      const ext = path.posix.extname(rel);
-      const [dim, ...rest] = rel.split('/');
-      if (!STAGES[ext] || rest.length !== 1 || !o.dims.includes(dim)) continue;
-      if (o.file && !rel.includes(o.file)) continue;
-      jobs.push({ variant, rel, stage: STAGES[ext], tree });
+  const configs = configurationsFor(o.configs, o.root);
+  for (const config of configs) {
+    for (const variant of o.variants) {
+      const tree = packTree(variant, { root: o.root, sets: config.sets, tmp });
+      for (const rel of [...tree.keys()].sort()) {
+        const ext = path.posix.extname(rel);
+        const [dim, ...rest] = rel.split('/');
+        if (!STAGES[ext] || rest.length !== 1 || !o.dims.includes(dim)) continue;
+        if (o.file && !rel.includes(o.file)) continue;
+        jobs.push({ variant, rel, stage: STAGES[ext], tree, config: config.name });
+      }
     }
   }
-  console.log(`compiling ${jobs.length} programs (${o.variants.join(', ')}; ${o.dims.join(', ')})`);
+  if (!jobs.length) {
+    console.error(`no programs to compile (variants ${o.variants.join(', ')}; dims ${o.dims.join(', ')}${o.file ? `; file ${o.file}` : ''}; root ${o.root})`);
+    fs.rmSync(tmp, { recursive: true, force: true });
+    process.exit(2);
+  }
+  console.log(`compiling ${jobs.length} programs (${o.variants.join(', ')}; ${o.dims.join(', ')}; ${configs.length} configuration${configs.length === 1 ? '' : 's'}: ${o.configs})`);
 
   const real = [];
   const ignored = [];
@@ -184,7 +208,7 @@ async function main() {
   const worker = async () => {
     while (idx < jobs.length) {
       const job = jobs[idx++];
-      const label = `${job.variant}:${job.rel}`;
+      const label = `${job.variant}:${job.rel}${job.config === 'defaults' ? '' : ` [${job.config}]`}`;
       let pre;
       try {
         pre = preprocess(job.rel, job.tree);
@@ -193,7 +217,7 @@ async function main() {
         done++;
         continue;
       }
-      const src = path.join(tmp, `${job.variant}_${job.rel.replace(/[\\/]/g, '_')}`);
+      const src = path.join(tmp, `${job.config.replace(/\W/g, '_')}_${job.variant}_${job.rel.replace(/[\\/]/g, '_')}`);
       fs.writeFileSync(src, pre.source);
       const r = await runGlslang(bin, src, job.stage);
       done++;

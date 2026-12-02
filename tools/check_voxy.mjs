@@ -4,11 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findBinary, packTree, preprocess, parseErrors, VARIANTS } from './check_glsl.mjs';
+import { configurationsFor } from './lib/option_sets.mjs';
 
 // Offline compile check for the Voxy fragment programs. Voxy builds them from the pack text plus its own header:
 // the uniforms listed in voxy.json and the VoxyFragmentParameters struct. The pack must not declare those uniforms.
-//   node tools/check_voxy.mjs [--variant deferred|forward] [--dim world0|world-1|world1] [--verbose]
-// Exit code: 0 clean, 1 real errors, 2 setup problem.
+//   node tools/check_voxy.mjs [--variant deferred|forward] [--dim world0|world-1|world1] [--configs defaults|presets|sweep] [--verbose]
+// --configs presets (the default) compiles with the defaults and with each preset.
+// Exit code: 0 clean, 1 real errors, 2 setup problem or nothing to compile.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIMS = ['world0', 'world-1', 'world1'];
 const PROGRAMS = ['voxy_opaque.glsl', 'voxy_translucent.glsl'];
@@ -40,26 +42,29 @@ export function voxyHeader(dim, { shaders = path.join(ROOT, 'shaders'), opaqueIn
   ].join(' ');
 }
 
-export function checkVoxy({ bin, variants = VARIANTS, dims = DIMS, verbose = false } = {}) {
+export function checkVoxy({ bin, variants = VARIANTS, dims = DIMS, verbose = false, configs = configurationsFor('presets', ROOT) } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'solane_voxy_'));
   const results = [];
   try {
-    for (const variant of variants) {
-      const tree = packTree(variant);
-      for (const dim of dims) {
-        for (const prog of PROGRAMS) {
-          const rel = `${dim}/${prog}`;
-          if (!tree.has(rel)) continue;
-          const pre = preprocess(rel, tree);
-          const nl = pre.source.indexOf('\n');
-          const src = pre.source.slice(0, nl + 1) + voxyHeader(dim) + '\n' + pre.source.slice(nl + 1);
-          const file = path.join(tmp, `${variant}_${dim}_${prog}.frag`);
-          fs.writeFileSync(file, src);
-          const r = spawnSync(bin, ['-S', 'frag', file], { encoding: 'utf8' });
-          const errs = r.status === 0 ? [] : parseErrors(r.stdout + r.stderr, pre.files, rel);
-          if (r.status !== 0 && !errs.length) errs.push({ file: rel, line: 0, msg: (r.stdout + r.stderr).trim().split(/\r?\n/).slice(0, 3).join(' / ') });
-          if (verbose) console.log(`  ${r.status === 0 ? 'ok  ' : 'FAIL'} ${variant}:${rel}`);
-          results.push({ label: `${variant}:${rel}`, errs });
+    for (const config of configs) {
+      for (const variant of variants) {
+        const tree = packTree(variant, { sets: config.sets, tmp });
+        for (const dim of dims) {
+          for (const prog of PROGRAMS) {
+            const rel = `${dim}/${prog}`;
+            if (!tree.has(rel)) continue;
+            const label = `${variant}:${rel}${config.name === 'defaults' ? '' : ` [${config.name}]`}`;
+            const pre = preprocess(rel, tree);
+            const nl = pre.source.indexOf('\n');
+            const src = pre.source.slice(0, nl + 1) + voxyHeader(dim) + '\n' + pre.source.slice(nl + 1);
+            const file = path.join(tmp, `${config.name.replace(/\W/g, '_')}_${variant}_${dim}_${prog}.frag`);
+            fs.writeFileSync(file, src);
+            const r = spawnSync(bin, ['-S', 'frag', file], { encoding: 'utf8' });
+            const errs = r.status === 0 ? [] : parseErrors(r.stdout + r.stderr, pre.files, rel);
+            if (r.status !== 0 && !errs.length) errs.push({ file: rel, line: 0, msg: (r.stdout + r.stderr).trim().split(/\r?\n/).slice(0, 3).join(' / ') });
+            if (verbose) console.log(`  ${r.status === 0 ? 'ok  ' : 'FAIL'} ${label}`);
+            results.push({ label, errs });
+          }
         }
       }
     }
@@ -74,16 +79,23 @@ function main() {
   let variants = VARIANTS;
   let dims = DIMS;
   let verbose = false;
+  let mode = 'presets';
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--variant') variants = [argv[++i]];
     else if (argv[i] === '--dim') dims = [argv[++i]];
+    else if (argv[i] === '--configs') mode = argv[++i];
     else if (argv[i] === '--verbose') verbose = true;
     else { console.error(`unknown argument: ${argv[i]}`); process.exit(2); }
   }
+  if (!variants.every(v => VARIANTS.includes(v))) { console.error(`--variant needs ${VARIANTS.join('|')}`); process.exit(2); }
+  if (!dims.every(d => DIMS.includes(d))) { console.error(`--dim needs ${DIMS.join('|')}`); process.exit(2); }
+  let configs;
+  try { configs = configurationsFor(mode, ROOT); } catch (e) { console.error(e.message); process.exit(2); }
   let bin;
   try { bin = findBinary(); } catch (e) { console.error(e.message); process.exit(2); }
   let results;
-  try { results = checkVoxy({ bin, variants, dims, verbose }); } catch (e) { console.error(`SETUP ${e.message}`); process.exit(2); }
+  try { results = checkVoxy({ bin, variants, dims, verbose, configs }); } catch (e) { console.error(`SETUP ${e.message}`); process.exit(2); }
+  if (!results.length) { console.error('no voxy programs to compile'); process.exit(2); }
   const groups = new Map();
   for (const r of results) for (const e of r.errs) {
     const k = `${e.file}:${e.line}: ${e.msg}`;

@@ -8,6 +8,9 @@ import { walk, preprocess, findBinary } from './check_glsl.mjs';
 import { voxyHeader } from './check_voxy.mjs';
 import { canonicalSpirv } from './lib/spirv_canon.mjs';
 import { packMetadata, programMetadata, diffMetadata } from './lib/pack_meta.mjs';
+import { applySets, configurations } from './lib/option_sets.mjs';
+
+export { configurations };
 
 // Proves that two pack trees build the same programs (no GPU). Each program is compiled to optimised SPIR-V and compared
 // after renaming, so extracting or moving code passes while a changed value fails. Render targets, buffer directives,
@@ -17,19 +20,13 @@ import { packMetadata, programMetadata, diffMetadata } from './lib/pack_meta.mjs
 const STAGES = { '.vsh': 'vert', '.fsh': 'frag', '.gsh': 'geom', '.csh': 'comp' };
 const DIMS = ['world0', 'world-1', 'world1'];
 const VOXY = ['voxy_opaque.glsl', 'voxy_translucent.glsl'];
-const EXTRA_MACROS = { gbuffers_hand: ['#define MC_RENDER_STAGE_HAND_SOLID 1', '#define MC_RENDER_STAGE_HAND_TRANSLUCENT 2'] };
 
 export function treeOf(root, sets) {
   const tree = new Map();
   for (const f of walk(path.join(root, 'shaders'))) tree.set(f.rel, f.full);
   const overrides = new Map();
   if (Object.keys(sets).length && tree.has('settings.glsl')) {
-    let text = fs.readFileSync(tree.get('settings.glsl'), 'utf8');
-    for (const [name, value] of Object.entries(sets)) {
-      const re = new RegExp(String.raw`^(\s*#\s*define\s+${name}\s+)(\S+)`, 'm');
-      if (re.test(text)) text = text.replace(re, (_, head) => head + value);
-    }
-    overrides.set('settings.glsl', text);
+    overrides.set('settings.glsl', applySets(fs.readFileSync(tree.get('settings.glsl'), 'utf8'), sets));
   }
   return { root, tree, overrides };
 }
@@ -56,7 +53,6 @@ function sourceOf(pack, rel, tmp) {
   let { source } = preprocess(rel, tree);
   const header = [];
   if (voxy) header.push(voxyHeader(rel.split('/')[0], { shaders: path.join(pack.root, 'shaders'), opaqueInputs: true }));
-  for (const [prefix, macros] of Object.entries(EXTRA_MACROS)) if (name.startsWith(prefix)) header.push(...macros);
   if (header.length) {
     const nl = source.indexOf('\n');
     source = source.slice(0, nl + 1) + header.join('\n') + '\n' + source.slice(nl + 1);
@@ -138,34 +134,6 @@ export function firstDifference(x, y, context = 3) {
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
   return [...a.slice(i, i + context).map(l => '- ' + l), ...b.slice(i, i + context).map(l => '+ ' + l)];
-}
-
-// fast: the defaults and the five presets. full: also every non default value of every option, on its own.
-export function configurations(root, tier) {
-  const props = fs.readFileSync(path.join(root, 'shaders', 'shaders.properties'), 'utf8');
-  const list = [{ name: 'defaults', sets: {} }];
-  for (const m of props.matchAll(/^profile\.(\w+)\s*=/gm)) {
-    list.push({ name: `profile ${m[1]}`, sets: profileSets(props, m[1]) });
-  }
-  if (tier !== 'full') return list;
-  const settings = fs.readFileSync(path.join(root, 'shaders', 'settings.glsl'), 'utf8');
-  for (const m of settings.matchAll(/^\s*#define\s+(\w+)\s+(\S+)\s*\/\/\s*\[([^\]]*)\]/gm)) {
-    const [, name, def, choices] = m;
-    for (const value of choices.trim().split(/\s+/)) {
-      if (value !== def) list.push({ name: `${name}=${value}`, sets: { [name]: value }, option: name });
-    }
-  }
-  return list;
-}
-
-function profileSets(props, name) {
-  const line = props.replace(/\\\r?\n/g, ' ').split(/\r?\n/).find(l => l.startsWith(`profile.${name} =`) || l.startsWith(`profile.${name}=`));
-  const sets = {};
-  for (const token of line.slice(line.indexOf('=') + 1).trim().split(/\s+/)) {
-    const [key, value] = token.split(/[=:]/);
-    if (value !== undefined) sets[key] = value;
-  }
-  return sets;
 }
 
 // Every macro of settings.glsl whose value can depend on the option: the option itself, macros whose value names a derived
