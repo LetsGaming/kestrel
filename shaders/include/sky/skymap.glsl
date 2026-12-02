@@ -82,6 +82,23 @@ float skymap_reach(vec2 size) {
   return 1.0 + 2.0 * SKYMAP_MAX_ROUGH * SKYMAP_BLUR_SCALE + 4.0 / min(size.x, size.y);
 }
 
+#if SKYMAP_DEV_BACK > 0
+// A water reflection reads the map near the view azimuth, and near the zenith in a steep view. The other texels are
+// updated less often. The shift slows their cloud jitter by the same factor, so its step per update does not change.
+const int SKYMAP_BEHIND_PERIOD = 16;
+const int SKYMAP_BEHIND_JITTER_SHIFT = 2;
+const float SKYMAP_BEHIND_COS = -0.173648;
+const float SKYMAP_CAP_R = 0.3;
+
+// disc is the texel position in disc units, fwd the horizontal part of the view direction (world x and z). A view within
+// 6 degrees of straight up or down has no azimuth.
+bool skymap_behind(vec2 disc, vec2 fwd) {
+  float r = length(disc);
+  float f = length(fwd);
+  return r > SKYMAP_CAP_R && f > 0.1 && dot(disc, fwd) < SKYMAP_BEHIND_COS * r * f;
+}
+#endif
+
 vec2 skymap_uv(vec3 d) {
   float y = clamp(d.y, 0.0, 1.0);
   float r = 1.0 - pow(y, SKYMAP_Q);

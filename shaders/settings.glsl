@@ -142,6 +142,8 @@
 // Dev switches, 0 is off. They are not menu options.
 // Sky map pass: 1 marches the clouds cheaper, 2 also leaves out the detail noise.
 #define SKYMAP_DEV_CLOUDS 0
+// 1: the sky map updates the directions behind the camera every 16 frames.
+#define SKYMAP_DEV_BACK 0
 
 // Derived switches. Defines inside a conditional are not options. Shaders read TAA_ENABLED, AA_FXAA and CLOUD_DENOISE.
 #if EDGE_SMOOTHING == 2

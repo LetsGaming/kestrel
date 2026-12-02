@@ -9,9 +9,16 @@
 
 #include "/include/math.glsl"
 #include "/include/post/post_uniforms.glsl"
+#if SKYMAP_DEV_BACK > 0
+int skymap_jitter_shift = 0;
+int skymap_frame_index() {
+  return frameCounter >> skymap_jitter_shift;
+}
+#else
 int skymap_frame_index() {
   return frameCounter;
 }
+#endif
 #define CLOUD_JITTER_FRAME skymap_frame_index()
 #define SKYMAP_PASS 1
 #include "/include/sky/fog.glsl"
@@ -48,11 +55,20 @@ void main() {
   // Spread: bands of 8 rows, one band in four per frame while the camera is still. The updated texels use a lower history
   // weight, so the averaged cloud jitter and the lag stay near a half rate update.
   if (k > 0.4) {
-    if ((((px.y >> 3) + frameCounter) & 3) != 0) {
+    int period = 4;
+    float keep = 0.75;
+#if SKYMAP_DEV_BACK > 0
+    if (skymap_behind(disc, -gbufferModelViewInverse[2].xz)) {
+      period = SKYMAP_BEHIND_PERIOD;
+      keep = 0.5;
+      skymap_jitter_shift = SKYMAP_BEHIND_JITTER_SHIFT;
+    }
+#endif
+    if ((((px.y >> 3) + frameCounter) & (period - 1)) != 0) {
       out_map = h;
       return;
     }
-    k *= 0.75;
+    k *= keep;
   }
   vec3 dir = skymap_dir((vec2(px) + 0.5) / vec2(textureSize(colortex12, 0)));
   vec3 sky = fog_sky_air(sky_radiance(dir), dir);
