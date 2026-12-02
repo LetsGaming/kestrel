@@ -34,7 +34,7 @@ float ls_shadow(vec3 rel, vec3 n) {
   vec3 i0f = floor(g);
   vec3 f = g - i0f;
   ivec3 c0 = ivec3(i0f) + ivec3(cam);
-  ivec3 origin = ivec3(cam) - LF_HALF;
+  ivec3 origin = lf_origin(ivec3(cam));
   vec3 dsum = vec3(0.0);
   float vsum = 0.0;
   float wsum = 0.0;
@@ -42,11 +42,11 @@ float ls_shadow(vec3 rel, vec3 n) {
     ivec3 o = ivec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
     ivec3 c = c0 + o;
     ivec3 w = c - origin;
-    if (any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE))) {
+    if (lf_outside(w)) {
       continue;
     }
     vec3 wt3 = mix(vec3(1.0) - f, f, vec3(o));
-    vec4 s = texelFetch(lightvisTex, c & LF_MASK, 0);
+    vec4 s = texelFetch(lightvisTex, lf_index(c), 0);
     float wt = wt3.x * wt3.y * wt3.z * step(0.001, s.a);
     dsum += (s.rgb - 0.5) * 2.0 * wt;
     vsum += s.a * wt;

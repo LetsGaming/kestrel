@@ -63,7 +63,7 @@ float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {
   vec3 i0f = floor(g);
   vec3 f = g - i0f;
   ivec3 c0 = ivec3(i0f) + ivec3(cam);
-  ivec3 origin = ivec3(cam) - LF_HALF;
+  ivec3 origin = lf_origin(ivec3(cam));
   vec3 hsum = vec3(0.0);
   float asum = 0.0;
   float lsum = 0.0;
@@ -72,12 +72,12 @@ float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {
     ivec3 o = ivec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
     ivec3 c = c0 + o;
     ivec3 w = c - origin;
-    if (any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE))) {
+    if (lf_outside(w)) {
       continue;
     }
     vec3 wt3 = mix(vec3(1.0) - f, f, vec3(o));
     float wt = wt3.x * wt3.y * wt3.z;
-    vec4 s = texelFetch(lightfieldTex, c & LF_MASK, 0);
+    vec4 s = texelFetch(lightfieldTex, lf_index(c), 0);
     float valid = step(0.04, max(s.r, max(s.g, s.b)));
     float a = s.a * wt * valid;
     lsum += a;
@@ -95,11 +95,11 @@ float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {
 bool lf_near(vec3 rel, vec3 n) {
   vec3 cam = floor(cameraPosition);
   ivec3 c = ivec3(floor(rel + (cameraPosition - cam) + n * 0.55)) + ivec3(cam);
-  ivec3 w = c - (ivec3(cam) - LF_HALF);
-  if (any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE))) {
+  ivec3 w = c - lf_origin(ivec3(cam));
+  if (lf_outside(w)) {
     return false;
   }
-  return texelFetch(lightfieldTex, c & LF_MASK, 0).a > 0.02;
+  return texelFetch(lightfieldTex, lf_index(c), 0).a > 0.02;
 }
 #endif
 #endif

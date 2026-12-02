@@ -13,19 +13,15 @@ layout(rgba8) uniform writeonly image3D lightvis;
 
 ivec3 ls_origin;
 
-bool ls_outside(ivec3 w) {
-  return any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE));
-}
-
 bool ls_opaque(ivec3 w) {
-  return imageLoad(lightvoxel, (ls_origin + w) & LF_MASK).r == LF_VOXEL_OPAQUE;
+  return imageLoad(lightvoxel, lf_index(ls_origin + w)).r == LF_VOXEL_OPAQUE;
 }
 
 float ls_level(ivec3 w, float own) {
-  if (ls_outside(w)) {
+  if (lf_outside(w)) {
     return own;
   }
-  float a = imageLoad(lightfield, (ls_origin + w) & LF_MASK).a;
+  float a = imageLoad(lightfield, lf_index(ls_origin + w)).a;
   return a > 0.0 ? a : own;
 }
 
@@ -35,8 +31,8 @@ void main() {
   int parity = frameCounter & 1;
   int sx = (parity + cf.x + cf.y + cf.z + g.y + g.z) & 1;
   ivec3 w = ivec3(2 * g.x + sx, g.y, g.z);
-  ls_origin = cf - LF_HALF;
-  ivec3 idx = (ls_origin + w) & LF_MASK;
+  ls_origin = lf_origin(cf);
+  ivec3 idx = lf_index(ls_origin + w);
 
   if (ls_opaque(w)) {
     imageStore(lightvis, idx, vec4(0.5, 0.5, 0.5, 0.0));
@@ -61,7 +57,7 @@ void main() {
   if (conf > 0.0) {
     for (int i = 1; i <= LS_STEPS; i++) {
       ivec3 c = ivec3(floor(vec3(w) + 0.5 + dir * float(i)));
-      if (ls_outside(c)) {
+      if (lf_outside(c)) {
         break;
       }
       if (ls_opaque(c)) {
@@ -76,7 +72,7 @@ void main() {
     for (int dy = -1; dy <= 1; dy++) {
       for (int dx = -1; dx <= 1; dx++) {
         ivec3 c = w + ivec3(dx, dy, dz);
-        if ((dx != 0 || dy != 0 || dz != 0) && !ls_outside(c) && ls_opaque(c)) {
+        if ((dx != 0 || dy != 0 || dz != 0) && !lf_outside(c) && ls_opaque(c)) {
           cnt++;
         }
       }

@@ -92,6 +92,20 @@ const float LF_EMIT_LEVEL[44] = float[44](
   15.0, 7.0, 7.0, 7.0, 13.0, 9.0, 14.0, 15.0, 15.0, 15.0, 15.0, 11.0, 9.0, 6.0
 );
 
+// The window as every program sees it. A cell w counts from the corner of the window, 0 to LF_SIZE - 1 on each axis. The
+// corner is the camera cell minus LF_HALF. A world cell maps to an image index with lf_index (torus).
+ivec3 lf_origin(ivec3 camera_cell) {
+  return camera_cell - LF_HALF;
+}
+
+bool lf_outside(ivec3 w) {
+  return any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE));
+}
+
+ivec3 lf_index(ivec3 cell) {
+  return cell & LF_MASK;
+}
+
 void lf_emitter(uint code, out vec3 color, out float level) {
   color = LF_WARM;
   level = 0.0;

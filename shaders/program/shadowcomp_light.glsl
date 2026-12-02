@@ -23,8 +23,8 @@ void main() {
   int parity = (frameCounter + LF_PHASE) & 1;
   int sx = (parity + cf.x + cf.y + cf.z + g.y + g.z) & 1;
   ivec3 w = ivec3(2 * g.x + sx, g.y, g.z);
-  ivec3 origin = cf - LF_HALF;
-  ivec3 idx = (origin + w) & LF_MASK;
+  ivec3 origin = lf_origin(cf);
+  ivec3 idx = lf_index(origin + w);
   vec3 from_cam = vec3(w - LF_HALF);
   if (dot(from_cam, from_cam) > float(COLORED_LIGHT_DISTANCE * COLORED_LIGHT_DISTANCE)) {
     imageStore(lightfield, idx, vec4(0.0));
@@ -55,10 +55,10 @@ void main() {
     cand_hue[i] = vec3(0.0);
     cand_lvl[i] = 0.0;
     ivec3 nw = w + LF_DIRS[i];
-    if (any(lessThan(nw, ivec3(0))) || any(greaterThanEqual(nw, LF_SIZE))) {
+    if (lf_outside(nw)) {
       continue;
     }
-    vec4 s = imageLoad(lightfield, (origin + nw) & LF_MASK);
+    vec4 s = imageLoad(lightfield, lf_index(origin + nw));
     nb_raw_max = max(nb_raw_max, s.a);
     float l = s.a - dec;
     if (l > 0.0) {

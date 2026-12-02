@@ -71,15 +71,15 @@ void lf_voxelize(vec3 rel) {
   vec3 cam = floor(cameraPosition);
   ivec3 cf = ivec3(cam);
   ivec3 cell = ivec3(floor(center + frac_cam)) + cf;
-  ivec3 w = cell - (cf - LF_HALF);
-  if (any(lessThan(w, ivec3(0))) || any(greaterThanEqual(w, LF_SIZE))) {
+  ivec3 w = cell - lf_origin(cf);
+  if (lf_outside(w)) {
     return;
   }
   vec3 from_cam = vec3(w - LF_HALF) + 0.5;
   if (dot(from_cam, from_cam) > float((COLORED_LIGHT_DISTANCE + 2) * (COLORED_LIGHT_DISTANCE + 2))) {
     return;
   }
-  imageStore(lightvoxel, cell & LF_MASK, uvec4(code, 0u, 0u, 0u));
+  imageStore(lightvoxel, lf_index(cell), uvec4(code, 0u, 0u, 0u));
 }
 #endif
 
