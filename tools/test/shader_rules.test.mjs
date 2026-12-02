@@ -253,3 +253,11 @@ test('#22 a removed light fades in the same time at every frame rate', () => {
   assert.match(shadowcomp, /#define LF_HOLD_RATE 120\.0/);
   assert.match(shadowcomp, /floor\(LF_HOLD_RATE \* frameTime \+ fract\(float\(frameCounter % 1024\) \* 0\.61803398875\)\) \/ 255\.0;/);
 });
+
+test('#22 the world border is drawn forward, because its program runs after the lighting pass', () => {
+  for (const dim of ['world0', 'world-1', 'world1']) {
+    assert.match(read(`${dim}/gbuffers_textured.fsh`), /\/\* DRAWBUFFERS:3 \*\/\n#include "\/program\/gbuffers_border\.glsl"/, dim);
+    assert.match(read(`${dim}/gbuffers_textured.vsh`), /gbuffers_border\.glsl/, dim);
+  }
+  assert.match(read('shaders.properties'), /^blend\.gbuffers_textured = ONE ONE ZERO ONE$/m);
+});

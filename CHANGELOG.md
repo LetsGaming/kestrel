@@ -13,6 +13,7 @@
 - Colored light is no longer stopped by the sides of slabs and the tops of fence posts.
 - Conduits and ender chests now give colored light.
 - The glow of a removed light now fades in the same time at every frame rate.
+- The world border is visible again.
 
 ## 1.1.0 - 2026-12-02
 

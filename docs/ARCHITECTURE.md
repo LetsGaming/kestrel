@@ -75,7 +75,8 @@ Frame order: shadow, shadowcomp, prepare, opaque gbuffers, deferred, translucent
 | `shadowcomp1` | 0 | `shadowcomp_light.glsl` (`LF_PHASE 1`) | also `COLORED_LIGHT_QUALITY` | image `lightfield` |
 | `shadowcomp2` | 0 | `shadowcomp_lightshadow.glsl` | colored light and `LIGHT_SHADOWS` | image `lightvis` |
 | `prepare` | 0 | `prepare_cloudmap.glsl` | clouds and `CLOUD_SHADOWS` | colortex13 |
-| `gbuffers_terrain`, `textured`, `textured_lit`, `block` | all | `gbuffers_opaque.glsl` | always | colortex1, 2 |
+| `gbuffers_terrain`, `textured_lit`, `block` | all | `gbuffers_opaque.glsl` | always | colortex1, 2 |
+| `gbuffers_textured` (world border) | all | `gbuffers_border.glsl` | always | colortex3 (added) |
 | `gbuffers_basic` | all | `gbuffers_opaque.glsl` | always | colortex3 with `LITEMATICA_FIX`, else colortex1, 2 |
 | `gbuffers_entities` | all | `gbuffers_opaque.glsl` | always | colortex1, 2, 3, 11 |
 | `gbuffers_hand` | all | `gbuffers_opaque.glsl` | always | colortex0, 1, 2, 3, 11 |
