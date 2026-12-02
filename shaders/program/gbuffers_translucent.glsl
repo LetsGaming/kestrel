@@ -179,12 +179,6 @@ void main() {
       sl /= max(1.0, length(sl) / 0.9);
       nw = normalize(vec3(-sl.x, 1.0, -sl.y));
     }
-    float thick = 64.0;
-    float behind = texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).r;
-    if (behind < 1.0) {
-      vec3 vp = view_pos_from_depth(gl_FragCoord.xy / vec2(viewWidth, viewHeight), behind);
-      thick = clamp(length(vp) - dist, 0.0, 64.0);
-    }
     float a;
     float sky_w;
     // Toward the LOD range the body model of the LOD water takes over (see voxy_translucent.glsl) so no border shows.
@@ -192,6 +186,15 @@ void main() {
     // changes where the Voxy water begins.
     water_edge_k = smoothstep(far - 48.0, far - 20.0, dist);
     float lod_k = water_lod_k_eff(dist);
+    // At weight 1 the thickness of the LOD model replaces the measured one, so the depth behind is not read.
+    float thick = 64.0;
+    if (lod_k < 1.0) {
+      float behind = texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).r;
+      if (behind < 1.0) {
+        vec3 vp = view_pos_from_depth(gl_FragCoord.xy / vec2(viewWidth, viewHeight), behind);
+        thick = clamp(length(vp) - dist, 0.0, 64.0);
+      }
+    }
     thick = mix(thick, water_lod_thick(dir, v_rel.xz + cameraPosition.xz), lod_k);
     float shore_k = mix(smoothstep(0.0, 0.4, thick), 1.0, lod_k);
     vec2 w_lm = v_lm;

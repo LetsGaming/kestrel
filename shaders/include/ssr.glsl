@@ -171,10 +171,10 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   }
   vec3 vp = view_pos_from_depth((vec2(px) + 0.5) / res, d0);
   float dist = length(vp);
-  float fade_sky = far_fade(dist, 300.0, 700.0);
-  // The LOD water has no direction map and no screen reflection: the correction fades out with water_lod_k (full up to 70 blocks, gone at 170), the curve the water layer uses.
+  // The LOD water has no direction map and no screen reflection: the correction fades out with water_lod_k (full up to 60 blocks,
+  // gone from 150), the curve the water layer uses. The result is multiplied by lod_w, so nothing is traced where it is 0.
   float lod_w = 1.0 - water_lod_k(dist);
-  if (fade_sky <= 0.001) {
+  if (lod_w <= 0.0) {
     return vec3(0.0);
   }
   vec3 dw = view_dir_to_world(vp / dist);
@@ -211,7 +211,6 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
     vec4 sk = ssr_sky_soft(rv, rough, sky0, soft_spread, jit_s);
     sky_r = mix(sky0, sk.rgb, sk.a * fade);
   }
-  sky_r = mix(sky0, sky_r, fade_sky);
   vec3 refl = mix(sky_r, hit, cg);
   return max(w * ssr_gate * lod_w * (refl - sky0), -t_rgb);
 }

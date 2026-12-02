@@ -214,9 +214,10 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   float rough = water_rough(n, rough_floor);
   vec3 rd = water_reflect_dir(dir, n);
 #ifdef WATER_SKY_SSR
-  vec3 sky = skymap_sample(rd, rough);
   // The LOD water has no direction map: toward the LOD range the reflection drops the clouds so both look the same.
+  // At weight 1 the sky map value is discarded, so it is not fetched.
   float lod_k = water_lod_k_eff(length(rel));
+  vec3 sky = lod_k < 1.0 ? skymap_sample(rd, rough) : vec3(0.0);
   if (lod_k > 0.001) {
 #if WATER_FAR_TEXTURE
     sky = mix(sky, fog_sky(sky_radiance(rd), rd), lod_k);
