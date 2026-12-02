@@ -98,10 +98,6 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
 }
 #endif
 
-#if defined(LF_ACTIVE) && !defined(LOD_PATH)
-layout(rgba8) uniform image3D lightfield;
-#endif
-
 layout(location = 0) out vec4 out_color;
 
 #if DIMENSION == 0

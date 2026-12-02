@@ -42,11 +42,6 @@ vec3 lf_tint(vec3 hue) {
   return c * mix(1.0, lum_match, 0.35);
 }
 
-// Warm default light, no hue field. Used by LOD pixels, other dimensions and when colored light is off.
-vec3 block_light(float lm_block, vec3 n_world) {
-  return LF_WARM * block_light_curve(lm_block);
-}
-
 #ifdef LF_SAMPLE
 // Returns the hue field blend weight (0 means warm default) and the saturated tint.
 float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {

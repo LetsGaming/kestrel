@@ -35,9 +35,6 @@ void main() {
     bloom_water_k += step(WATER_PK_MIN, texelFetch(colortex11, clamp(ivec2(wq + vec2(i & 1, i >> 1) * 2.0 * float(BLOOM_RATIO_1) - float(BLOOM_RATIO_1)), ivec2(0), textureSize(colortex11, 0) - 1), 0).r) * 0.25;
   }
 #endif
-#ifdef NETHER_HAZE_BLOOM
-  bloom_set_distance(gl_FragCoord.xy, float(BLOOM_RATIO_1));
-#endif
   out_level = vec4(hdr_safe(bloom_down(colortex0,gl_FragCoord.xy, BLOOM_RATIO_1, gain)), 1.0);
 #elif BLOOM_PASS == 2
   out_level = vec4(hdr_safe(bloom_down(colortex6, gl_FragCoord.xy, 4, 0.0)), 1.0);

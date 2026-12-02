@@ -85,7 +85,7 @@ vec4 taa_catmull(float f) {
               0.5 * f3 - 0.5 * f2);
 }
 
-// Catmull-Rom with the four corner taps dropped (12 fetches). Texel (0, 0) holds the exposure state and is never read.
+// Catmull-Rom with the four corner taps dropped (12 fetches).
 vec3 taa_history_cubic(vec2 uv) {
   vec2 p = uv * vec2(viewWidth, viewHeight) - vec2(0.5);
   ivec2 ip = ivec2(floor(p));

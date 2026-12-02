@@ -55,21 +55,8 @@ uniform sampler2D colortex8;
 float bloom_water_k = 0.0;
 #define BLOOM_WATER_CAP 2.0
 
-// Nether tier 2: 0 near, 1 beyond about 160 blocks, and 0 on void pixels. Set once per output texel by the first pass.
+// Nether tier 2: 0 near, 1 beyond about 160 blocks, and 0 on void pixels. The first pass sets it at every tap.
 float bloom_dist_k = 0.0;
-
-#if defined(PASS_SCREEN) && defined(NETHER_HAZE_BLOOM)
-void bloom_set_distance(vec2 frag, float ratio) {
-  vec2 uv = (frag * ratio) / vec2(viewWidth, viewHeight);
-  float d = texture(depthtex0, uv).r;
-  if (d >= 1.0) {
-    bloom_dist_k = 0.0;
-    return;
-  }
-  vec4 p = gbufferProjectionInverse * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-  bloom_dist_k = smoothstep(24.0, 160.0, length(p.xyz / p.w));
-}
-#endif
 
 vec3 bloom_prefilter(vec3 c) {
   float br = max(max(c.r, c.g), c.b);
