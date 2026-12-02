@@ -150,3 +150,12 @@ test('#23 the haze air mass counts the part of the ray below the start height fo
   assert.match(fog, /float dbelow = \(dy > 0\.0 && y0 < start_y\) \? min\(d, \(start_y - y0\) \/ dy\) : 0\.0;/);
   assert.match(fog, /return exp\(-a\) \* ex \+ \(d - dfloor\) \+ dbelow;/);
 });
+
+test('#18 the wave fade ends before the loaded chunks do at a small render distance and is unchanged from 9 chunks up', () => {
+  const sky = read('include/sky/skymap.glsl');
+  assert.match(sky, /return far_fade\(dist, min\(40\.0, 0\.35 \* far\), min\(110\.0, 0\.8 \* far\)\);/);
+  const range = far => [Math.min(40, 0.35 * far), Math.min(110, 0.8 * far)];
+  assert.deepEqual(range(192), [40, 110]);
+  assert.deepEqual(range(144), [40, 110]);
+  assert.ok(range(80)[1] < 80 && range(80)[0] < range(80)[1], 'five chunks');
+});

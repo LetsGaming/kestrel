@@ -24,10 +24,10 @@ float water_rough(vec3 n, float rough_floor) {
   return clamp(0.06 + 1.2 * length(n.xz) / max(n.y, 0.2) + 0.26 * rainStrength, rough_floor, 0.5);
 }
 
-// Wave strength by distance: 1 up to 40 blocks, 0 from 110 blocks. It ends before any chunk border, so the chunk water
-// has a flat normal where the LOD water (flat) can start.
+// Wave strength by distance: 1 up to 40 blocks, 0 from 110 blocks, or sooner at a render distance under 9 chunks, where the
+// range follows far. It ends before any chunk border, so the chunk water has a flat normal where the LOD water (flat) can start.
 float water_far_k(float dist) {
-  return far_fade(dist, 40.0, 110.0);
+  return far_fade(dist, min(40.0, 0.35 * far), min(110.0, 0.8 * far));
 }
 
 // Weight of the LOD water model (constant body depth, no shore, no clouds in the reflection): 0 up to 60 blocks, 1 from 150.
@@ -71,6 +71,17 @@ vec3 water_soft_luma(vec3 c, float m) {
 
 const float SKYMAP_Q = 0.6;
 
+// skymap_sample offsets its taps along the radius by rough * SKYMAP_BLUR_SCALE in uv, rough is at most SKYMAP_MAX_ROUGH (the clamp of
+// water_rough). Texels farther from the center than skymap_reach have no reader, the pass leaves them alone.
+const float SKYMAP_BLUR_SCALE = 0.1;
+const float SKYMAP_MAX_ROUGH = 0.5;
+
+// Radius in disc units (1 is the rim) up to which a texel can be read: the rim, twice the largest tap offset (uv to disc units) and
+// two texels of the bilinear footprint.
+float skymap_reach(vec2 size) {
+  return 1.0 + 2.0 * SKYMAP_MAX_ROUGH * SKYMAP_BLUR_SCALE + 4.0 / min(size.x, size.y);
+}
+
 vec2 skymap_uv(vec3 d) {
   float y = clamp(d.y, 0.0, 1.0);
   float r = 1.0 - pow(y, SKYMAP_Q);
@@ -111,7 +122,7 @@ vec3 skymap_bilinear(vec2 uv) {
 vec3 skymap_sample(vec3 d, float rough) {
   vec2 uv = skymap_uv(d);
   vec2 rp = uv * 2.0 - 1.0;
-  vec2 o = (dot(rp, rp) > 0.0001 ? normalize(rp) : vec2(1.0, 0.0)) * (rough * 0.1);
+  vec2 o = (dot(rp, rp) > 0.0001 ? normalize(rp) : vec2(1.0, 0.0)) * (rough * SKYMAP_BLUR_SCALE);
 #if REFLECTIONS >= 2
   vec3 c = skymap_bilinear(uv) * 0.5 + skymap_bilinear(uv + o) * 0.25 + skymap_bilinear(uv - o) * 0.25;
 #else
