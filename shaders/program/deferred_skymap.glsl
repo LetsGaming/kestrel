@@ -32,6 +32,14 @@ void main() {
   }
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec4 h = texelFetch(colortex12, px, 0);
+  // The map is a disc in a rectangle. Texels beyond the reach of the reader keep their history and are not marched.
+  vec2 size = vec2(textureSize(colortex12, 0));
+  vec2 disc = (vec2(px) + 0.5) / size * 2.0 - 1.0;
+  float reach = skymap_reach(size);
+  if (dot(disc, disc) > reach * reach) {
+    out_map = h;
+    return;
+  }
   float k = 0.0;
   if (h.a > 0.5) {
     k = 0.8 * (1.0 - smoothstep(1.0, 8.0, length(cameraPosition - previousCameraPosition)));
