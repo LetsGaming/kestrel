@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- At sunset and sunrise the clouds no longer switch to moon light while the sun is still up.
+
 ## 1.1.0 - 2026-12-02
 
 ### Highlights

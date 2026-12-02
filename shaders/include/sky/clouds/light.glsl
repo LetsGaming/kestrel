@@ -46,7 +46,8 @@ vec3 cloud_sun_tint(float mu, float golden) {
 // Light colors shared by all tiers. Returns the day weight dw (1 by day, 0 at night) and the dominant light direction in ld
 // with its color in sun_c. SUNSET_WARMTH adds a golden pull for a low sun on top of the physical tint.
 // The twilight blend fades the sun out and the moon in over sun heights -0.10 to 0.14. The light of the weaker body is
-// added to the color, the direction is the one of the stronger body. The swap happens where the sun is nearly dark.
+// added to the color. The direction is the one of the stronger body, each weighted by how far it is above the horizon,
+// so it cannot swap to the moon while the sun is still up.
 float cloud_light(out vec3 ld, out vec3 sun_c) {
   vec3 s = sun_dir_world();
   float dw = smoothstep(-0.10, 0.14, s.y);
@@ -59,7 +60,9 @@ float cloud_light(out vec3 ld, out vec3 sun_c) {
   }
   vec3 eff_day = day_c * dw;
   vec3 eff_moon = cloud_moon_color() * (1.0 - dw);
-  ld = luma(eff_day) > luma(eff_moon) ? s : -s;
+  float seen_day = luma(eff_day) * smoothstep(-0.08, 0.02, s.y);
+  float seen_moon = luma(eff_moon) * smoothstep(-0.02, 0.08, -s.y);
+  ld = seen_day > seen_moon ? s : -s;
   sun_c = eff_day + eff_moon;
   return dw;
 }
