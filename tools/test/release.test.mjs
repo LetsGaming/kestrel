@@ -39,9 +39,11 @@ test('a version without a section or without highlights fails', () => {
 });
 
 test('the release zip holds the license next to the shaders', () => {
-  const zip = path.join(root, 'dist', 'solane-0.0.0-test.zip');
+  // A tree with uncommitted edits gives solane-0.0.0-test-dirty.zip, so the name is read from the output.
+  const built = node(['tools/pack_release.mjs', '--version', '0.0.0-test', '--force']);
+  assert.equal(built.status, 0, built.stderr);
+  const zip = built.stdout.match(/^(.+solane-0\.0\.0-test(?:-dirty)?\.zip):/m)[1];
   try {
-    assert.equal(node(['tools/pack_release.mjs', '--version', '0.0.0-test', '--force']).status, 0);
     const checked = node(['tools/check_pack_files.mjs', '--zip', zip]);
     assert.equal(checked.status, 0, checked.stderr);
     const bytes = fs.readFileSync(zip);

@@ -5,8 +5,12 @@ import zlib from 'node:zlib';
 const crcTable = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 const crc32 = buf => { let c = -1; for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ -1) >>> 0; };
 
+// Code unit order. localeCompare follows the collation of the machine and gives the same tree another entry order, and so
+// another zip hash, under another locale.
+export const compareNames = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 function walk(dir, base = dir, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => compareNames(a.name, b.name))) {
     const full = path.join(dir, e.name);
     if (e.isDirectory()) walk(full, base, out); else out.push({ full, rel: path.relative(base, full).split(path.sep).join('/') });
   }
