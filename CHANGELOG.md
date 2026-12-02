@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-02
+
+### Highlights
+- Cloud bottoms are no longer one flat line. They hang at different heights, by day, at night and in rain.
+- Smooth Edges is steady and sharp with a still camera.
+- Stars turn with the sky, the enchantment glint shows on held items, and the colored light fades out at the edge of its window.
+- Far terrain without a far terrain mod melts into the sky: set Far Terrain Mod Range to None.
+- A faster bloom, no wasted work in the Nether, the End and far water.
+- Tested on Minecraft 26.3 with Iris 1.11.7.
+
+### Fixed
+- Cloud bottoms hang at different heights in every weather and at night (the march started at the cloud base and the base noise could only lift).
+- Smooth Edges: the history is read at the pixel position, which removes the shimmer and the soft edges of a still camera.
+- The stars rotated the wrong way and showed on the moon disc.
+- The enchantment glint was missing on held items.
+- Colored light ended in a step 32 blocks above and below you, and kept ghost light after a climb or a fall.
+- Water seen through glass or ice no longer gets the water pass of the pane.
+- The wet lens after diving no longer strobes late in a session.
+- Without a far terrain mod the loaded land ended in a hard line: Far Terrain Mod Range has a value None (render distance).
+- The haze is thicker for a camera below sea level that looks up.
+- Rain no longer takes back a choice for less color.
+- Waterfalls get no screen reflection of a flat surface.
+- The AO radius follows the screen height, so near AO has the same size at every resolution.
+- An empty respawn anchor no longer gives light.
+- Drifting snow and sand no longer jump once per hour.
+- The water waves end before the loaded chunks at a render distance under 9 chunks.
+- Without Litematica Support the lines and block outline no longer take the blend of the game.
+- Tooltips and the README now match the code.
+
+### Changed
+- The shadow compatibility switch is on the Mods and Packs page.
+
+### Removed
+- Raise Clouds Up High (hidden, off in every preset, and it could not keep the clouds above the player).
+
+### Perf
+- Bloom gathers with 12 taps instead of 27: the grade pass is 0.07 to 0.10 ms faster at 1440p on an RX 9060 XT.
+- The AO pass runs in the Overworld only. Far chunk water skips the sky map and depth reads, and the screen reflection returns early beyond 150 blocks. The sky map skips texels that no reader can reach, the shadow filter uses one sine and cosine, and the cloud shadow map is not marched at night and in rain. These give the same picture; their saving was not measurable in the test scenes.
+- The new cloud bottoms cost more: 0.07 to 0.15 ms at Balanced and up to 1.2 ms at Cloud Quality 3 and Ultra.
+
 ## 1.0.0 - 2026-11-30
 
 ### Highlights
