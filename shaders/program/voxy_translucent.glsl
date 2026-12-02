@@ -10,7 +10,7 @@ layout(location = 0) out vec4 out_c3;
 // Every LOD translucent pixel takes the water look: Voxy hands no block id that is known to match block.properties.
 // No animated waves on LODs (no time uniform in the Voxy uniform list): WATER_FAR_TEXTURE adds a fixed swell, and the
 // glint roughness floor stands in for the rest.
-// The near water blends to this exact model (thick, shore, sky) from 70 blocks (fully from 170), see gbuffers_translucent.glsl.
+// The near water blends to this exact model (thick, shore, sky) from 60 blocks (fully from 150), see water_lod_k.
 void voxy_emitFragment(VoxyFragmentParameters parameters) {
   vec4 col = parameters.sampledColour * parameters.tinting;
   if (col.a < 0.004) {
