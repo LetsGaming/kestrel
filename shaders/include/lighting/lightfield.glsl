@@ -106,6 +106,15 @@ ivec3 lf_index(ivec3 cell) {
   return cell & LF_MASK;
 }
 
+// 1 in the inner 70 percent of the window, 0 at its edge on every axis, p in blocks from the center. The window is 64 blocks high
+// and 128 wide, so the radial fade of the colored light alone leaves the top and bottom of the window at full strength.
+float lf_box_fade(vec3 p) {
+  vec3 q = abs(p) / vec3(LF_HALF);
+  float e = max(q.x, max(q.y, q.z));
+  float t = clamp((e - 0.7) / 0.3, 0.0, 1.0);
+  return 1.0 - t * t * (3.0 - 2.0 * t);
+}
+
 void lf_emitter(uint code, out vec3 color, out float level) {
   color = LF_WARM;
   level = 0.0;

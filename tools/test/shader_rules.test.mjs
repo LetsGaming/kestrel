@@ -61,3 +61,9 @@ test('#8 a glass or ice fragment clears the water marker where it covers water',
   assert.match(read('include/water/packed.glsl'), /glass and ice clear/i);
 });
 
+test('#9 the colored light fades to zero at the edge of its window on every axis, and the outer layers are cleared', () => {
+  const field = read('include/lighting/lightfield.glsl');
+  assert.match(field, /float lf_box_fade\(vec3 p\) \{[^}]*\/ vec3\(LF_HALF\)[^}]*\}/);
+  assert.match(read('include/lighting/blocklight.glsl'), /float fade = \(1\.0 - t \* t \* \(3\.0 - 2\.0 \* t\)\) \* lf_box_fade\(p\);/);
+  assert.match(read('program/shadowcomp_light.glsl'), /w\.y == 0 \|\| w\.y == LF_SIZE\.y - 1/);
+});

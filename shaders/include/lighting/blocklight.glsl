@@ -53,7 +53,7 @@ float lf_sample(vec3 rel, vec3 n, out vec3 tint, out float lvl) {
   vec3 cam = floor(cameraPosition);
   vec3 p = rel + (cameraPosition - cam) + n * 0.55;
   float t = clamp((length(p) / float(COLORED_LIGHT_DISTANCE) - 0.6) / 0.4, 0.0, 1.0);
-  float fade = 1.0 - t * t * (3.0 - 2.0 * t);
+  float fade = (1.0 - t * t * (3.0 - 2.0 * t)) * lf_box_fade(p);
   tint = LF_WARM;
   lvl = 0.0;
   if (fade <= 0.0) {

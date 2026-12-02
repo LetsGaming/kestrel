@@ -26,7 +26,8 @@ void main() {
   ivec3 origin = lf_origin(cf);
   ivec3 idx = lf_index(origin + w);
   vec3 from_cam = vec3(w - LF_HALF);
-  if (dot(from_cam, from_cam) > float(COLORED_LIGHT_DISTANCE * COLORED_LIGHT_DISTANCE)) {
+  // The top and bottom layers hold the cells that just wrapped in from the other side of the window, so they stay empty.
+  if (dot(from_cam, from_cam) > float(COLORED_LIGHT_DISTANCE * COLORED_LIGHT_DISTANCE) || w.y == 0 || w.y == LF_SIZE.y - 1) {
     imageStore(lightfield, idx, vec4(0.0));
     return;
   }
