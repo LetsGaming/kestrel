@@ -261,3 +261,19 @@ test('#22 the world border is drawn forward, because its program runs after the 
   }
   assert.match(read('shaders.properties'), /^blend\.gbuffers_textured = ONE ONE ZERO ONE$/m);
 });
+
+test('#23 each bloom level is read where its texels were taken from, at every view size', () => {
+  // A texel of a level covers texelPx screen pixels, and bloom_up reads the level at uv times its size.
+  const levelTexel = (screenPx, texelPx, levelSize) => (screenPx / (texelPx * levelSize)) * levelSize;
+  for (const view of [1080, 1440, 2160, 720, 1017]) {
+    let size = view;
+    for (const [ratio, texelPx] of [[2, 2], [4, 8], [4, 32]]) {
+      size = Math.floor(size / ratio);
+      const centre = 3.5 * texelPx;
+      assert.ok(Math.abs(levelTexel(centre, texelPx, size) - 3.5) < 1e-9, `${view} ${texelPx}`);
+    }
+  }
+  const bloom = read('include/post/bloom.glsl');
+  assert.match(bloom, /return bloom_up\(lvl, screen_px \/ \(texel_px \* vec2\(textureSize\(lvl, 0\)\)\)\);/);
+  for (const [tex, px] of [[6, 2], [7, 8], [8, 32]]) assert.ok(bloom.includes(`bloom_level(colortex${tex}, screen_px, ${px}.0)`), `colortex${tex}`);
+});

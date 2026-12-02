@@ -169,9 +169,16 @@ vec3 bloom_up(sampler2D lvl, vec2 uv) {
        + texture(lvl, vec2(pb.x, pb.y)).rgb * (wb.x * wb.y);
 }
 
+// A level texel covers exactly 2, 8 or 32 screen pixels. Where the view size is not a multiple of that, the level ends short of
+// the screen edge, so the screen uv is not its uv.
+vec3 bloom_level(sampler2D lvl, vec2 screen_px, float texel_px) {
+  return bloom_up(lvl, screen_px / (texel_px * vec2(textureSize(lvl, 0))));
+}
+
 vec3 bloom_gather(vec2 uv) {
-  vec3 b = bloom_up(colortex6, uv) * BLOOM_W0 + bloom_up(colortex7, uv) * BLOOM_W1;
-  b += bloom_up(colortex8, uv) * BLOOM_W2;
+  vec2 screen_px = uv * vec2(viewWidth, viewHeight);
+  vec3 b = bloom_level(colortex6, screen_px, 2.0) * BLOOM_W0 + bloom_level(colortex7, screen_px, 8.0) * BLOOM_W1;
+  b += bloom_level(colortex8, screen_px, 32.0) * BLOOM_W2;
   return b;
 }
 
