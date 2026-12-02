@@ -46,16 +46,16 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     // reflection at a grazing angle flips between blue and pale. A flat water pixel has its elevation from the distance and the
     // camera height above the sea instead, and neither changes with the bob.
     // Water away from sea level keeps the ray from the depth. The weight is soft so that no seam shows on a raised lake.
-    float off_sea = abs(cameraPosition.y + rel.y - 62.89);
+    float off_sea = abs(cameraPosition.y + rel.y - SEA_SURFACE_Y);
     float tol = 4.0 + 0.08 * dist;
     float sea_k = 1.0 - smoothstep(0.75 * tol, tol, off_sea);
-    float cam_h = max(cameraPosition.y - 62.89, 2.0);
+    float cam_h = max(cameraPosition.y - SEA_SURFACE_Y, 2.0);
     float sy = clamp(cam_h / max(dist, 1.0), 0.0, 0.6);
     vec2 hz = normalize(dir.xz + vec2(1e-6)) * sqrt(max(1.0 - sy * sy, 0.0));
     dir = normalize(mix(dir, vec3(hz.x, -sy, hz.y), sea_k));
     float thick = water_lod_thick(dir, wxz);
     vec3 nw = n;
-    float rough_floor = 0.2;
+    float rough_floor = LOD_WATER_ROUGHNESS;
 #if WATER_FAR_TEXTURE
     if (n.y > 0.9) {
       float lost;

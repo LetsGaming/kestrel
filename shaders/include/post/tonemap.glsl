@@ -6,7 +6,7 @@
 // GRADE_TOE, eased toward a third of its value as night falls so dark terrain keeps its texture.
 float grade_toe_amount() {
 #if DIMENSION == 0
-  float night = 1.0 - smoothstep(-0.12, 0.20, sin(sunAngle * 6.2831853));
+  float night = 1.0 - smoothstep(DAY_RAMP_LO, DAY_RAMP_HI, sin(sunAngle * 6.2831853));
   return GRADE_TOE * (1.0 - 0.65 * night);
 #else
   return GRADE_TOE;

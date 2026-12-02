@@ -11,6 +11,11 @@ float far_fade(float d, float a, float b) {
 }
 // World height of the Overworld sea. The haze densities are constant below it.
 #define SEA_LEVEL 62.0
+// Height of the water surface of the Overworld sea: the block top at 63 minus the 0.11 drop of the water surface.
+#define SEA_SURFACE_Y 62.89
+// Sine of the sun elevation where the day ramp starts and where it is complete. Exposure, tonemap, sky and clouds share it.
+#define DAY_RAMP_LO -0.12
+#define DAY_RAMP_HI 0.2
 const float WRAP_PERIOD = 3600.0;
 // A field that is not periodic over WRAP_PERIOD blends two time bases after the wrap, in a loop over i 0 to 1 so that the
 // field is compiled once. i 0 is the old base with weight 1 - k, i 1 the new one with weight k.

@@ -87,7 +87,7 @@ CloudState cloud_state() {
   cs.rain = cloud_rain();
   cs.rain_k = cloud_rain_k();
   cs.storm = cloud_storm();
-  cs.day = smoothstep(-0.12, 0.2, sun_dir_world().y);
+  cs.day = smoothstep(DAY_RAMP_LO, DAY_RAMP_HI, sun_dir_world().y);
   return cs;
 }
 

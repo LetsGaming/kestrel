@@ -250,7 +250,7 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
   if (rel_len > 80.0) {
     // Level around the pixel: the glint of the flat surface with a slightly wider lobe. A single pixel stays within 1.5 of
     // it, so a tilted facet cannot flash. Applies only from 80 to 140 blocks, where the swell fades in.
-    float r_ref = min(max(rough_floor, 0.2) + 0.04, 0.5);
+    float r_ref = min(max(rough_floor, LOD_WATER_ROUGHNESS) + 0.04, 0.5);
     float a2_ref = r_ref * r_ref;
     float nh_ref = max(dot(n_geo, h), 0.0);
     float dd_ref = nh_ref * nh_ref * (a2_ref - 1.0) + 1.0;

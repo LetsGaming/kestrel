@@ -38,7 +38,7 @@ vec3 sun_dir_world() {
 }
 
 float day_factor() {
-  return smoothstep(-0.12, 0.2, sun_dir_world().y);
+  return smoothstep(DAY_RAMP_LO, DAY_RAMP_HI, sun_dir_world().y);
 }
 
 // Weight of the low sun ground fill: 0 below a sun height of -0.04, 1 from 0.06 to 0.22, 0 from 0.5 up. Zero in rain and

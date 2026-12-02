@@ -30,7 +30,7 @@ vec4 exposure_state_read() {
 
 float exposure_day_weight() {
 #if DIMENSION == 0
-  return smoothstep(-0.12, 0.20, sin(sunAngle * 6.2831853));
+  return smoothstep(DAY_RAMP_LO, DAY_RAMP_HI, sin(sunAngle * 6.2831853));
 #else
   return 1.0;
 #endif

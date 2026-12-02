@@ -45,9 +45,12 @@ float water_detail_loss(float fp) {
   return smoothstep(0.7, 2.0, fp);
 }
 
-// Glint roughness floor of the chunk water: the LOD value (0.2) once the waves have faded, lower while they show.
+// Roughness of the glint of far chunk water once the waves have faded. The Voxy water and the reflection of chunk water share it.
+#define LOD_WATER_ROUGHNESS 0.2
+
+// Glint roughness floor of the chunk water: the LOD value once the waves have faded, lower while they show.
 float water_rough_floor(float dist, float dir_y) {
-  return 0.2 * max(1.0 - water_far_k(dist), water_detail_loss(water_footprint(dist, dir_y)));
+  return LOD_WATER_ROUGHNESS * max(1.0 - water_far_k(dist), water_detail_loss(water_footprint(dist, dir_y)));
 }
 
 // Identity up to half of m, then an exponential shoulder that approaches m without a hard edge.
