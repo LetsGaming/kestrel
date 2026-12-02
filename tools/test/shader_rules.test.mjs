@@ -13,3 +13,27 @@ test('#17 the wet lens offset depends on the fade, never on the absolute time', 
   assert.doesNotMatch(finalPass, /frameTimeCounter/, 'an absolute time times a fade strobes after a long session');
   assert.match(finalPass, /q\.y \+= WL_SLIDE \* \(1\.0 - wl\);/);
 });
+
+// The sun direction of the pack is (cos a, sin a, 0) with a = sunAngle * 2 pi (rising toward +x, elevation sin a), and the moon
+// is its opposite. A star fixed to the sky must keep its lookup r while its world direction turns with a, so the lookup is the
+// rotation of the view direction by -a. This is the same arithmetic as the shader line that the next test pins.
+const starLookup = (d, a) => [d[0] * Math.cos(a) + d[1] * Math.sin(a), d[1] * Math.cos(a) - d[0] * Math.sin(a), d[2]];
+const turn = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];
+
+test('#10 a star fixed to the sky and the moon keep their lookup while the sky turns', () => {
+  const star = [0.3, 0.7, 0.648074];
+  const moonAtDawn = [-1, 0, 0];
+  for (const a of [0.4, 1.3, 2.9, 4.4, 6.0]) {
+    const lookStar = starLookup(turn(star, a), a);
+    const lookMoon = starLookup(turn(moonAtDawn, a), a);
+    star.forEach((x, i) => assert.ok(Math.abs(lookStar[i] - x) < 1e-9, `star axis ${i} at ${a}`));
+    moonAtDawn.forEach((x, i) => assert.ok(Math.abs(lookMoon[i] - x) < 1e-9, `moon axis ${i} at ${a}`));
+  }
+});
+
+test('#10 the star lookup rotates by minus the sky angle and the moon disc hides the stars', () => {
+  const sky = read('include/sky/sky.glsl');
+  assert.match(sky, /vec3 r = vec3\(d\.x \* ca \+ d\.y \* sa, d\.y \* ca - d\.x \* sa, d\.z\);/);
+  assert.match(sky, /sky_stars\(d\) \* \(1\.0 - moon_cover\)/);
+  assert.match(sky, /moon_cover = disc;/);
+});

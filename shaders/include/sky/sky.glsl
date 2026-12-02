@@ -179,7 +179,8 @@ vec3 sky_stars(vec3 d) {
   float a = sunAngle * 6.2831853;
   float ca = cos(a);
   float sa = sin(a);
-  vec3 r = vec3(d.x * ca - d.y * sa, d.x * sa + d.y * ca, d.z);
+  // The sun is at (cos a, sin a, 0) and the moon opposite, so a star fixed to the sky is looked up with the turn by -a.
+  vec3 r = vec3(d.x * ca + d.y * sa, d.y * ca - d.x * sa, d.z);
   float bn = dot(r, vec3(0.30305, 0.80812, 0.50508));
   float band = exp(-(bn * bn) * 9.0);
   vec3 col = vec3(0.0);
@@ -325,11 +326,13 @@ vec3 sun_disk(vec3 d) {
   vec3 m = -s;
   // Both moon terms are exactly 0 for m.y <= -0.2 (vis_m and the side smoothstep).
   vec3 moon_out = vec3(0.0);
+  float moon_cover = 0.0;
   if (m.y > -0.2) {
     float xm = max(1.0 - dot(d, m), 0.0);
     float mrr2 = xm / mr2;
     float mrr = sqrt(mrr2);
     float disc = 1.0 - smoothstep(0.86, 1.0, mrr2);
+    moon_cover = disc;
     float illum = moon_illumination();
     float veil = moon_veil();
     // Scattering halo as three Lorentzian terms: core, wide veil and a faint atmospheric glow. All have long smooth tails without a cut off, so
@@ -382,7 +385,7 @@ vec3 sun_disk(vec3 d) {
         + vec3(0.35, 0.45, 0.65) * (moon_side * smoothstep(-0.2, 0.05, m.y));
   }
 
-  return (sun_out + moon_out) * vis + sky_stars(d);
+  return (sun_out + moon_out) * vis + sky_stars(d) * (1.0 - moon_cover);
 #elif DIMENSION == 1 && END_STARS
   return sky_stars(d);
 #else
