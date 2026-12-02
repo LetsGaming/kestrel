@@ -2,5 +2,5 @@
 #define DIMENSION -1
 #define STAGE_FRAGMENT
 #define GBUF_GLINT
-/* DRAWBUFFERS:2 */
+/* DRAWBUFFERS:23 */
 #include "/program/gbuffers_overlay.glsl"

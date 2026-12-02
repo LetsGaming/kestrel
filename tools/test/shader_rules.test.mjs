@@ -37,3 +37,14 @@ test('#10 the star lookup rotates by minus the sky angle and the moon disc hides
   assert.match(sky, /sky_stars\(d\) \* \(1\.0 - moon_cover\)/);
   assert.match(sky, /moon_cover = disc;/);
 });
+
+test('#15 the glint program adds its light to the forward colortex3 of the hand and leaves it alone elsewhere', () => {
+  for (const dim of ['world0', 'world-1', 'world1']) {
+    assert.match(read(`${dim}/gbuffers_armor_glint.fsh`), /\/\* DRAWBUFFERS:23 \*\//, `${dim} glint writes colortex2 and colortex3`);
+  }
+  const overlay = read('program/gbuffers_overlay.glsl');
+  assert.match(overlay, /out vec4 out_c3;/);
+  assert.match(overlay, /out_c3 = v_hand > 0\.5 \?/);
+  const props = read('shaders.properties');
+  assert.match(props, /^blend\.gbuffers_armor_glint\.colortex3 = ONE ONE ZERO ONE$/m);
+});
