@@ -65,14 +65,7 @@ float cloud_shadow_opacity(vec3 rel) {
   if (edge <= 0.0) {
     return 0.0;
   }
-  ivec2 i0 = ivec2(floor(f));
-  vec2 w = f - vec2(i0);
-  ivec2 hi = ivec2(int(CSM_SIZE) - 1);
-  float a = texelFetch(colortex13, clamp(i0, ivec2(0), hi), 0).r;
-  float b = texelFetch(colortex13, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0).r;
-  float c = texelFetch(colortex13, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).r;
-  float g = texelFetch(colortex13, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).r;
-  float m = mix(mix(a, b, w.x), mix(c, g, w.x), w.y);
+  float m = textureLod(colortex13, (f + 0.5) * (1.0 / CSM_SIZE), 0.0).r;
   return m * below * edge;
 }
 

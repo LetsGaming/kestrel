@@ -103,16 +103,7 @@ vec3 skymap_dir(vec2 uv) {
 uniform sampler2D colortex12;
 
 vec3 skymap_bilinear(vec2 uv) {
-  ivec2 hs = textureSize(colortex12, 0);
-  ivec2 hi = hs - 1;
-  vec2 pf = uv * vec2(hs) - 0.5;
-  ivec2 b0 = ivec2(floor(pf));
-  vec2 f = pf - vec2(b0);
-  vec3 a = texelFetch(colortex12, clamp(b0, ivec2(0), hi), 0).rgb;
-  vec3 b = texelFetch(colortex12, clamp(b0 + ivec2(1, 0), ivec2(0), hi), 0).rgb;
-  vec3 c = texelFetch(colortex12, clamp(b0 + ivec2(0, 1), ivec2(0), hi), 0).rgb;
-  vec3 d = texelFetch(colortex12, clamp(b0 + ivec2(1, 1), ivec2(0), hi), 0).rgb;
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  return textureLod(colortex12, uv, 0.0).rgb;
 }
 
 // Radiance along the world direction d (y is made non negative), blurred by the roughness with three bilinear taps (two at REFLECTIONS 1).
