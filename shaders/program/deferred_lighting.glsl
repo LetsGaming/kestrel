@@ -96,6 +96,25 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
   }
   return acc / max(ws, 0.0001);
 }
+
+// The buffer holds the whole ray, so terrain inside or behind the layer takes a share that grows with the blocks of ray
+// it has beyond the entry.
+const float CLOUD_TERRAIN_FADE = 400.0;
+
+vec3 cloud_over_terrain(vec3 col, vec2 uv, vec3 dir, float dist) {
+  float base = cloud_slab().x - CLOUD_BASE_DROP;
+  if (max(cameraPosition.y, cameraPosition.y + dir.y * dist) <= base) {
+    return col;
+  }
+  float t0;
+  float t1;
+  if (!cloud_span(dir, t0, t1) || dist <= t0) {
+    return col;
+  }
+  vec4 cl = cloud_half_sample(uv, dir);
+  float k = smoothstep(0.0, CLOUD_TERRAIN_FADE, dist - t0);
+  return col * mix(1.0, saturate(cl.a), k) + cl.rgb * k;
+}
 #endif
 
 layout(location = 0) out vec4 out_color;
@@ -186,6 +205,11 @@ void main() {
     nether_heat = (flags & GB_FLAG_EMISSIVE) != 0 ? 1.0 : smoothstep(0.35, 0.95, lm.x);
 #endif
     col = fog_apply(col, rel, dir);
+#ifdef CLOUD_BUFFERED
+    if ((flags & GB_FLAG_HAND) == 0) {
+      col = cloud_over_terrain(col, uv, dir, dist);
+    }
+#endif
   }
   out_color = vec4(hdr_safe(col), 1.0);
 }

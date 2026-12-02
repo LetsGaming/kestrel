@@ -27,14 +27,15 @@ uniform sampler2D depthtex2;
 // sky pixel that still reads it gets clear sky.
 const float CLOUD_SKIPPED_A = 1.001;
 
-// deferred2 reads a texel only from sky pixels at most 2 texels away (cloud_half_sample). One 2 by 2 gather in each texel
-// block of that window looks for such a pixel in depthtex2 (no hand, as in deferred2). A sky gap under 3 px can fall
+// deferred2 reads a texel only from pixels at most 2 texels away (cloud_half_sample): sky pixels, and terrain behind the
+// entry of the cloud slab. front is the depth of that entry, 1 when only sky can see the texel. One 2 by 2 gather in each
+// texel block of that window looks for such a pixel in depthtex2 (no hand, as in deferred2). A gap under 3 px can fall
 // between the gathers. uv is the screen position of the texel center.
-bool cloud_texel_hidden(vec2 uv) {
+bool cloud_texel_hidden(vec2 uv, float front) {
   vec2 texel = vec2(CLOUD_BUF_DIV) / vec2(viewWidth, viewHeight);
   for (int j = -2; j <= 2; j++) {
     for (int i = -2; i <= 2; i++) {
-      if (any(greaterThanEqual(textureGather(depthtex2, uv + vec2(i, j) * texel), vec4(1.0)))) {
+      if (any(greaterThanEqual(textureGather(depthtex2, uv + vec2(i, j) * texel), vec4(front)))) {
         return false;
       }
     }
@@ -118,14 +119,17 @@ void main() {
   float t1;
   float tcloud = 100000.0;
   float tmid = 3000.0;
+  float front = 1.0;
   bool spans = cloud_span(dir, t0, t1);
   if (spans) {
     tcloud = t0;
     tmid = mix(t0, t1, 0.35);
+    vec4 entry = gbufferProjection * vec4(mat3(gbufferModelView) * (dir * t0), 1.0);
+    front = entry.w > 0.0001 ? clamp(entry.z / entry.w * 0.5 + 0.5, 0.0, 1.0) : 0.0;
   }
   // The thin layers lie above the main layer, so they show on upward rays that never cross it.
   if (spans || dir.y > 0.06) {
-    if (cloud_texel_hidden(screen_uv)) {
+    if (cloud_texel_hidden(screen_uv, front)) {
       out_cloud = vec4(0.0, 0.0, 0.0, CLOUD_SKIPPED_A);
       return;
     }
