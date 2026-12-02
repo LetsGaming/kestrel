@@ -107,23 +107,15 @@ vec2 cloud_slab() {
   return vec2(cloud_base_y() - 22.0 * cs.rain - CLOUD_STORM_LOWER * cs.storm, mix(360.0, 200.0, cs.rain) + CLOUD_STORM_THICK * cs.storm);
 }
 
-// Weather map at world xz. x is the cloud mask 0 to 1 (0 is clear sky), y is the cloud type: low is thin flat stratus,
-// mid is cumulus, high is towering. z is the local rain amount, w is the core measure (0 at the rim of a cloud, 1 well inside).
-// Four octaves of smooth noise (CLOUD_COV_L) after a domain warp give organic masses of every size with
-// clear lanes between them; the sum is compared with a threshold that depends on CLOUDS_AMOUNT. A regional noise (6000
-// blocks) lifts or lowers the threshold and, where it is high, a finer noise breaks the cover into scattered low puffs.
-// Rain moves in as a front: the local amount leads in places that sit early along a ragged line across the wind and lags
-// elsewhere, so at 0 and 1 the amount is uniform. lod 2 is the full map, 1 the coarse map (no finest octave), 0 the cheap
-// map for the light taps and the ground shadow (the two large octaves only). Shared by the volume, the flat tier, the water
-// reflection and the shadows.
-vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
-  bool fine = lod > 1;
-  vec2 q = CLOUD_R15 * (xz + cloud_wind(t));
-  vec2 a = q + CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 410.0) + 1.3), sin(q.x * (1.0 / 530.0) + 4.1));
+// The weather map before any threshold, at the wind advected position p (world xz plus cloud_wind), in two halves.
+// Nothing in it depends on the rain, so it can be baked (sky/clouds/bake.glsl). a is the warped position.
+void cloud_fields_large(vec2 p, float t, bool fine, out vec2 a, out float reg, out float n1, out float n2, out vec2 e3, out vec2 e4) {
+  vec2 q = CLOUD_R15 * p;
+  a = q + CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 410.0) + 1.3), sin(q.x * (1.0 / 530.0) + 4.1));
   if (fine) {
     a += 0.2 * CLOUD_WEATHER_WARP * vec2(sin(q.y * (1.0 / 157.0)), sin(q.x * (1.0 / 191.0) + 2.0));
   }
-  float reg = cloud_vnoise2(a * (1.0 / 6000.0) + vec2(3.0, 5.0));
+  reg = cloud_vnoise2(a * (1.0 / 6000.0) + vec2(3.0, 5.0));
 #if CLOUD_EVOLUTION > 0
   float evp = 6.2831853 * t / CLOUD_EVO_P;
   float eh = 6.2831853 * CLOUD_EVO_K * cloud_vnoise2(a * (1.0 / CLOUD_EVO_S) + vec2(2.3, 7.1));
@@ -133,22 +125,21 @@ vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
   vec4 esin = emag * sin(eph);
   vec2 e1 = vec2(ecos.x, esin.x);
   vec2 e2 = vec2(ecos.y, esin.y);
-  vec2 e3 = vec2(ecos.z, esin.z);
-  vec2 e4 = vec2(ecos.w, esin.w);
+  e3 = vec2(ecos.z, esin.z);
+  e4 = vec2(ecos.w, esin.w);
 #else
   vec2 e1 = vec2(0.0);
   vec2 e2 = vec2(0.0);
+  e3 = vec2(0.0);
+  e4 = vec2(0.0);
 #endif
-  float n1 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.x) + vec2(11.3, 4.7) + e1);
-  float n2 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.y) + vec2(9.1, 2.7) + e2);
-  CloudState cs = cloud_state();
-  float rk = 0.0;
-  if (cs.rain > 0.0) {
-    vec2 wp = vec2(-CLOUD_WIND_DIR.y, CLOUD_WIND_DIR.x);
-    float fr = cloud_vnoise2(vec2(dot(xz, CLOUD_WIND_DIR) * (1.0 / 3200.0), dot(xz, wp) * (1.0 / 7000.0)) + vec2(4.2, 1.7));
-    float g = smoothstep(0.15, 0.85, fr);
-    rk = saturate(cs.rain_k * 2.2 - 1.2 * g);
-  }
+  n1 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.x) + vec2(11.3, 4.7) + e1);
+  n2 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.y) + vec2(9.1, 2.7) + e2);
+}
+
+// Returns the coverage sum. scatter_add is the part of it that the finer scatter noise added.
+float cloud_fields_small(vec2 a, float reg, float n1, float n2, vec2 e3, vec2 e4, int lod, out float scat, out float scatter_add) {
+  bool fine = lod > 1;
 #if CLOUD_EVOLUTION > 0
   float n3 = cloud_vnoise2(a * (1.0 / CLOUD_COV_L.z) + vec2(1.9, 6.3) + e3);
 #else
@@ -168,8 +159,26 @@ vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
 #endif
   }
   float s = dot(vec4(n1, n2, n3, n4), CLOUD_COV_W);
-  float scat = smoothstep(0.45, 0.75, reg);
-  s += CLOUD_SCATTER * scat * (s2 - 0.5);
+  scat = smoothstep(0.45, 0.75, reg);
+  scatter_add = CLOUD_SCATTER * scat * (s2 - 0.5);
+  s += scatter_add;
+  return s;
+}
+
+// Local rain amount at world xz. The front is fixed to the ground, not to the wind, so it is never baked.
+float cloud_front_rain(vec2 xz, CloudState cs) {
+  float rk = 0.0;
+  if (cs.rain > 0.0) {
+    vec2 wp = vec2(-CLOUD_WIND_DIR.y, CLOUD_WIND_DIR.x);
+    float fr = cloud_vnoise2(vec2(dot(xz, CLOUD_WIND_DIR) * (1.0 / 3200.0), dot(xz, wp) * (1.0 / 7000.0)) + vec2(4.2, 1.7));
+    float g = smoothstep(0.15, 0.85, fr);
+    rk = saturate(cs.rain_k * 2.2 - 1.2 * g);
+  }
+  return rk;
+}
+
+// Returns the cloud mask. k is the core measure.
+float cloud_cover(float s, float reg, float n2, float rk, out float k) {
   float thr0 = CLOUDS_AMOUNT == 1 ? CLOUD_COV_THR.x : (CLOUDS_AMOUNT == 2 ? CLOUD_COV_THR.y : CLOUD_COV_THR.z);
   thr0 -= (reg - 0.5) * CLOUD_COV_REGION;
 #if CLOUD_EVOLUTION > 0
@@ -180,12 +189,51 @@ vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
   float thr = thr0 - 0.12 * rk;
   float c = smoothstep(thr, thr + CLOUD_COV_SOFT, s + deck);
   c = saturate(c + rk * 0.6);
-  float k = saturate((s + deck - thr) * (1.0 / CLOUD_COV_CORE));
-  float tyr = lod > 0 && c > 0.0 ? cloud_vnoise2(a * (1.0 / 3000.0) + vec2(5.5, 2.2)) : 0.5;
-  float tb = saturate(0.5 + (mix(n2, tyr, CLOUD_TYPE_REGION) - 0.5) * 1.5 + 0.35 * (k - 0.5) + CLOUD_STORM_TOWER * cs.storm * (k - 0.3));
-  float ty = mix(tb, 0.3, scat * (1.0 - k));
-  return vec4(c, ty, rk, k);
+  k = saturate((s + deck - thr) * (1.0 / CLOUD_COV_CORE));
+  return c;
 }
+
+float cloud_type_noise(vec2 a) {
+  return cloud_vnoise2(a * (1.0 / 3000.0) + vec2(5.5, 2.2));
+}
+
+float cloud_type(float n2, float tyr, float scat, float k, CloudState cs) {
+  float tb = saturate(0.5 + (mix(n2, tyr, CLOUD_TYPE_REGION) - 0.5) * 1.5 + 0.35 * (k - 0.5) + CLOUD_STORM_TOWER * cs.storm * (k - 0.3));
+  return mix(tb, 0.3, scat * (1.0 - k));
+}
+
+// Weather map at world xz. x is the cloud mask 0 to 1 (0 is clear sky), y is the cloud type: low is thin flat stratus,
+// mid is cumulus, high is towering. z is the local rain amount, w is the core measure (0 at the rim of a cloud, 1 well inside).
+// Four octaves of smooth noise (CLOUD_COV_L) after a domain warp give organic masses of every size with
+// clear lanes between them; the sum is compared with a threshold that depends on CLOUDS_AMOUNT. A regional noise (6000
+// blocks) lifts or lowers the threshold and, where it is high, a finer noise breaks the cover into scattered low puffs.
+// Rain moves in as a front: the local amount leads in places that sit early along a ragged line across the wind and lags
+// elsewhere, so at 0 and 1 the amount is uniform. lod 2 is the full map, 1 the coarse map (no finest octave), 0 the cheap
+// map for the light taps and the ground shadow (the two large octaves only). Shared by the volume, the flat tier, the water
+// reflection and the shadows.
+vec4 cloud_weather_lod_t(vec2 xz, float t, int lod) {
+  bool fine = lod > 1;
+  vec2 a;
+  vec2 e3;
+  vec2 e4;
+  float reg;
+  float n1;
+  float n2;
+  cloud_fields_large(xz + cloud_wind(t), t, fine, a, reg, n1, n2, e3, e4);
+  CloudState cs = cloud_state();
+  float rk = cloud_front_rain(xz, cs);
+  float scat;
+  float scatter_add;
+  float sum = cloud_fields_small(a, reg, n1, n2, e3, e4, lod, scat, scatter_add);
+  float k;
+  float c = cloud_cover(sum, reg, n2, rk, k);
+  float tyr = lod > 0 && c > 0.0 ? cloud_type_noise(a) : 0.5;
+  return vec4(c, cloud_type(n2, tyr, scat, k, cs), rk, k);
+}
+
+#ifdef CLOUD_BAKE_READ
+#include "/include/sky/clouds/bake.glsl"
+#endif
 
 // frameTimeCounter wraps at 3600 s, which would move the whole field by one hour of wind at once. For CLOUD_WRAP_FADE seconds
 // after the wrap the field is blended from the old time base (t + 3600) to the new one. The evolution periods divide 3600 s,
@@ -194,6 +242,12 @@ const float CLOUD_WRAP_FADE = 6.0;
 vec4 cloud_weather_lod(vec2 xz, float t, int lod) {
   float k = smoothstep(0.0, CLOUD_WRAP_FADE, t);
   if (k >= 1.0) {
+#ifdef CLOUD_BAKE_READ
+    // The images hold the current time base only. During the wrap fade the callers also pass t + 3600.
+    if (frameTimeCounter >= CLOUD_WRAP_FADE && cloud_bake_covers(xz)) {
+      return cloud_weather_baked(xz, t, lod);
+    }
+#endif
     return cloud_weather_lod_t(xz, t, lod);
   }
   vec4 acc = vec4(0.0);

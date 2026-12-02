@@ -135,6 +135,11 @@
 #define EXPOSURE_ADAPT_TIME 0.8
 #define GRADE_COMPRESS 0.6
 
+// Dev switches, not options. shaders.properties repeats both lines: Iris preprocesses it with the options only. 1 bakes
+// the cloud weather map into images (sky/clouds/bake.glsl). The texel width is 4 or 8 blocks.
+#define CLOUD_WEATHER_BAKE 0
+#define CLOUD_WEATHER_TEXEL 8
+
 // Derived switches. Defines inside a conditional are not options. Shaders read TAA_ENABLED, AA_FXAA and CLOUD_DENOISE.
 #if EDGE_SMOOTHING == 2
 #define TAA_ENABLED 1

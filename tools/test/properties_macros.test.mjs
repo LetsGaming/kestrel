@@ -221,6 +221,8 @@ const PAIRS = [
     check: (p, m) => [`colortex9 ${p.sizes.get('colortex9')}, divisor ${num(m, 'CLOUD_BUF_DIV')}`, sizeIs(p, 'colortex9', num(m, 'CLOUD_BUF_DIV'))] },
   { title: 'prepare (cloud shadow map) <-> CS_MAP_ON, colortex13 sized', dims: [0], files: CLOUDS,
     check: (p, m, d) => gate(p, m, d, 'prepare', isOn(m, 'CLOUDS_ACTIVE') && isOn(m, 'CS_MAP_ON'), ['colortex13']) },
+  { title: 'begin (cloud weather bake) <-> CLOUD_BAKE_READ', dims: [0], files: CLOUDS,
+    check: (p, m, d) => gate(p, m, d, 'begin', isOn(m, 'CLOUD_BAKE_READ')) },
   { title: 'deferred4 (sky map) <-> SKYMAP_ACTIVE, colortex12 sized', dims: [0], files: ['/settings.glsl', '/include/sky/skymap.glsl'],
     check: (p, m, d) => gate(p, m, d, 'deferred4', isOn(m, 'SKYMAP_ACTIVE'), ['colortex12']) },
   { title: 'deferred4 <-> SSR_ACTIVE (same gate as the sky map)', dims: [0], files: [...WATER, '/include/ssr.glsl'],
@@ -339,7 +341,7 @@ test('every properties gating line has a matching include macro for all profiles
 
 test('every program and buffer gate in shaders.properties is covered by a pair', () => {
   const propsText = read('shaders.properties');
-  const covered = new Set(['deferred1', 'deferred3', 'deferred4', 'prepare', 'composite3', 'composite5', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
+  const covered = new Set(['begin', 'deferred1', 'deferred3', 'deferred4', 'prepare', 'composite3', 'composite5', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
     'colortex4', 'colortex6', 'colortex7', 'colortex8', 'colortex9', 'colortex10', 'colortex12', 'colortex13']);
   const seenPrograms = new Set(), seenBuffers = new Set();
   for (const line of propsText.split(/\r?\n/)) {

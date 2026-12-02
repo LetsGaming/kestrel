@@ -12,6 +12,9 @@
 
 #if DIMENSION == 0 && CLOUDS_AMOUNT > 0 && !defined(LOD_PATH)
 #define CLOUDS_ACTIVE 1
+#if CLOUD_WEATHER_BAKE == 1
+#define CLOUD_BAKE_READ 1
+#endif
 #if CLOUD_SHADOWS > 0
 #define CS_MAP_ON 1
 #endif
