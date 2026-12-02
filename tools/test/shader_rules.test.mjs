@@ -207,3 +207,26 @@ test('#22 the held light is placed with relativeEyePosition, which the camera po
   assert.match(light, /vec3 lp = vec3\(0\.0, -0\.45, 0\.0\) - relativeEyePosition;/);
   assert.doesNotMatch(light, /eyePosition - cameraPosition/);
 });
+
+// JavaScript twin of the opaque test of lf_voxelize. A face is its corners relative to the block center and the half size of its
+// texture area. The result is the number of corners that store the opaque code.
+const opaqueStores = (corners, normal, half) => corners.filter(d => {
+  const tang = normal.map(n => (Math.abs(n) >= 0.5 ? 0 : 1));
+  const outward = d[0] * normal[0] + d[1] * normal[1] + d[2] * normal[2];
+  return outward > 0.45 && d.every((v, i) => v * tang[i] - (1 - tang[i]) < -0.45) && Math.min(...half) >= 0.8 * Math.max(...half);
+}).length;
+const side = (x0, x1, y0, y1) => [[x0, y0, 0.5], [x1, y0, 0.5], [x0, y1, 0.5], [x1, y1, 0.5]];
+const top = (r, y) => [[-r, y, -r], [r, y, -r], [-r, y, r], [r, y, r]];
+
+test('#22 only a full cube face stores the opaque voxel code, once', () => {
+  assert.equal(opaqueStores(side(-0.5, 0.5, -0.5, 0.5), [0, 0, 1], [8, 8]), 1, 'full side');
+  assert.equal(opaqueStores(top(0.5, 0.5), [0, 1, 0], [8, 8]), 1, 'full top');
+  assert.equal(opaqueStores(side(-0.5, 0.5, -0.5, 0.4375), [0, 0, 1], [8, 7.5]), 1, 'side of a dirt path');
+  assert.equal(opaqueStores(side(-0.5, 0.5, -0.5, 0), [0, 0, 1], [8, 4]), 0, 'bottom slab side');
+  assert.equal(opaqueStores(side(-0.5, 0.5, 0, 0.5), [0, 0, 1], [8, 4]), 0, 'top slab side');
+  assert.equal(opaqueStores(top(0.125, 0.5), [0, 1, 0], [2, 2]), 0, 'fence post top');
+  const shadow = read('program/shadow.glsl');
+  assert.match(shadow, /vec3 center = rel \+ m;/);
+  assert.match(shadow, /all\(lessThan\(d \* tang - \(vec3\(1\.0\) - tang\), vec3\(-0\.45\)\)\)/);
+  assert.match(shadow, /#define LF_FACE_MIN_ASPECT 0\.8/);
+});

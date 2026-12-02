@@ -5,8 +5,15 @@
 
 #ifdef STAGE_VERTEX
 
+#if defined(LF_ACTIVE) && defined(LF_SOLID_WRITE)
+#define LF_FACE_TEST 1
+// A full face is about square on the atlas. The sides of snow layers and soul sand pass, the sides of slabs do not.
+#define LF_FACE_MIN_ASPECT 0.8
+uniform sampler2D gtexture;
+#endif
+
 in vec3 vaPosition;
-#if defined(SHADOW_ALPHA_TEST) || FOLIAGE_WAVING > 0
+#if defined(SHADOW_ALPHA_TEST) || FOLIAGE_WAVING > 0 || defined(LF_FACE_TEST)
 in vec2 vaUV0;
 #endif
 #ifdef SHADOW_ALPHA_TEST
@@ -16,8 +23,10 @@ out vec2 v_uv;
 in vec4 mc_Entity;
 in vec3 vaNormal;
 #endif
-#if FOLIAGE_WAVING > 0
+#if FOLIAGE_WAVING > 0 || defined(LF_FACE_TEST)
 in vec4 mc_midTexCoord;
+#endif
+#if FOLIAGE_WAVING > 0
 #include "/include/foliage_wind.glsl"
 #endif
 
@@ -34,22 +43,9 @@ void lf_voxelize(vec3 rel) {
   if (dot(m, m) < 0.000001) {
     return;
   }
-  // The sign of at_midBlock is unknown. A block center is always at a half integer world position, so the candidate that
-  // lies on one decides. Partial blocks (wall torches) sit off center and are decided here; full block corners are
-  // ambiguous and fall back to the outward normal test.
+  // at_midBlock points from the vertex to the block center.
+  vec3 center = rel + m;
   vec3 frac_cam = cameraPosition - floor(cameraPosition);
-  vec3 c1 = rel - m;
-  vec3 c2 = rel + m;
-  vec3 f1 = abs(fract(c1 + frac_cam) - 0.5);
-  vec3 f2 = abs(fract(c2 + frac_cam) - 0.5);
-  float e1 = f1.x + f1.y + f1.z;
-  float e2 = f2.x + f2.y + f2.z;
-  vec3 center;
-  if (abs(e1 - e2) > 0.03) {
-    center = e1 < e2 ? c1 : c2;
-  } else {
-    center = dot(m, vaNormal) > 0.0 ? c1 : c2;
-  }
   int id = int(mc_Entity.x + 0.5);
   uint code = 0u;
   if (id >= 1 && id <= LF_VOXEL_MAX) {
@@ -57,11 +53,15 @@ void lf_voxelize(vec3 rel) {
   }
 #ifdef LF_SOLID_WRITE
   else {
-    vec3 d = rel - center;
-    // One store per quad: only the corner with negative tangential offsets writes.
+    vec3 d = -m;
+    // One store per quad: only the corner at both negative tangential edges of the block writes, so a narrow face such as a
+    // fence post top never does.
     vec3 tang = vec3(1.0) - step(vec3(0.5), abs(vaNormal));
-    if (dot(d, vaNormal) > 0.45 && all(lessThan(d * tang, vec3(0.01)))) {
-      code = LF_VOXEL_OPAQUE;
+    if (dot(d, vaNormal) > 0.45 && all(lessThan(d * tang - (vec3(1.0) - tang), vec3(-0.45)))) {
+      vec2 half_size = abs(vaUV0 - mc_midTexCoord.xy) * vec2(textureSize(gtexture, 0));
+      if (min(half_size.x, half_size.y) >= LF_FACE_MIN_ASPECT * max(half_size.x, half_size.y)) {
+        code = LF_VOXEL_OPAQUE;
+      }
     }
   }
 #endif
