@@ -2,6 +2,9 @@
   "name": "solane",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test tools/test/*.mjs",
     "check": "npm test && node tools/check_options.mjs --strict && node tools/gen_options.mjs --check && node tools/check_glsl.mjs && node tools/check_voxy.mjs && node tools/check_pack_files.mjs",
