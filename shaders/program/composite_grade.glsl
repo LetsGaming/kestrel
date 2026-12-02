@@ -32,7 +32,7 @@ void main() {
 #if TAA_ENABLED
   flags = texelFetch(colortex2, px, 0).a;
 #endif
-  // The only dither of the pipeline: colortex2 is RGBA8, and TAA and FXAA read it, so it must be dithered here.
+  // colortex2 is RGBA8, and TAA and FXAA read it, so it must be dithered here.
   c += dither_tpdf(px, frameCounter) * mix(2.0, 1.0, smoothstep(0.1, 0.45, luma(c))) / 255.0;
   out_ldr = vec4(saturate(c), flags);
 }

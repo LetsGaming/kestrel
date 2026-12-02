@@ -69,6 +69,10 @@ void main() {
 #if UW_WETLENS_EFF
   shown = wet_lens(px, shown);
 #endif
+#if TAA_ENABLED
+  // The history averages the dither of the grade away, and the screen holds 8 bits.
+  shown += dither_tpdf(px, frameCounter) / 255.0;
+#endif
   out_screen = vec4(shown, 1.0);
 #else
   vec3 shown = texelFetch(colortex2, px, 0).rgb;

@@ -51,7 +51,7 @@ Neither arm changes `NIGHT_BRIGHTNESS`. The two effects stack.
 4. `grade_compress` (`GRADE_COMPRESS`) limits the chroma of very bright, saturated pink and red colors, such as cherry leaves. Luma stays the same.
 5. `grade_saturation` (`GRADE_SATURATION`, in `color.glsl`), then `grade_vibrance` (`GRADE_VIBRANCE`, in `tonemap.glsl`). Rain lowers both boosts. There is no contrast control.
 6. `linear_to_display`: a 2.2 gamma by default, exact sRGB with `GRADE_SRGB` (`color.glsl`).
-7. Dither: triangular blue noise after `linear_to_display`, in every configuration. It is stronger in dark pixels. It is the only dither in the pipeline, because colortex2 is RGBA8 and TAA and FXAA read it.
+7. Dither: triangular blue noise after `linear_to_display`, in every configuration. It is stronger in dark pixels. colortex2 is RGBA8 and TAA and FXAA read it, so it needs the dither here. With TAA the history averages it away, so `final` dithers the shown picture again.
 
 ## TAA (TAA_ENABLED)
 

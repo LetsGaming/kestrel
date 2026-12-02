@@ -277,3 +277,8 @@ test('#23 each bloom level is read where its texels were taken from, at every vi
   assert.match(bloom, /return bloom_up\(lvl, screen_px \/ \(texel_px \* vec2\(textureSize\(lvl, 0\)\)\)\);/);
   for (const [tex, px] of [[6, 2], [7, 8], [8, 32]]) assert.ok(bloom.includes(`bloom_level(colortex${tex}, screen_px, ${px}.0)`), `colortex${tex}`);
 });
+
+test('#23 with TAA the picture is dithered after the history, at the 8 bit output', () => {
+  const finalPass = read('program/final.glsl');
+  assert.match(finalPass, /#if TAA_ENABLED\n(?:  \/\/.*\n)*  shown \+= dither_tpdf\(px, frameCounter\) \/ 255\.0;\n#endif\n  out_screen/);
+});
