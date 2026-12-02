@@ -1,10 +1,17 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { compareTrees, derivedNames, referencing, unknownOptions } from '../compiled_identity.mjs';
+import { findBinary } from '../check_glsl.mjs';
+
+let bin = null;
+try { bin = findBinary(); } catch { /* no glslang on this machine */ }
+const gl = (name, fn) => test(name, { skip: !bin }, fn);
+const made = [];
+after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });
 
 const FRAG = `#version 330 core
 #include "/settings.glsl"
@@ -26,6 +33,7 @@ const SETTINGS = '#define MODE 1 //[1 2]\n';
 
 function pack(files = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kx_pack_'));
+  made.push(root);
   const all = { 'world0/final.fsh': FRAG, 'lib.glsl': LIB, 'settings.glsl': SETTINGS, ...files };
   for (const [rel, text] of Object.entries(all)) {
     const file = path.join(root, 'shaders', rel);
@@ -37,12 +45,12 @@ function pack(files = {}) {
 
 const run = async (b, opts) => compareTrees({ a: pack(), b: pack(b), ...opts });
 
-test('an unchanged pack passes', async () => {
+gl('an unchanged pack passes', async () => {
   const r = await run({});
   assert.equal(r.ok, true);
 });
 
-test('extracting a function and renaming a local passes', async () => {
+gl('extracting a function and renaming a local passes', async () => {
   const lib = `float half_of(float value) {
   return value * 0.5;
 }
@@ -56,29 +64,29 @@ float shade(float x) {
   assert.equal(r.ok, true);
 });
 
-test('a changed constant fails, also with CRLF line ends', async () => {
+gl('a changed constant fails, also with CRLF line ends', async () => {
   const lib = LIB.replace('0.5', '0.5001');
   assert.equal((await run({ 'lib.glsl': lib })).ok, false);
   assert.equal((await run({ 'lib.glsl': lib.replace(/\n/g, '\r\n') })).ok, false);
 });
 
-test('a different uniform fails', async () => {
+gl('a different uniform fails', async () => {
   const r = await run({ 'world0/final.fsh': FRAG.replace('uv.x * gain', 'uv.x * other') });
   assert.equal(r.ok, false);
 });
 
-test('a moved fragment output location fails', async () => {
+gl('a moved fragment output location fails', async () => {
   const r = await run({ 'world0/final.fsh': FRAG.replace('location = 0', 'location = 1') });
   assert.equal(r.ok, false);
 });
 
-test('a changed render target comment fails', async () => {
+gl('a changed render target comment fails', async () => {
   const r = await run({ 'world0/final.fsh': FRAG.replace('RENDERTARGETS: 0', 'RENDERTARGETS: 3') });
   assert.equal(r.ok, false);
   assert.match(r.meta.join('\n'), /RENDERTARGETS/);
 });
 
-test('a buffer directive may move between programs but may not change', async () => {
+gl('a buffer directive may move between programs but may not change', async () => {
   const directive = '/*\nconst int colortex0Format = RGBA16F;\n*/\n';
   const a = pack({ 'world0/final.fsh': FRAG + directive, 'world0/composite.fsh': FRAG });
   const moved = pack({ 'world0/final.fsh': FRAG, 'world0/composite.fsh': FRAG + directive });
@@ -87,19 +95,19 @@ test('a buffer directive may move between programs but may not change', async ()
   assert.equal((await compareTrees({ a, b: changed })).ok, false);
 });
 
-test('a program that does not compile on both sides fails', async () => {
+gl('a program that does not compile on both sides fails', async () => {
   const bad = pack({ 'world0/final.fsh': FRAG.replace('shade(', 'missing(') });
   const r = await compareTrees({ a: bad, b: bad });
   assert.equal(r.ok, false);
   assert.equal(r.failed.length, 1);
 });
 
-test('an added or removed program fails', async () => {
+gl('an added or removed program fails', async () => {
   const r = await run({ 'world0/composite.fsh': FRAG });
   assert.equal(r.ok, false);
 });
 
-test('option overrides reach both trees', async () => {
+gl('option overrides reach both trees', async () => {
   const lib = LIB.replace('float(MODE)', '(MODE == 1 ? 1.0 : 3.0)');
   assert.equal((await run({ 'lib.glsl': lib })).ok, true);
   assert.equal((await run({ 'lib.glsl': lib }, { sets: { MODE: '2' } })).ok, false);
