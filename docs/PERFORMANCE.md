@@ -2,29 +2,29 @@
 
 Measured frame times of the five presets. Use them to compare the presets with each other. Your numbers depend on your graphics card, your drivers and your mods.
 
-> **Needs maintenance.** Both tables and the paragraph below them are measurements. Update all of them, with the date, after a new measurement run. Current numbers: 2026-11-30.
+> **Needs maintenance.** Both tables and the paragraph below them are measurements. Update all of them, with the date, after a new measurement run. Current numbers: 2026-12-02.
 
 ## 2560x1440
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 3.02 ms | 331 | 254 |
-| Fast | 3.21 ms | 312 | 255 |
-| Balanced (recommended) | 4.66 ms | 214 | 183 |
-| Quality | 6.77 ms | 148 | 132 |
-| Ultra | 12.68 ms | 79 | 72 |
+| Low-end PC | 3.07 ms | 326 | 279 |
+| Fast | 3.33 ms | 300 | 267 |
+| Balanced (recommended) | 4.91 ms | 204 | 186 |
+| Quality | 7.12 ms | 140 | 131 |
+| Ultra | 13.68 ms | 73 | 67 |
 
 ## 1920x1080
 
 | Preset | Frame time | Average FPS | 1% low FPS |
 |---|---|---|---|
-| Low-end PC | 2.24 ms | 447 | 332 |
-| Fast | 2.46 ms | 407 | 309 |
-| Balanced (recommended) | 3.64 ms | 274 | 222 |
-| Quality | 5.18 ms | 193 | 168 |
-| Ultra | 9.38 ms | 107 | 97 |
+| Low-end PC | 2.25 ms | 445 | 339 |
+| Fast | 2.50 ms | 400 | 341 |
+| Balanced (recommended) | 3.71 ms | 270 | 227 |
+| Quality | 5.43 ms | 184 | 172 |
+| Ultra | 10.15 ms | 99 | 90 |
 
-On this card, Low-end PC is about 0.2 ms faster than Fast. Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost most of the difference to Quality: the cloud pass takes about 6 ms of the 12.7 ms.
+On this card, Low-end PC is about 0.25 ms faster than Fast. Ultra is a maximum quality preset for strong graphics cards. Its finest clouds cost most of the difference to Quality: the cloud pass takes about 6.7 ms of the 13.7 ms.
 
 ## Method
 
