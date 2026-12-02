@@ -4,5 +4,5 @@
 #define GBUF_ENTITY
 #define GBUF_ENTITY_ID
 #define GBUF_HAND_CLEAR
-/* RENDERTARGETS: 3,11 */
+/* RENDERTARGETS: 3 */
 #include "/program/gbuffers_translucent.glsl"

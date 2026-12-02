@@ -154,12 +154,16 @@ layout(location = 0) out vec4 out_c0;
 layout(location = 1) out vec4 out_c1;
 layout(location = 2) out vec4 out_c2;
 layout(location = 3) out vec4 out_c3;
+#if DIMENSION == 0
 layout(location = 4) out vec4 out_c11;
+#endif
 #elif defined(GBUF_ENTITY_CLEAR_WATER)
 layout(location = 0) out vec4 out_c1;
 layout(location = 1) out vec4 out_c2;
 layout(location = 2) out vec4 out_c3;
+#if DIMENSION == 0
 layout(location = 3) out vec4 out_c11;
+#endif
 #else
 layout(location = 0) out vec4 out_c1;
 layout(location = 1) out vec4 out_c2;
@@ -267,7 +271,9 @@ void main() {
   out_c1 = c1;
   out_c2 = c2;
   out_c3 = vec4(hdr_safe(lit), 1.0);
+#if DIMENSION == 0
   out_c11 = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
 #else
   vec4 c1;
   vec4 c2;
@@ -286,7 +292,9 @@ void main() {
 #endif
 #ifdef GBUF_ENTITY_CLEAR_WATER
   out_c3 = vec4(0.0);
+#if DIMENSION == 0
   out_c11 = vec4(0.0);
+#endif
 #endif
 #endif
 }

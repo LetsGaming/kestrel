@@ -3,5 +3,5 @@
 #define STAGE_FRAGMENT
 #define GBUF_FLAGS 2
 #define GBUF_HAND_CLEAR
-/* RENDERTARGETS: 3,11 */
+/* RENDERTARGETS: 3 */
 #include "/program/gbuffers_translucent.glsl"

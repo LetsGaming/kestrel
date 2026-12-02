@@ -5,5 +5,5 @@
 #define GBUF_ENTITY_ID
 #define GBUF_FLAGS 1
 #define GBUF_ENTITY_CLEAR_WATER
-/* RENDERTARGETS: 1,2,3,11 */
+/* RENDERTARGETS: 1,2,3 */
 #include "/program/gbuffers_opaque.glsl"

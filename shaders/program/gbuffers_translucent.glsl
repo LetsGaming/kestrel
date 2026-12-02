@@ -85,13 +85,13 @@ layout(location = 1) out vec4 out_c0;
 // Wave slope of water, replaced where alpha is 1 (read by the composite blend pass for refraction).
 layout(location = 2) out vec4 out_slope;
 #endif
-#ifdef GBUF_HAND_CLEAR
+#if defined(GBUF_HAND_CLEAR) && DIMENSION == 0
 // rgb is cleared and alpha is raised to 1 where the hand mask is set (blend SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE); a zero alpha keeps the old value.
 layout(location = 1) out vec4 out_c11;
 #endif
 
 void main() {
-#ifdef GBUF_HAND_CLEAR
+#if defined(GBUF_HAND_CLEAR) && DIMENSION == 0
   out_c11 = vec4(0.0);
 #endif
 #ifdef TRANS_TINT
@@ -269,7 +269,7 @@ void main() {
     lit = max(lit, vec3(0.0));
   }
   out_c3 = vec4(hdr_safe(lit * alpha), alpha);
-#if defined(GBUF_HAND_CLEAR)
+#if defined(GBUF_HAND_CLEAR) && DIMENSION == 0
   if (fp_hand) {
     out_c11 = vec4(0.0, 0.0, 0.0, alpha > 0.5 ? 1.0 : 0.0);
   }

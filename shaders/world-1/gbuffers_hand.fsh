@@ -3,5 +3,5 @@
 #define STAGE_FRAGMENT
 #define GBUF_FLAGS 2
 #define GBUF_HAND_LIT
-/* RENDERTARGETS: 0,1,2,3,11 */
+/* RENDERTARGETS: 0,1,2,3 */
 #include "/program/gbuffers_opaque.glsl"

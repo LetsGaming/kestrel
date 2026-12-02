@@ -359,3 +359,15 @@ test('#35 composite5 draws into the history only with TAA, and covers one pixel 
     assert.ok(hi > 0.5 && hi < 1.5, `${view}: ${hi}`);
   }
 });
+
+test('#35 colortex11 is written in the Overworld only, where its readers are compiled', () => {
+  for (const dim of ['world-1', 'world1']) {
+    for (const f of fs.readdirSync(path.join(shaders, dim)).filter(n => n.endsWith('.fsh'))) {
+      const targets = read(`${dim}/${f}`).match(/\/\* RENDERTARGETS: ([\d,]+) \*\//);
+      assert.ok(!targets || !targets[1].split(',').includes('11'), `${dim}/${f}`);
+    }
+  }
+  assert.match(read('include/water/refract.glsl'), /#if DIMENSION == 0 && WATER_QUALITY >= 1\r?\n#define REFRACT_ACTIVE 1/);
+  assert.match(read('program/composite_bloom.glsl'), /#if BLOOM_PASS == 1 && DIMENSION == 0 && WATER_QUALITY >= 1\r?\nuniform sampler2D colortex11;/);
+  assert.match(read('program/deferred_lighting.glsl'), /#if DIMENSION == 0\r?\n(?:\/\/.*\r?\n)*uniform sampler2D colortex11;/);
+});
