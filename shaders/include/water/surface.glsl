@@ -115,7 +115,7 @@ float water_wave_fade(float dist, float dir_y) {
 #endif
 
 // The sky direction map (skymap.glsl) carries sky and clouds for every reflected direction, so the cloud plane stays only
-// for the paths without it: REFLECTIONS 0 and the LOD water.
+// for the chunk water without it (REFLECTIONS 0).
 #ifdef SKYMAP_ACTIVE
 #define WATER_SKY_SSR 1
 #endif
@@ -233,7 +233,8 @@ vec3 water_shade(vec3 n, vec3 n_geo, vec3 rel, vec3 dir, float thick, float shor
 #endif
   vec3 lc = light_color();
 #if defined(CLOUDS_ACTIVE) && !defined(WATER_SKY_SSR)
-  sky = water_clouds(rd, sky, rel + cameraPosition, lc);
+  // The LOD water has no clouds in its reflection, so the plane fades out before the chunks end.
+  sky = mix(water_clouds(rd, sky, rel + cameraPosition, lc), sky, water_lod_k_eff(length(rel)));
 #endif
   float sky_occ = mix(0.04, 1.0, pow(lm.y, 6.0));
 

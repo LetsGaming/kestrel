@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- With reflections off, the clouds mirrored in the water no longer end in a line where far terrain begins.
 - At sunset and sunrise the clouds no longer switch to moon light while the sun is still up.
 - Peaks and tall builds inside the cloud layer are now behind the clouds instead of clear in front of them (not at the Flat cloud quality).
 
