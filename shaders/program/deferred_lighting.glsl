@@ -14,9 +14,6 @@
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
 #include "/include/noise.glsl"
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
 #if DIMENSION == 0 && (CONTACT_SHADOWS || FAR_SHADE >= 2)
 #define SCREEN_SUN_ACTIVE 1
 #endif
@@ -137,7 +134,7 @@ void main() {
     sky = nether_fog(sky, 256.0, dir);
 #endif
     col = sky + sun_disk(dir);
-    col += vec3(blue(px, frameCounter) - 0.5) * min(luma(col) * 0.02, 0.00012);
+    col += vec3(blue(px, noise_frame()) - 0.5) * min(luma(col) * 0.02, 0.00012);
 #ifdef CLOUDS_ACTIVE
 #ifdef CLOUD_BUFFERED
     vec4 cl = cloud_half_sample(uv, dir);

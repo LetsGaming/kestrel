@@ -214,7 +214,7 @@ float shadow_visibility(vec3 rel, vec3 n, vec3 l, float sky_lm, int flags) {
   float kernel = SHADOW_KERNEL_TEXELS * (1.0 + SHADOW_KERNEL_GROWTH * smoothstep(0.15, 0.9, length(sc.xy)));
   float z = sc.z * 0.5 + 0.5 - texel * (0.5 + kernel * tan_t) * depth_per_block;
 
-  float rot = blue(ivec2(gl_FragCoord.xy), frameCounter) * 6.2831853;
+  float rot = blue(ivec2(gl_FragCoord.xy), noise_frame()) * 6.2831853;
   float radius_uv = kernel / float(SHADOW_QUALITY);
   float sum = 0.0;
   for (int i = 0; i < SHADOW_FILTER_TAPS; i++) {

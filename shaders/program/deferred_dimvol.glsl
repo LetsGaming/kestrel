@@ -12,12 +12,6 @@
 #include "/include/gbuffer.glsl"
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
-int dimvol_frame_index() {
-  return frameCounter;
-}
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
 #include "/include/noise.glsl"
 #include "/include/post/dimvol.glsl"
 
@@ -38,7 +32,7 @@ void main() {
     float dist = length(rel);
     vec3 dir = rel / max(dist, 0.0001);
     float t_end = depth < 1.0 ? min(dist, DIMVOL_MAX_DIST) : DIMVOL_MAX_DIST;
-    float jit = blue(lp, dimvol_frame_index());
+    float jit = blue(lp, frameCounter);
     vec3 v = dimvol_march(dir, t_end, jit);
     v /= 1.0 + max(v.r, max(v.g, v.b)) * DIMVOL_SOFT_CAP * 4.0;
     res_out = vec4(hdr_safe(v), depth < 1.0 ? dimvol_depth_key(-vp.z) : DIMVOL_MAX_DIST);

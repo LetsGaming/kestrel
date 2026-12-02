@@ -49,9 +49,6 @@ void main() {
 
 #else
 
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
 #include "/include/lighting/surface.glsl"
 #include "/include/sky/fog.glsl"
 #include "/include/entity.glsl"

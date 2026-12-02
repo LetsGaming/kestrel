@@ -28,6 +28,12 @@ uniform int frameCounter;
 uniform int isEyeInWater;
 #endif
 
+// The frame counter for noise. Without TAA nothing averages the noise over frames, so it stays fixed. Jitter and history
+// read frameCounter itself.
+int noise_frame() {
+  return TAA_ENABLED == 1 ? frameCounter : 0;
+}
+
 #ifdef STAGE_VERTEX
 uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;

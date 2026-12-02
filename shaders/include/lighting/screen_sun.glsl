@@ -50,7 +50,7 @@ float contact_shadow(vec3 n_world, vec3 l_dir) {
   vec3 origin = vp + nv * (0.02 + 0.002 * dist);
   float bias = 0.03 + 0.004 * dist;
   float thick = 0.15 + 0.02 * dist;
-  float jit = blue(px, frameCounter);
+  float jit = blue(px, noise_frame());
   float hit = 0.0;
   for (int i = 0; i < CONTACT_STEPS; i++) {
     float t = 0.05 + (float(i) + jit) / float(CONTACT_STEPS) * CONTACT_LENGTH;
@@ -83,7 +83,7 @@ float far_sun_occlusion(vec3 n_world, vec3 l_dir) {
   vec3 ld = mat3(gbufferModelView) * l_dir;
   vec3 nv = mat3(gbufferModelView) * n_world;
   vec3 origin = vp + nv * (0.01 * dist);
-  float jit = blue(px + ivec2(31, 17), frameCounter);
+  float jit = blue(px + ivec2(31, 17), noise_frame());
   float hit = 0.0;
   for (int i = 0; i < 4; i++) {
     float f = (0.004 + 0.07 * pow(float(i + 1) * 0.25, 2.0)) * (0.8 + 0.4 * jit);

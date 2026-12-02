@@ -88,9 +88,6 @@ void main() {
 #else
 
 #ifdef GBUF_HAND_LIT
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
 #include "/include/color.glsl"
 #include "/include/lighting/surface.glsl"
 #include "/include/sky/fog.glsl"

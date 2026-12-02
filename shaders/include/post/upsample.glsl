@@ -13,7 +13,7 @@
 // floor term favors the tap closest in depth when all disagree.
 vec3 upsample_depth4(sampler2D tex, ivec2 px, vec2 res, float zf) {
   ivec2 hs = textureSize(tex, 0);
-  int jf = TAA_ENABLED == 1 ? frameCounter : 0;
+  int jf = noise_frame();
   vec2 jit = vec2(blue(px, jf), blue(px + ivec2(113, 71), jf)) - 0.5;
   vec2 p = (vec2(px) + 0.5) / res * vec2(hs) - 0.5 + jit * 0.9;
   ivec2 i0 = ivec2(floor(p));

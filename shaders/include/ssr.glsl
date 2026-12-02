@@ -191,7 +191,7 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   float rk = 1.0 - smoothstep(0.2, 0.5, rough);
   if (fade > 0.001 && rk > 0.001) {
 #if TAA_ENABLED
-    float jit = blue(px, frameCounter);
+    float jit = blue(px, noise_frame());
 #else
     float jit = blue(px, 0);
 #endif
@@ -203,7 +203,7 @@ vec3 ssr_water(ivec2 px, vec4 pk, vec3 t_rgb) {
   vec3 sky_r = sky0;
   if (cg < 0.999) {
 #if TAA_ENABLED
-    float jit_s = blue(px, frameCounter + 7);
+    float jit_s = blue(px, noise_frame() + 7);
 #else
     float jit_s = blue(px, 0);
 #endif

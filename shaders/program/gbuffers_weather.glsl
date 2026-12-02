@@ -5,9 +5,6 @@
 #include "/include/color.glsl"
 #include "/include/noise.glsl"
 #include "/include/sky/cloud_wind.glsl"
-#if !TAA_ENABLED && defined(STAGE_FRAGMENT)
-#define frameCounter 0
-#endif
 #include "/include/sky/fog.glsl"
 
 #ifdef STAGE_VERTEX

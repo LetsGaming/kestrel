@@ -11,13 +11,6 @@
 #include "/include/math.glsl"
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
-// frameCounter is redefined to 0 below when TAA is off, so the march noise reads it through a function made first.
-int vl_frame_index() {
-  return frameCounter;
-}
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
 #include "/include/noise.glsl"
 #include "/include/post/vl.glsl"
 
@@ -43,7 +36,7 @@ void main() {
     float sky_fade = 1.0 - smoothstep(0.40, 0.90, dir.y);
     vec3 v = vec3(0.0);
     if (depth < 1.0 || sky_fade > 0.0) {
-      v = vl_march(dir, t_end, blue(lp, vl_frame_index())) * gate;
+      v = vl_march(dir, t_end, blue(lp, frameCounter)) * gate;
       v /= 1.0 + max(v.r, max(v.g, v.b)) * VL_SOFT_CAP;
       if (depth >= 1.0) {
         v = min(v, vec3(VL_SKY_CAP)) * sky_fade;

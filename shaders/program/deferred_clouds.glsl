@@ -11,14 +11,8 @@
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
 #if CLOUD_DENOISE
-// frameCounter is redefined to 0 below when TAA is off, so the cloud jitter reads it through a function made first.
-int cloud_frame_index() {
-  return frameCounter;
-}
-#define CLOUD_JITTER_FRAME cloud_frame_index()
-#endif
-#if !TAA_ENABLED
-#define frameCounter 0
+// The cloud jitter reads the real frame counter, also without TAA, because the cloud buffer history averages it.
+#define CLOUD_JITTER_FRAME frameCounter
 #endif
 #include "/include/sky/fog.glsl"
 #include "/include/sky/clouds.glsl"

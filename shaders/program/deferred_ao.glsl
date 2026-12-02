@@ -12,9 +12,6 @@
 #include "/include/gbuffer.glsl"
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
-#if !TAA_ENABLED
-#define frameCounter 0
-#endif
 #include "/include/noise.glsl"
 #include "/include/lighting/ao.glsl"
 
@@ -109,9 +106,9 @@ void main() {
     if (length(vp) < AO_REACH && (flags & (GB_FLAG_HAND | GB_FLAG_ENTITY)) == 0) {
       vec3 vn = mat3(gbufferModelView) * gb_normal(texelFetch(colortex1, px, 0));
       // 3x3 period pattern: the 3x3 filter window of the lit pass sees all nine slice angles and ray offsets once, so no
-      // per pixel noise survives the filter. TAA adds a golden step per frame (frameCounter is 0 without TAA).
+      // per pixel noise survives the filter. TAA adds a golden step per frame (the noise frame is 0 without TAA).
       int cell = (hp.x % 3) + 3 * (hp.y % 3);
-      float rot = fract((float((cell * 4) % 9) + 0.5) / 9.0 + 0.61803398875 * float(frameCounter % 1024));
+      float rot = fract((float((cell * 4) % 9) + 0.5) / 9.0 + 0.61803398875 * float(noise_frame() % 1024));
       float jit = (float((cell * 7) % 9) + 0.5) / 9.0;
       vis = ao_trace(px, vp, vn, rot, jit);
     }
