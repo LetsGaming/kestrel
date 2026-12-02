@@ -31,7 +31,7 @@ Below these, the main page links to the pages.
 | Nether and End | Nether air, Nether embers, End void fog, End glowing fog. |
 | Picture | Color strength, glow, corner shading, texture softness, smooth edges (Off, Fast, Smooth), eye adaptation. |
 | Comfort | Calm underwater (first on this page and first on the Underwater page), lightning flash, heat shimmer, underwater wobble, wet lens after diving. |
-| Mods and Packs | Resource pack bumps and shine, Litematica support, far terrain mod range. |
+| Mods and Packs | Resource pack bumps and shine, Litematica support, a shadow compatibility switch, far terrain mod range. |
 
 Shadow Detail, Water Reflections, Light Shafts and Glow are on the main page and also on their own page.
 

@@ -149,7 +149,7 @@ test('fine tuning and preset switches are hidden, the options stay', () => {
   const hidden = ['HAZE_START', 'CLOUD_SHADOW_STRENGTH', 'CLOUDS_LIFT_TALL', 'WATER_FAR_TEXTURE', 'GLASS_REFLECTIONS', 'UNDERWATER_RIPPLE',
     'UNDERWATER_MIRROR', 'UNDERWATER_CAUSTIC_GAIN', 'END_STARS', 'NETHER_INTENSITY', 'COLORED_LIGHT_QUALITY', 'LIGHT_SHADOWS', 'AO_STRENGTH',
     'VL_TWILIGHT', 'GRADE_SRGB', 'WATER_SAT_NEAR', 'UNDERWATER_VIS', 'COLORED_LIGHT_RANGE', 'GRADE_VIBRANCE', 'MOON_SHADING', 'RAIN_STYLE',
-    'END_SKY', 'END_HERO_GLOW', 'END_KEY_LIGHT', 'SHADOW_FADE_START', 'DIMVOL_SMOOTH', 'PROFILE_ID', 'COMPAT_SHADOW_MANUAL_COMPARE'];
+    'END_SKY', 'END_HERO_GLOW', 'END_KEY_LIGHT', 'SHADOW_FADE_START', 'DIMVOL_SMOOTH', 'PROFILE_ID'];
   assert.deepEqual([...HIDDEN_OPTIONS].sort(), [...hidden].sort());
   for (const h of hidden) assert.ok(r.options.has(h) && !placed.has(h), h);
 });
@@ -192,7 +192,7 @@ test('stage 2a: the baked options are gone, the merged options exist and the new
     assert.ok(!r.options.has(b), b);
     assert.match(packFiles().settingsText, new RegExp(`^#define ${b} [0-9.]+$`, 'm'), b);
   }
-  assert.ok(HIDDEN_OPTIONS.includes('COMPAT_SHADOW_MANUAL_COMPARE') && !placed.has('COMPAT_SHADOW_MANUAL_COMPARE'));
+  assert.ok(!HIDDEN_OPTIONS.includes('COMPAT_SHADOW_MANUAL_COMPARE') && r.screens.get('ADVANCED').includes('COMPAT_SHADOW_MANUAL_COMPARE'));
   assert.ok(placed.has('EDGE_SMOOTHING') && placed.has('EXPOSURE_MODE') && placed.has('NIGHT_BRIGHTNESS') && placed.has('SHADOW_SOFTNESS'));
   for (const s of ['PIC_EXPOSURE', 'PIC_AA', 'PIC_COLOR', 'CLOUDS', 'WATER_FAR']) assert.ok(!r.screens.has(s), s);
   assert.ok(!r.screens.get('').includes('COLORED_LIGHT_ENABLE') && r.screens.get('').includes('[COLORED_LIGHT]'));

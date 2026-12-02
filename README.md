@@ -22,9 +22,10 @@ Balanced is the default preset. Pick Fast or Low-end PC if the game runs slowly.
 
 ## Compatibility
 
+- Needs a graphics card and driver with OpenGL 4.3 (compute shaders). macOS cannot load the pack.
 - Iris with Sodium. OptiFine is not tested.
 - Voxy works. Distant Horizons does not.
-- Tested on an AMD graphics card only.
+- Tested on Minecraft 26.3 with Iris 1.11.7, on an AMD graphics card only.
 
 ## More
 

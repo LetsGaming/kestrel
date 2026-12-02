@@ -43,7 +43,7 @@ The six settings that most players want to change are under the preset.
 - **Nether and End.** The air of the Nether and the fog of the End.
 - **Picture.** Colors, glow, corner shading, texture softness, eye adaptation and edge smoothing.
 - **Comfort.** See the next section.
-- **Mods and Packs.** Resource packs, Litematica and far terrain mods. Most players do not need this page.
+- **Mods and Packs.** Resource packs, Litematica, a shadow compatibility switch and far terrain mods. Most players do not need this page.
 
 Some fine tuning settings have no button. You can change them in the option file of the pack. [OPTIONS_MAP.md](OPTIONS_MAP.md) lists them.
 
@@ -153,6 +153,9 @@ All of these options are on the Underwater page. They change nothing above water
 3. Close the game. Delete the option file of the pack in `.minecraft/shaderpacks/`. It is a `.txt` file with the name of the pack. Start the game again.
 4. Turn **Pack Bumps and Shine** off. Set **Cloud Quality** to Flat. Check if the error goes away. Report which option fixed it.
 5. Update the graphics driver. The pack needs compute shaders (OpenGL 4.3). It was tested only on an AMD RX 9060 XT. On any other GPU, report the GPU, the driver version and the first error line of `latest.log`.
+
+**Shadows look fully lit or fully dark.**
+- Open **Mods and Packs** and turn **Shadow Compatibility** on. It makes the pack compare shadow depths itself, which some graphics cards need. If it helps, report the graphics card and the driver version.
 
 **An option does nothing.**
 - If you edit the option file by hand, write 0 or 1 for off and on. Do not write true or false. Iris ignores them.

@@ -114,7 +114,7 @@ export const GROUPS = [
   { comment: 'Advanced', options: [
     { name: 'COMPAT_LABPBR', def: '0', values: '0 1',
       profiles: { HIGH: '1', ULTRA: '1' } },
-    { name: 'COMPAT_SHADOW_MANUAL_COMPARE', def: '0', values: '0 1', hidden: true },
+    { name: 'COMPAT_SHADOW_MANUAL_COMPARE', def: '0', values: '0 1' },
     // The value of each profile is its index in PROFILES.
     { name: 'PROFILE_ID', def: String(PROFILES.indexOf(DEFAULT_PROFILE)), values: PROFILES.map((_, i) => i).join(' '), hidden: true,
       profiles: Object.fromEntries(PROFILES.map((p, i) => [p, String(i)])) },
@@ -245,6 +245,7 @@ export const SCREENS = [
   ] },
   { name: 'ADVANCED', columns: 2, items: [
     'COMPAT_LABPBR LITEMATICA_FIX',
+    'COMPAT_SHADOW_MANUAL_COMPARE <empty>',
     'LOD_RANGE_HINT <empty>',
   ] },
 ];
