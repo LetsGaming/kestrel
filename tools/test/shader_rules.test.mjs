@@ -106,3 +106,8 @@ test('#23 the drifting snow and sand blend the two time bases at the wrap of fra
   assert.match(drift, /drift_streamers_wrapped\(texel, frameTimeCounter, footprint, snow\)/);
 });
 
+test('#12 the option that could not lift the clouds above the player is gone', () => {
+  for (const file of ['settings.glsl', 'lang/en_us.lang', 'shaders.properties', 'include/sky/clouds/weather.glsl']) {
+    assert.doesNotMatch(read(file), /CLOUDS_LIFT_TALL/, file);
+  }
+});

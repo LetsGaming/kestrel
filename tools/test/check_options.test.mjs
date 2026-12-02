@@ -146,7 +146,7 @@ test('the pack tooltips name only values their option has, and every slider name
 test('fine tuning and preset switches are hidden, the options stay', () => {
   const r = analyze(packFiles());
   const placed = new Set([...r.screens.values()].flat());
-  const hidden = ['HAZE_START', 'CLOUD_SHADOW_STRENGTH', 'CLOUDS_LIFT_TALL', 'WATER_FAR_TEXTURE', 'GLASS_REFLECTIONS', 'UNDERWATER_RIPPLE',
+  const hidden = ['HAZE_START', 'CLOUD_SHADOW_STRENGTH', 'WATER_FAR_TEXTURE', 'GLASS_REFLECTIONS', 'UNDERWATER_RIPPLE',
     'UNDERWATER_MIRROR', 'UNDERWATER_CAUSTIC_GAIN', 'END_STARS', 'NETHER_INTENSITY', 'COLORED_LIGHT_QUALITY', 'LIGHT_SHADOWS', 'AO_STRENGTH',
     'VL_TWILIGHT', 'GRADE_SRGB', 'WATER_SAT_NEAR', 'UNDERWATER_VIS', 'COLORED_LIGHT_RANGE', 'GRADE_VIBRANCE', 'MOON_SHADING', 'RAIN_STYLE',
     'END_SKY', 'END_HERO_GLOW', 'END_KEY_LIGHT', 'SHADOW_FADE_START', 'DIMVOL_SMOOTH', 'PROFILE_ID'];

@@ -23,16 +23,12 @@ vec3 lightning_gain(float k) {
 #endif
 
 // Shared cloud base height in world Y, used by the sky march, the water reflection, the light shafts and the ground
-// shadows. CLOUDS_HEIGHT 0 follows the game value (192.33 if the uniform is unusable). CLOUDS_LIFT_TALL 1 adds up to
-// 64 blocks while the camera is above y 200, blended over 96 blocks so the layer never pops (rises no faster than the camera).
+// shadows. CLOUDS_HEIGHT 0 follows the game value (192.33 if the uniform is unusable).
 float cloud_base_y() {
 #if CLOUDS_HEIGHT > 0
   float base = float(CLOUDS_HEIGHT);
 #else
   float base = cloudHeight > 1.0 ? cloudHeight : 192.33;
-#endif
-#if CLOUDS_LIFT_TALL == 1
-  base += 64.0 * smoothstep(200.0, 296.0, cameraPosition.y);
 #endif
   return base;
 }
