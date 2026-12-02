@@ -2,5 +2,9 @@
 #define DIMENSION 1
 #define STAGE_FRAGMENT
 #define PASS_SCREEN
-/* DRAWBUFFERS:53 */
 #include "/program/composite_taa.glsl"
+#if TAA_ENABLED
+/* DRAWBUFFERS:53 */
+#else
+/* DRAWBUFFERS:3 */
+#endif

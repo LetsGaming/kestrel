@@ -4,7 +4,17 @@
 
 #ifdef STAGE_VERTEX
 
+#if TAA_ENABLED || AA_FXAA
 #include "/program/fullscreen.glsl"
+#else
+in vec3 vaPosition;
+
+// Exposure only: the pass writes the state image from one fragment, so the quad covers the pixel (0, 0) alone.
+void main() {
+  vec2 s = step(vec2(0.5), vaPosition.xy);
+  gl_Position = vec4(s * 2.0 / vec2(viewWidth, viewHeight) - 1.0, 0.0, 1.0);
+}
+#endif
 
 #else
 
@@ -14,13 +24,17 @@
 #include "/include/post/taa.glsl"
 #include "/include/post/fxaa.glsl"
 
+// colortex5 is the TAA history, which only TAA reads, so it is a draw buffer with TAA only (composite5.fsh).
+#if TAA_ENABLED
 layout(location = 0) out vec4 out_state;
 layout(location = 1) out vec4 out_display;
+#else
+layout(location = 0) out vec4 out_display;
+#endif
 
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   bool state_px = (px.x == 0 && px.y == 0);
-  out_state = vec4(0.0);
   out_display = vec4(0.0, 0.0, 0.0, 1.0);
 
 #if TAA_ENABLED

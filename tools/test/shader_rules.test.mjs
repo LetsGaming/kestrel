@@ -345,3 +345,17 @@ test('#35 water stays out of the shadow map, which no program reads where the tr
   assert.match(read('program/shadow.glsl'), /if \(int\(mc_Entity\.x \+ 0\.5\) == BLOCK_ID_WATER\) \{\n    gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\);/);
   assert.ok(!fs.existsSync(path.join(shaders, 'world0', 'shadow_water.vsh')), 'a shadow_water program would take the translucent terrain');
 });
+
+test('#35 composite5 draws into the history only with TAA, and covers one pixel for the exposure state alone', () => {
+  for (const dim of ['world0', 'world-1', 'world1']) {
+    assert.match(read(`${dim}/composite5.fsh`), /composite_taa\.glsl"\r?\n#if TAA_ENABLED\r?\n\/\* DRAWBUFFERS:53 \*\/\r?\n#else\r?\n\/\* DRAWBUFFERS:3 \*\/\r?\n#endif/, dim);
+  }
+  const pass = read('program/composite_taa.glsl');
+  assert.match(pass, /#if TAA_ENABLED \|\| AA_FXAA\r?\n#include "\/program\/fullscreen\.glsl"/);
+  assert.match(pass, /gl_Position = vec4\(s \* 2\.0 \/ vec2\(viewWidth, viewHeight\) - 1\.0, 0\.0, 1\.0\);/);
+  // The quad spans pixel 0 to 1 on each axis, so it holds the center of the first pixel and of no other.
+  for (const view of [1080, 1440, 2160, 1017]) {
+    const hi = ((2 / view - 1) * 0.5 + 0.5) * view;
+    assert.ok(hi > 0.5 && hi < 1.5, `${view}: ${hi}`);
+  }
+});
