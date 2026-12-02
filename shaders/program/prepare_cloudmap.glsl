@@ -19,6 +19,10 @@ layout(location = 0) out vec4 out_map;
 // of the screen.
 void main() {
 #ifdef CS_MAP_ON
+  if (cloud_shadow_gate() <= 0.0) {
+    out_map = vec4(0.0);
+    return;
+  }
   out_map = cloud_shadow_map_texel(ivec2(gl_FragCoord.xy));
 #else
   out_map = vec4(0.0);

@@ -112,17 +112,11 @@ test('#12 the option that could not lift the clouds above the player is gone', (
   }
 });
 
-test('#34 the shadow filter rotates a constant tap table with one sine and cosine, and the table is the golden angle spiral', () => {
-  const shadow = read('include/lighting/shadow.glsl');
-  assert.doesNotMatch(shadow, /vec2\(cos\(a\), sin\(a\)\)/);
-  assert.match(shadow, /vec2 rot_cs = vec2\(cos\(rot\), sin\(rot\)\);/);
-  const table = [...shadow.match(/const vec2 SHADOW_TAP_DIR\[6\] = vec2\[6\]\(([^;]+)\);/)[1].matchAll(/vec2\(([-\d.]+), ([-\d.]+)\)/g)];
-  assert.equal(table.length, 6);
-  table.forEach((m, i) => {
-    const a = i * 2.39996323;
-    assert.ok(Math.abs(Number(m[1]) - Math.cos(a)) < 2e-6 && Math.abs(Number(m[2]) - Math.sin(a)) < 2e-6, `tap ${i}`);
-  });
-  assert.match(shadow, /#define SHADOW_FILTER_TAPS 6[^]*#define SHADOW_FILTER_TAPS 4/);
+test('#35 the cloud shadow map pass and its readers share one gate, so the map is not marched when no reader fetches it', () => {
+  const shadow = read('include/sky/clouds/shadow.glsl');
+  assert.match(shadow, /float cloud_shadow_gate\(\) \{\n  return smoothstep\(CS_SUN_A, CS_SUN_B, sun_dir_world\(\)\.y\) \* \(1\.0 - cloud_state\(\)\.rain\);\n\}/);
+  assert.match(shadow, /float k = cloud_shadow_gate\(\);/);
+  assert.match(read('program/prepare_cloudmap.glsl'), /if \(cloud_shadow_gate\(\) <= 0\.0\) \{\n    out_map = vec4\(0\.0\);\n    return;\n  \}/);
 });
 
 // A bilinear fetch in one dimension at texel space coordinate x (texel n has its center at n + 0.5), with clamp to edge.

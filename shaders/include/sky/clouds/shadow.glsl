@@ -23,6 +23,12 @@ vec2 cloud_shadow_map_origin() {
   return floor(cameraPosition.xz / CSM_TEXEL) * CSM_TEXEL;
 }
 
+// Share of the sun that can be shadowed by a cloud: 0 at a low sun and in rain. Every reader of the map returns before the fetch
+// where it is 0, and the pass that writes the map skips the march there.
+float cloud_shadow_gate() {
+  return smoothstep(CS_SUN_A, CS_SUN_B, sun_dir_world().y) * (1.0 - cloud_state().rain);
+}
+
 #ifdef CS_MAP_WRITE
 vec4 cloud_shadow_map_texel(ivec2 px) {
   vec2 xz = cloud_shadow_map_origin() + (vec2(px) + 0.5 - 0.5 * CSM_SIZE) * CSM_TEXEL;
@@ -76,7 +82,7 @@ float cloud_shadow_opacity(vec3 rel) {
 // Share of the sun that passes the cloud layer above the point at camera relative position rel (1 means no shadow).
 // max_s is the strongest shadow. No shadow at a low sun or in rain.
 float cloud_shadow_at(vec3 rel, float max_s) {
-  float k = smoothstep(CS_SUN_A, CS_SUN_B, sun_dir_world().y) * (1.0 - cloud_state().rain);
+  float k = cloud_shadow_gate();
   if (k <= 0.0) {
     return 1.0;
   }
