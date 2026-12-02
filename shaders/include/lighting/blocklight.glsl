@@ -11,7 +11,7 @@ uniform int heldBlockLightValue;
 uniform int heldBlockLightValue2;
 uniform int heldItemId;
 uniform int heldItemId2;
-uniform vec3 eyePosition;
+uniform vec3 relativeEyePosition;
 #endif
 
 #if defined(LF_ACTIVE) && defined(STAGE_FRAGMENT) && !defined(LOD_PATH)
@@ -100,9 +100,9 @@ bool lf_near(vec3 rel, vec3 n) {
 #endif
 
 #ifdef LF_HAND_LIGHT
-// One point light at the player (eyePosition keeps it on the player body in third person; a zero eyePosition means the
-// uniform is missing, then the camera is used). Reach is half the item light level in blocks, quadratic falloff, no
-// shadows. d is softened so the hand, which sits about 0.6 blocks from the eye, does not blow out.
+// One point light at the player (relativeEyePosition, the camera minus the eye, keeps it on the player body in third
+// person). Iris shifts cameraPosition far from the origin but not eyePosition, so their difference is not usable.
+// Reach is half the item light level in blocks, quadratic falloff, no shadows. d is softened so the hand, which sits about 0.6 blocks from the eye, does not blow out.
 vec3 lf_held_color(int id) {
 #ifdef LF_ACTIVE
   return lf_tint(lf_item_color(id));
@@ -112,8 +112,7 @@ vec3 lf_held_color(int id) {
 }
 
 vec3 lf_hand_light(vec3 n, vec3 rel) {
-  bool has_eye = dot(eyePosition, eyePosition) > 0.0001;
-  vec3 lp = (has_eye ? eyePosition - cameraPosition : vec3(0.0)) + vec3(0.0, -0.45, 0.0);
+  vec3 lp = vec3(0.0, -0.45, 0.0) - relativeEyePosition;
   vec3 to_l = lp - rel;
   float d = sqrt(dot(to_l, to_l) + 0.25);
   float facing = clamp(dot(n, to_l / d) * 0.6 + 0.4, 0.0, 1.0);

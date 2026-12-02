@@ -201,3 +201,9 @@ test('#18 the wave fade ends before the loaded chunks do at a small render dista
   assert.deepEqual(range(144), [40, 110]);
   assert.ok(range(80)[1] < 80 && range(80)[0] < range(80)[1], 'five chunks');
 });
+
+test('#22 the held light is placed with relativeEyePosition, which the camera position shift of Iris does not break', () => {
+  const light = read('include/lighting/blocklight.glsl');
+  assert.match(light, /vec3 lp = vec3\(0\.0, -0\.45, 0\.0\) - relativeEyePosition;/);
+  assert.doesNotMatch(light, /eyePosition - cameraPosition/);
+});
