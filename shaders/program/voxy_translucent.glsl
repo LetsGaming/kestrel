@@ -3,11 +3,12 @@
 #include "/include/math.glsl"
 #include "/include/color.glsl"
 #include "/include/space.glsl"
+#include "/include/block_ids.glsl"
 #include "/include/water/surface.glsl"
 
 layout(location = 0) out vec4 out_c3;
 
-// Every LOD translucent pixel takes the water look: Voxy hands no block id that is known to match block.properties.
+// Water takes the water look. Ice, stained glass and the rest keep their own color. Voxy hands the block.properties id.
 // No animated waves on LODs (no time uniform in the Voxy uniform list): WATER_FAR_TEXTURE adds a fixed swell, and the
 // glint roughness floor stands in for the rest.
 // The near water blends to this exact model (thick, shore, sky) from 60 blocks (fully from 150), see water_lod_k.
@@ -18,7 +19,8 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
   }
   vec3 n = lod_face_normal(parameters.face);
   vec2 lm = clamp(parameters.lightMap, 0.0, 1.0);
-  if (isEyeInWater == 0 && WATER_QUALITY >= 1) {
+  bool water = parameters.customId == uint(BLOCK_ID_WATER);
+  if (water && isEyeInWater == 0 && WATER_QUALITY >= 1) {
     // Water is flat: side faces only double the translucent layer and flicker between LOD levels. LOD sky light is
     // not trusted, open water gets the sky light of vanilla open water.
     if (abs(n.y) < 0.9) {
@@ -40,7 +42,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
   vec3 c;
   float a;
 #if WATER_QUALITY >= 1
-  if (isEyeInWater == 0) {
+  if (water && isEyeInWater == 0) {
     vec2 wxz = rel.xz + cameraPosition.xz;
     // View bobbing moves the matrices of this pass against the picture, so the ray rebuilt from the depth is off by degrees and the
     // reflection at a grazing angle flips between blue and pale. A flat water pixel has its elevation from the distance and the
@@ -75,7 +77,7 @@ void voxy_emitFragment(VoxyFragmentParameters parameters) {
     c = light_surface(srgb_to_linear(col.rgb), n, lm, 1.0, GB_FLAG_LOD);
     a = col.a;
 #if WATER_QUALITY == 0
-    if (isEyeInWater == 0) {
+    if (water && isEyeInWater == 0) {
       c = water_simple(c, n, dir, lm.y, a);
     }
 #endif
