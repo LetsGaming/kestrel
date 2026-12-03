@@ -254,8 +254,26 @@ const PAIRS = [
     check: (p, m) => [`colortex6 ${p.sizes.get('colortex6')}, ratio ${num(m, 'BLOOM_RATIO_1')}`, sizeIs(p, 'colortex6', num(m, 'BLOOM_RATIO_1'))] },
 ];
 
+// The cloud dev switches. They are no options, so the last test sets them.
+const buffered = m => isOn(m, 'CLOUD_BUFFERED');
+const temporal = m => buffered(m) && (num(m, 'CLOUD_DEV_REPROJECT') === 1 || num(m, 'CLOUD_DEV_AMORTIZE') === 1);
+const amortized = m => buffered(m) && num(m, 'CLOUD_DEV_AMORTIZE') === 1;
+const CLOUD_DEV_PAIRS = [
+  { title: 'colortex14 sized <-> temporal cloud path, same size as colortex9', dims: [0], files: CLOUDS,
+    check: (p, m) => [`colortex14 ${p.sizes.get('colortex14')}, colortex9 ${p.sizes.get('colortex9')}, temporal ${temporal(m)}`,
+      p.sizes.has('colortex14') === temporal(m) && (!temporal(m) || String(p.sizes.get('colortex14')) === String(p.sizes.get('colortex9')))] },
+  { title: 'deferred1_a (cloud march) <-> CLOUD_DEV_AMORTIZE, colortex15 sized', dims: [0], files: CLOUDS,
+    check: (p, m, d) => gate(p, m, d, 'deferred1_a', amortized(m), ['colortex15']) },
+];
+PAIRS.push(...CLOUD_DEV_PAIRS);
+
 // The deferred3 pairs for the dimension that does not match (for example the Nether macro in the Overworld) are skipped.
 // Option sets: the five profiles, then every option that the properties conditions name, swept alone and in pairs.
+function baseValues() {
+  const { options } = parseSettings(read('settings.glsl'));
+  return Object.fromEntries([...options.values()].map(o => [o.name, o.default]));
+}
+
 function optionSets() {
   const settingsText = read('settings.glsl');
   const propsText = read('shaders.properties');
@@ -339,10 +357,31 @@ test('every properties gating line has a matching include macro for all profiles
   assert.deepEqual([...new Set(fails)].slice(0, 12), []);
 });
 
+test('the cloud dev switches size their buffers and enable the march program in every combination', () => {
+  const propsText = read('shaders.properties');
+  const fails = [];
+  for (const CLOUD_DEV_REPROJECT of [0, 1]) {
+    for (const CLOUD_DEV_AMORTIZE of [0, 1]) {
+      for (const CLOUDS_AMOUNT of [0, 1, 2, 3]) {
+        for (const CLOUD_QUALITY of [0, 1, 2, 3]) {
+          const values = { ...baseValues(), CLOUD_DEV_REPROJECT, CLOUD_DEV_AMORTIZE, CLOUDS_AMOUNT, CLOUD_QUALITY };
+          const props = parseLines(propsText, values, 0);
+          for (const pair of CLOUD_DEV_PAIRS) {
+            const [what, ok] = pair.check(props, unitMacros(pair.files, values, 0), 0);
+            if (!ok) fails.push(`${JSON.stringify({ CLOUD_DEV_REPROJECT, CLOUD_DEV_AMORTIZE, CLOUDS_AMOUNT, CLOUD_QUALITY })}: ${pair.title} (${what})`);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(fails.slice(0, 8), []);
+});
+
 test('every program and buffer gate in shaders.properties is covered by a pair', () => {
   const propsText = read('shaders.properties');
   const covered = new Set(['begin', 'deferred1', 'deferred3', 'deferred4', 'prepare', 'composite3', 'composite5', 'deferred', 'shadowcomp', 'shadowcomp1', 'shadowcomp2',
-    'colortex4', 'colortex6', 'colortex7', 'colortex8', 'colortex9', 'colortex10', 'colortex12', 'colortex13']);
+    'colortex4', 'colortex6', 'colortex7', 'colortex8', 'colortex9', 'colortex10', 'colortex12', 'colortex13',
+    'deferred1_a', 'colortex14', 'colortex15']);
   const seenPrograms = new Set(), seenBuffers = new Set();
   for (const line of propsText.split(/\r?\n/)) {
     const pm = line.match(/^\s*program\.[\w-]+\/(\w+)\.enabled/);

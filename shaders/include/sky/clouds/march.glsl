@@ -11,6 +11,12 @@
 #include "/include/sky/clouds/density.glsl"
 #include "/include/sky/clouds/light.glsl"
 
+#ifdef CLOUD_TRACK_DIST
+// Distance sum and weight of the last cloud_main: each sample counts with the share of the pixel it covers.
+float cloud_main_dist_sum = 0.0;
+float cloud_main_dist_w = 0.0;
+#endif
+
 #if CLOUD_QUALITY == 0
 
 // Tier 0: one analytic plane. Thickness drives the opacity (1 - exp), two taps toward the light give the self shadow.
@@ -383,12 +389,20 @@ vec4 cloud_main(vec3 dir, vec3 sky) {
     l = mix(l, vec3(luma(l) * 0.85), CLOUD_THICK_GREY * (1.0 - 0.7 * nkn * (1.0 - dw)) * saturate(d / CLOUD_SIGMA) * saturate(odl * 0.25));
     l = mix(l, n_hue * luma(l), nkn * (1.0 - dw) * CN_TINT * (1.0 - cs.rain));
     acc += trans * (1.0 - tr) * l;
+#ifdef CLOUD_TRACK_DIST
+    cloud_main_dist_sum += trans * (1.0 - tr) * t_here;
+    cloud_main_dist_w += trans * (1.0 - tr);
+#endif
     if (hit_t == 0.0) {
       hit_t = t_here;
     }
     trans *= tr;
     if (trans < CLOUD_STOP) {
       acc += trans * l;
+#ifdef CLOUD_TRACK_DIST
+      cloud_main_dist_sum += trans * t_here;
+      cloud_main_dist_w += trans;
+#endif
       trans = 0.0;
       break;
     }

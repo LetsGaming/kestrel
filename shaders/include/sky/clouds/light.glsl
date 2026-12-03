@@ -10,7 +10,10 @@
 #include "/include/sky/clouds/weather.glsl"
 
 float cloud_ign() {
-#ifdef STAGE_FRAGMENT
+#ifdef CLOUD_JITTER_TEXEL
+  float bn = texelFetch(noisetex, CLOUD_JITTER_TEXEL & ivec2(255), 0).r;
+  return fract(bn + 0.61803399 * float(CLOUD_JITTER_FRAME % 1024));
+#elif defined(STAGE_FRAGMENT)
 #ifdef CLOUD_JITTER_FRAME
   float bn = texelFetch(noisetex, ivec2(gl_FragCoord.xy) & ivec2(255), 0).r;
   return fract(bn + 0.61803399 * float(CLOUD_JITTER_FRAME % 1024));

@@ -130,7 +130,7 @@ A buffer without a clear directive is cleared every frame.
 | colortex12 | RGBA16F (dim 0) | 0.12, or 0.15 at `REFLECTIONS 2` | no | `deferred4` | `deferred4`, `gbuffers_water`, `composite` |
 | colortex13 | R16F (dim 0) | 256 x 256 texels | no | `prepare` | every program that calls the cloud shadow functions |
 
-colortex14 and colortex15 are free.
+colortex14 and colortex15 are free, except with the cloud dev switches of `settings.glsl` (both off). With `CLOUD_DEV_REPROJECT`, `deferred1` keeps the cloud distance and wind multiple of each texel in colortex14 (RG16F, size of colortex9). With `CLOUD_DEV_AMORTIZE`, `deferred1_a.csh` also marches 1 texel of 4 into colortex15 (colour in the left half, distance in the right half), and `deferred1` rebuilds colortex9 from it. It is not confirmed that Iris disables `deferred1_a` on its own.
 
 `CLOUD_BUF_DIV` (`sky/clouds.glsl`), `VL_DIV`, `NETHERVOL_DIV` and `DIMVOL_DIV` (`post/`) must match the sizes in `shaders.properties`. `tools/test/properties_macros.test.mjs` checks the pairs and the program switches.
 

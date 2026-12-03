@@ -15,6 +15,20 @@ const int colortex8Format = RGBA16F;
 const int colortex10Format = RGBA16F;
 */
 
+#if DIMENSION == 0 && (CLOUD_DEV_REPROJECT == 1 || CLOUD_DEV_AMORTIZE == 1)
+/*
+const int colortex14Format = RG16F;
+const bool colortex14Clear = false;
+*/
+#endif
+
+#if DIMENSION == 0 && CLOUD_DEV_AMORTIZE == 1
+/*
+const int colortex15Format = RGBA16F;
+const bool colortex15Clear = false;
+*/
+#endif
+
 #if DIMENSION == 0
 /*
 const int colortex9Format = RGBA16F;

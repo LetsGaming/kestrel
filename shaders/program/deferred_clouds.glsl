@@ -10,6 +10,12 @@
 #include "/include/math.glsl"
 #include "/include/space.glsl"
 #include "/include/post/taa.glsl"
+#if CLOUD_DEV_REPROJECT == 1 || CLOUD_DEV_AMORTIZE == 1
+#define CLOUD_TEMPORAL 1
+#if CLOUD_DEV_AMORTIZE == 0
+#define CLOUD_TRACK_DIST 1
+#endif
+#endif
 #if CLOUD_DENOISE
 // The cloud jitter reads the real frame counter, also without TAA, because the cloud buffer history averages it.
 #define CLOUD_JITTER_FRAME frameCounter
@@ -17,31 +23,17 @@
 #include "/include/sky/fog.glsl"
 #include "/include/sky/clouds.glsl"
 
+#ifdef CLOUD_TEMPORAL
+
+#include "/program/deferred_clouds_temporal.glsl"
+
+#else
+
 layout(location = 0) out vec4 out_cloud;
 
 #ifdef CLOUD_BUFFERED
 uniform sampler2D colortex9;
-uniform sampler2D depthtex2;
-
-// Alpha of a texel that was not marched. It is above every real transmittance, so the history can tell it apart, and a
-// sky pixel that still reads it gets clear sky.
-const float CLOUD_SKIPPED_A = 1.001;
-
-// deferred2 reads a texel only from pixels at most 2 texels away (cloud_half_sample): sky pixels, and terrain behind the
-// entry of the cloud slab. front is the depth of that entry, 1 when only sky can see the texel. One 2 by 2 gather in each
-// texel block of that window looks for such a pixel in depthtex2 (no hand, as in deferred2). A gap under 3 px can fall
-// between the gathers. uv is the screen position of the texel center.
-bool cloud_texel_hidden(vec2 uv, float front) {
-  vec2 texel = vec2(CLOUD_BUF_DIV) / vec2(viewWidth, viewHeight);
-  for (int j = -2; j <= 2; j++) {
-    for (int i = -2; i <= 2; i++) {
-      if (any(greaterThanEqual(textureGather(depthtex2, uv + vec2(i, j) * texel), vec4(front)))) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
+#include "/include/sky/clouds/texel.glsl"
 
 // Blends the history of colortex9 (kept between frames, read in the same pass that writes it) into the new sample. The
 // history is reprojected through the cloud position (a point at 35 percent of the ray inside the slab), so camera
@@ -51,13 +43,6 @@ bool cloud_texel_hidden(vec2 uv, float front) {
 // (tcloud is the distance to the slab), plus a loose disocclusion guard, never on how much the two samples differ: the
 // jitter noise is exactly that difference. The upsample filters in space, so a weak history still looks smooth. k is
 // the weight that was used.
-#if CLOUD_QUALITY >= 3
-const float CLOUD_HIST_W = 0.8;
-#elif CLOUD_QUALITY == 2
-const float CLOUD_HIST_W = 0.87;
-#else
-const float CLOUD_HIST_W = 0.92;
-#endif
 vec4 cloud_accumulate(vec3 dir, vec4 cur, float tcloud, float tmid) {
   vec3 pv = mat3(gbufferPreviousModelView) * (dir * tmid + (cameraPosition - previousCameraPosition));
   vec4 pc = gbufferPreviousProjection * vec4(pv, 1.0);
@@ -112,33 +97,20 @@ void main() {
   vec4 cl = vec4(0.0, 0.0, 0.0, 1.0);
 #ifdef CLOUD_BUFFERED
   vec2 screen_uv = gl_FragCoord.xy * CLOUD_BUF_DIV / vec2(viewWidth, viewHeight);
-  vec2 uv = taa_unjitter_uv(screen_uv);
-  vec3 rel = view_to_world_rel(view_pos_from_depth(uv, 1.0));
-  vec3 dir = rel / max(length(rel), 0.0001);
-  float t0;
-  float t1;
-  float tcloud = 100000.0;
-  float tmid = 3000.0;
-  float front = 1.0;
-  bool spans = cloud_span(dir, t0, t1);
-  if (spans) {
-    tcloud = t0;
-    tmid = mix(t0, t1, 0.35);
-    vec4 entry = gbufferProjection * vec4(mat3(gbufferModelView) * (dir * t0), 1.0);
-    front = entry.w > 0.0001 ? clamp(entry.z / entry.w * 0.5 + 0.5, 0.0, 1.0) : 0.0;
-  }
-  // The thin layers lie above the main layer, so they show on upward rays that never cross it.
-  if (spans || dir.y > 0.06) {
-    if (cloud_texel_hidden(screen_uv, front)) {
+  CloudRay ray = cloud_texel_ray(screen_uv);
+  if (cloud_ray_marches(ray)) {
+    if (cloud_texel_hidden(screen_uv, ray.front)) {
       out_cloud = vec4(0.0, 0.0, 0.0, CLOUD_SKIPPED_A);
       return;
     }
-    vec3 sky = fog_sky(sky_radiance(dir), dir);
-    cl = cloud_layer(dir, sky);
+    vec3 sky = fog_sky(sky_radiance(ray.dir), ray.dir);
+    cl = cloud_layer(ray.dir, sky);
   }
-  cl = cloud_accumulate(dir, vec4(hdr_safe(cl.rgb), cl.a), tcloud, tmid);
+  cl = cloud_accumulate(ray.dir, vec4(hdr_safe(cl.rgb), cl.a), ray.tcloud, ray.tmid);
 #endif
   out_cloud = vec4(hdr_safe(cl.rgb), cl.a);
 }
+
+#endif
 
 #endif

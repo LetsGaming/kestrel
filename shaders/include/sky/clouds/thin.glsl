@@ -27,6 +27,32 @@ vec2 cloud_thin_mix() {
   return clamp(vec2(alto, cir) * (1.0 - cloud_state().rain_k), 0.0, 1.0);
 }
 
+// Time scale of the drift of the thin layers.
+const float CLOUD_ALTO_WIND = 1.25;
+const float CLOUD_CIRRUS_WIND = 1.6;
+
+#ifdef CLOUD_TRACK_DIST
+float cloud_cirrus_dist = 0.0;
+float cloud_alto_dist = 0.0;
+// Opacity weighted distance of the last cloud_layer (0: no cloud) and its wind speed as a multiple of CLOUD_WIND_VEC.
+float cloud_layer_dist = 0.0;
+float cloud_layer_wind = 1.0;
+
+// wm, wa and wc are the shares of the pixel that the volume, the alto sheet and the cirrus cover.
+void cloud_layer_track(float wm, float wa, float wc) {
+  float dm = cloud_main_dist_w > 0.0 ? cloud_main_dist_sum / cloud_main_dist_w : 0.0;
+  wm = cloud_main_dist_w > 0.0 ? wm : 0.0;
+  float w = wm + wa + wc;
+  if (w <= 0.0001) {
+    cloud_layer_dist = 0.0;
+    cloud_layer_wind = 1.0;
+    return;
+  }
+  cloud_layer_dist = (wm * dm + wa * cloud_alto_dist + wc * cloud_cirrus_dist) / w;
+  cloud_layer_wind = (wm + wa * CLOUD_ALTO_WIND + wc * CLOUD_CIRRUS_WIND) / w;
+}
+#endif
+
 // High cirrus: one plane, a curl warp (finite difference of a value noise) bends the coordinates, then one fibre density
 // stretched along the wind. Premultiplied like cloud_main.
 vec4 cloud_cirrus_t(vec3 dir, vec3 sky, float time) {
@@ -41,7 +67,10 @@ vec4 cloud_cirrus_t(vec3 dir, vec3 sky, float time) {
     return none;
   }
   float t = h / ay;
-  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * 1.6));
+#ifdef CLOUD_TRACK_DIST
+  cloud_cirrus_dist = t;
+#endif
+  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * CLOUD_CIRRUS_WIND));
   vec2 c0 = q * (1.0 / 1300.0) + vec2(1.7, 9.2);
   float n0 = cloud_vnoise2(c0);
   vec2 curl = vec2(cloud_vnoise2(c0 + vec2(0.0, 0.1)) - n0, n0 - cloud_vnoise2(c0 + vec2(0.1, 0.0))) * 10.0;
@@ -84,7 +113,10 @@ vec4 cloud_alto_t(vec3 dir, vec3 sky, float time) {
     return none;
   }
   float t = h / ay;
-  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * 1.25));
+#ifdef CLOUD_TRACK_DIST
+  cloud_alto_dist = t;
+#endif
+  vec2 q = CLOUD_R15 * (cameraPosition.xz + dir.xz * t + cloud_wind(time * CLOUD_ALTO_WIND));
   vec4 sh = textureLod(cloud_shape3d, vec3(q.x * 2.0, time * (1200.0 / 3600.0), q.y * 2.0) / CLOUD_SHAPE_PERIOD, 0.0);
   float pc = 0.6 * cloud_vnoise2(q * (1.0 / 2600.0) + vec2(4.1, 7.7)) + 0.4 * cloud_vnoise2(q * (1.0 / 950.0) + vec2(1.3, 2.9));
   float fine = textureLod(cloud_shape3d, vec3(q.x * 7.0, time * (1200.0 / 3600.0) + 37.0, q.y * 7.0) / CLOUD_SHAPE_PERIOD, 0.0).a;
@@ -134,13 +166,23 @@ vec4 cloud_alto(vec3 dir, vec3 sky) {
 // Returns premultiplied cloud color in rgb and the transmittance in a (1 means no cloud): the volume in front of the
 // wisps.
 vec4 cloud_layer(vec3 dir, vec3 sky) {
+#ifdef CLOUD_TRACK_DIST
+  cloud_main_dist_sum = 0.0;
+  cloud_main_dist_w = 0.0;
+#endif
   vec4 c = cloud_main(dir, sky);
   if (c.a < 0.02) {
+#ifdef CLOUD_TRACK_DIST
+    cloud_layer_track(1.0 - c.a, 0.0, 0.0);
+#endif
     return c;
   }
   vec4 w = cloud_cirrus(dir, sky);
 #if CLOUD_QUALITY > 0
   vec4 a = cloud_alto(dir, sky);
+#ifdef CLOUD_TRACK_DIST
+  cloud_layer_track(1.0 - c.a, c.a * (1.0 - a.a), c.a * a.a * (1.0 - w.a));
+#endif
   w = vec4(a.rgb + a.a * w.rgb, a.a * w.a);
 #endif
   return vec4(c.rgb + c.a * w.rgb, c.a * w.a);
