@@ -30,6 +30,10 @@ const PRELUDE = [
   '#define MC_RENDER_STAGE_HAND_SOLID 1',
   '#define MC_RENDER_STAGE_HAND_TRANSLUCENT 2',
   '#define MC_RENDER_STAGE_ENTITIES 3',
+  '#define MC_RENDER_STAGE_NONE 4',
+  '#define MC_RENDER_STAGE_BLOCK_ENTITIES 5',
+  '#define MC_RENDER_STAGE_OUTLINE 6',
+  '#define MC_RENDER_STAGE_DEBUG 7',
 ].join('\n');
 
 export function findBinary() {
