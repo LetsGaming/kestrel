@@ -55,7 +55,13 @@ void main() {
   }
   vec3 dir = skymap_dir((vec2(px) + 0.5) / vec2(textureSize(colortex12, 0)));
   vec3 sky = fog_sky_air(sky_radiance(dir), dir);
-  vec3 col = sky + max(sun_disk(dir) - sky_stars(dir), vec3(0.0));
+  // The map holds no stars. The moon disc still loses the star light that it hides in the sky.
+  float moon_cover;
+  vec3 disk = sun_moon_light(dir, moon_cover);
+  if (moon_cover > 0.0) {
+    disk -= sky_stars(dir) * moon_cover;
+  }
+  vec3 col = sky + max(disk, vec3(0.0));
   col *= min(1.0, 10.0 / max(luma(col), 0.0001));
 #ifdef CLOUDS_ACTIVE
   vec4 cl = cloud_layer(dir, sky);

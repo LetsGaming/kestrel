@@ -371,3 +371,15 @@ test('#35 colortex11 is written in the Overworld only, where its readers are com
   assert.match(read('program/composite_bloom.glsl'), /#if BLOOM_PASS == 1 && DIMENSION == 0 && WATER_QUALITY >= 1\r?\nuniform sampler2D colortex11;/);
   assert.match(read('program/deferred_lighting.glsl'), /#if DIMENSION == 0\r?\n(?:\/\/.*\r?\n)*uniform sampler2D colortex11;/);
 });
+
+test('#35 the sky direction map leaves the stars out without adding and subtracting them', () => {
+  const map = read('program/deferred_skymap.glsl');
+  assert.doesNotMatch(map, /sun_disk\(/);
+  assert.match(map, /if \(moon_cover > 0\.0\) \{\r?\n    disk -= sky_stars\(dir\) \* moon_cover;/);
+  // The old line was max(light + stars * (1 - cover) - stars, 0).
+  for (const [light, stars, cover] of [[0.2, 0.7, 0], [1.4, 0.3, 0.5], [0.05, 0.9, 1], [14, 0, 0]]) {
+    const old = Math.max(light + stars * (1 - cover) - stars, 0);
+    const now = Math.max(cover > 0 ? light - stars * cover : light, 0);
+    assert.ok(Math.abs(old - now) < 1e-12, `${light} ${stars} ${cover}`);
+  }
+});

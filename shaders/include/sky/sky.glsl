@@ -300,7 +300,8 @@ float moon_veil() {
 }
 
 // Sun disc with limb darkening, moon disc with phase, their glows and the stars; added on top of sky_radiance for sky pixels.
-vec3 sun_disk(vec3 d) {
+vec3 sun_moon_light(vec3 d, out float moon_cover) {
+  moon_cover = 0.0;
 #if DIMENSION == 0
   vec3 s = sun_dir_world();
   float rad = 0.040 * SUN_AND_MOON_SIZE;
@@ -326,7 +327,6 @@ vec3 sun_disk(vec3 d) {
   vec3 m = -s;
   // Both moon terms are exactly 0 for m.y <= -0.2 (vis_m and the side smoothstep).
   vec3 moon_out = vec3(0.0);
-  float moon_cover = 0.0;
   if (m.y > -0.2) {
     float xm = max(1.0 - dot(d, m), 0.0);
     float mrr2 = xm / mr2;
@@ -385,7 +385,17 @@ vec3 sun_disk(vec3 d) {
         + vec3(0.35, 0.45, 0.65) * (moon_side * smoothstep(-0.2, 0.05, m.y));
   }
 
-  return (sun_out + moon_out) * vis + sky_stars(d) * (1.0 - moon_cover);
+  return (sun_out + moon_out) * vis;
+#else
+  return vec3(0.0);
+#endif
+}
+
+vec3 sun_disk(vec3 d) {
+#if DIMENSION == 0
+  float moon_cover;
+  vec3 light = sun_moon_light(d, moon_cover);
+  return light + sky_stars(d) * (1.0 - moon_cover);
 #elif DIMENSION == 1 && END_STARS
   return sky_stars(d);
 #else
