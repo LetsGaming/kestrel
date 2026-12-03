@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- The Corner Shading tooltip says that it works in the Overworld only.
 - Leads no longer glow in the dark with Litematica Support on, and lines now take the haze.
 - With Water Detail Simple, loaded water and far water now look the same, without a step between them.
 - Open water no longer shows a ring where the shadow of the loaded chunks switched off early.
