@@ -144,6 +144,37 @@ bool cloud_span(vec3 dir, out float t0, out float t1) {
   return true;
 }
 
+// The part of a view ray where terrain can have clouds in front of it: inside the slab above its real base. The bottoms
+// that hang below the base are left out here, or the ground far below the layer would take a share of the cloud.
+bool cloud_terrain_span(vec3 dir, out float start, out float stop) {
+  start = 0.0;
+  stop = 1.0e9;
+  vec2 sl = cloud_slab();
+  float cy = cameraPosition.y;
+  float lo;
+  float hi;
+  bool hit = cloud_roots((CLOUD_EARTH_R + cy) * dir.y, (cy - sl.x) * (2.0 * CLOUD_EARTH_R + cy + sl.x), lo, hi);
+  if (cy < sl.x) {
+    if (!hit || hi <= 0.0) {
+      return false;
+    }
+    start = hi;
+    return true;
+  }
+  if (cy > sl.x + sl.y) {
+    float t0;
+    float t1;
+    if (!cloud_span(dir, t0, t1)) {
+      return false;
+    }
+    start = t0;
+  }
+  if (hit && lo > 0.0) {
+    stop = lo;
+  }
+  return true;
+}
+
 // Phase value of one multiple scattering octave, 1 is isotropic. k shrinks the asymmetry per octave. A tight forward
 // lobe gives the glow around the sun, a wide one the body, a backward one lifts the side facing away. The cap keeps one
 // bright texel from blooming after the upsample.

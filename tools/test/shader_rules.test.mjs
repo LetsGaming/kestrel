@@ -383,3 +383,12 @@ test('#35 the sky direction map leaves the stars out without adding and subtract
     assert.ok(Math.abs(old - now) < 1e-12, `${light} ${stars} ${cover}`);
   }
 });
+
+test('clouds in front of terrain start at the real base of the layer, never at the hanging bottoms', () => {
+  const read = file => fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'shaders', file), 'utf8');
+  const lighting = read('program/deferred_lighting.glsl');
+  const over = lighting.slice(lighting.indexOf('vec3 cloud_over_terrain'), lighting.indexOf('layout(location = 0) out vec4 out_color'));
+  assert.match(over, /cloud_terrain_span\(dir, start, stop\)/);
+  assert.doesNotMatch(over, /CLOUD_BASE_DROP/);
+  assert.match(read('include/sky/clouds/texel.glsl'), /cloud_terrain_span\(ray\.dir, start, stop\)/);
+});

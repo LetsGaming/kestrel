@@ -102,17 +102,16 @@ vec4 cloud_half_sample(vec2 uv, vec3 dir) {
 const float CLOUD_TERRAIN_FADE = 400.0;
 
 vec3 cloud_over_terrain(vec3 col, vec2 uv, vec3 dir, float dist) {
-  float base = cloud_slab().x - CLOUD_BASE_DROP;
-  if (max(cameraPosition.y, cameraPosition.y + dir.y * dist) <= base) {
+  if (max(cameraPosition.y, cameraPosition.y + dir.y * dist) <= cloud_slab().x) {
     return col;
   }
-  float t0;
-  float t1;
-  if (!cloud_span(dir, t0, t1) || dist <= t0) {
+  float start;
+  float stop;
+  if (!cloud_terrain_span(dir, start, stop) || min(dist, stop) <= start) {
     return col;
   }
   vec4 cl = cloud_half_sample(uv, dir);
-  float k = smoothstep(0.0, CLOUD_TERRAIN_FADE, dist - t0);
+  float k = smoothstep(0.0, CLOUD_TERRAIN_FADE, min(dist, stop) - start);
   return col * mix(1.0, saturate(cl.a), k) + cl.rgb * k;
 }
 #endif

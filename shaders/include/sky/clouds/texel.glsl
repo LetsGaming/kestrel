@@ -59,7 +59,11 @@ CloudRay cloud_texel_ray(vec2 screen_uv) {
   if (ray.spans) {
     ray.tcloud = t0;
     ray.tmid = mix(t0, t1, 0.35);
-    vec4 entry = gbufferProjection * vec4(mat3(gbufferModelView) * (ray.dir * t0), 1.0);
+  }
+  float start;
+  float stop;
+  if (ray.spans && cloud_terrain_span(ray.dir, start, stop)) {
+    vec4 entry = gbufferProjection * vec4(mat3(gbufferModelView) * (ray.dir * start), 1.0);
     ray.front = entry.w > 0.0001 ? clamp(entry.z / entry.w * 0.5 + 0.5, 0.0, 1.0) : 0.0;
   }
   return ray;
